@@ -1,0 +1,31 @@
+import type { Ref } from "react";
+
+export interface BrushCursorProps {
+    size: number;
+    ref?: Ref<HTMLDivElement>;
+}
+
+export const BrushCursor = ({
+    size,
+    ref,
+}: BrushCursorProps) => {
+    return (
+        <div
+            ref={ref}
+            style={{
+                position: "absolute",
+                left: 0,
+                top: 0,
+                width: `${size}px`,
+                height: `${size}px`,
+                border: "1px solid rgba(0, 0, 0, 0.8)",
+                borderRadius: "50%",
+                boxSizing: "border-box",
+                pointerEvents: "none",
+                transform: "translate(-50%, -50%)",
+                willChange: "transform",
+                zIndex: 10,
+            }}
+        />
+    );
+};

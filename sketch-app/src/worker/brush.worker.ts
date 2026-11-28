@@ -1,0 +1,72 @@
+import { BrushEngine } from "./brush/BrushEngine";
+import type { WorkerInMessage } from "./brush/types";
+
+export type { ToolType, ViewTransformState } from "./brush/types";
+
+const engine = new BrushEngine((msg) => self.postMessage(msg));
+
+/**
+ * Dispatches incoming worker messages to the BrushEngine instance.
+ */
+self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
+    const msg = e.data;
+    switch (msg.type) {
+        case "init":
+            void engine.init(
+                msg.canvas,
+                msg.width,
+                msg.height,
+                msg.docWidth,
+                msg.docHeight,
+            );
+            break;
+        case "resize":
+            engine.resizeViewport(msg.width, msg.height);
+            break;
+        case "pointer":
+            engine.processPointer(msg.data);
+            break;
+        case "setTool":
+            engine.setTool(msg.tool);
+            break;
+        case "setColor":
+            engine.setColor(msg.color);
+            break;
+        case "setSize":
+            engine.setToolSize(msg.size);
+            break;
+        case "zoomAt":
+            engine.viewTransform.zoomAt(msg.factor, msg.screenX, msg.screenY);
+            break;
+        case "panBy":
+            engine.viewTransform.panBy(msg.deltaX, msg.deltaY);
+            break;
+        case "rotateBy":
+            engine.viewTransform.rotateBy(msg.deltaRad);
+            break;
+        case "toggleFlipX":
+            engine.viewTransform.toggleFlipX();
+            break;
+        case "resetView":
+            engine.viewTransform.reset();
+            break;
+        case "exportPng":
+            void engine.exportPng(msg.includePaper);
+            break;
+        case "exportPsd":
+            void engine.exportAsPSD();
+            break;
+        case "undo":
+            engine.undo();
+            break;
+        case "redo":
+            engine.redo();
+            break;
+        case "clear":
+            engine.clearLayer();
+            break;
+        case "dispose":
+            engine.dispose();
+            break;
+    }
+};

@@ -1,0 +1,14 @@
+{
+    "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/packages/cspell-types/cspell.schema.json",
+    "version": "0.2",
+    "language": "en",
+    "words": ["trimesh", "dimforge", "webgpu", "raycaster", "GLTF", "Phong"],
+    "ignorePaths": [
+        "node_modules/**",
+        "dist/**",
+        "build/**",
+        "package-lock.json"
+    ],
+    "dictionaries": ["typescript", "node"]
+}
+
