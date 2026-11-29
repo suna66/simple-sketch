@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
   <!-- Back page of the sketchbook -->
   <rect x="12" y="10" width="44" height="47" rx="8" fill="#E3DAC8" stroke="#222226" stroke-width="2.5" stroke-linejoin="round"/>
-  <!-- Front sketchbook page -->
-  <rect x="7" y="6" width="44" height="47" rx="8" fill="#FAF7F0" stroke="#222226" stroke-width="2.5" stroke-linejoin="round"/>
-  <!-- Subtle spine crease -->
-  <path d="M14 7.5v44" stroke="#E3DAC8" stroke-width="1.5" stroke-linecap="round"/>
+  <!-- Front sketchbook page fill + spine crease + outer border -->
+  <rect x="7" y="6" width="44" height="47" rx="8" fill="#FAF7F0"/>
+  <path d="M14 7.25v44.5" stroke="#E3DAC8" stroke-width="1.6"/>
+  <rect x="7" y="6" width="44" height="47" rx="8" stroke="#222226" stroke-width="2.5" stroke-linejoin="round"/>
 
   <!-- Hand-drawn pencil sketch stroke -->
   <path
@@ -13,13 +13,6 @@
     stroke-width="2.4"
     stroke-linecap="round"
     stroke-linejoin="round"
-  />
-  <path
-    d="M15 35.5c1.5-2.5 4.2-3.8 7-3.5"
-    stroke="#222226"
-    stroke-opacity="0.28"
-    stroke-width="1.6"
-    stroke-linecap="round"
   />
 
   <!-- Wooden pencil angled at -45 deg, tip at (21, 41.5) -->
