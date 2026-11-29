@@ -11,6 +11,7 @@ import ZoomReset from "../navi/ZoomReset";
 import Undo from "../navi/Undo";
 import Export from "../navi/Export";
 import Help from "../navi/Help";
+import Reload from "../navi/Reload";
 
 type WorkerOutMessage =
     | { type: "viewChanged"; state: ViewTransformState }
@@ -388,7 +389,7 @@ export default function ThreeView() {
             className="relative h-screen bg-neutral-900 select-none "
             ref={frameRef}
         >
-            <div className="absolute inset-x-3 w-auto z-10 flex flex-wrap items-center justify-center gap-3.5 px-5 py-2.5 rounded bg-neutral-950/85 text-white text-base font-mono border border-white/10">
+            <div className="absolute inset-x-3 w-auto z-10 flex flex-wrap items-center justify-center gap-3.5 px-5 py-2.5 rounded bg-neutral-950/80 text-white text-base font-mono border border-white/10">
                 <BrushMaterial
                     activeTool={activeTool}
                     onToolChange={handleToolChange}
@@ -442,6 +443,11 @@ export default function ThreeView() {
                     }
                     onRedo={() =>
                         workerRef.current?.postMessage({ type: "redo" })
+                    }
+                />
+                <Reload
+                    onClick={() =>
+                        workerRef.current?.postMessage({ type: "clear" })
                     }
                 />
                 <Export
