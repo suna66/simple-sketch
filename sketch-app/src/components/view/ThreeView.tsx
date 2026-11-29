@@ -63,6 +63,39 @@ export default function ThreeView() {
         });
     };
 
+    const handleToolChange = (currentTool: ToolType): void => {
+        const nextTool: ToolType = currentTool === "brush" ? "eraser" : "brush";
+
+        setActiveTool(nextTool);
+        workerRef.current?.postMessage({
+            type: "setTool",
+            tool: nextTool,
+        });
+    };
+
+    const handleColorChange = (hexNumber: number): void => {
+        workerRef.current?.postMessage({ type: "setColor", color: hexNumber });
+        setActiveTool("brush");
+        workerRef.current?.postMessage({ type: "setTool", tool: "brush" });
+    };
+
+    const handleColorInput = (e: React.ChangeEvent<HTMLInputElement>): void => {
+        const hexNumber = Number.parseInt(e.target.value.slice(1), 16);
+        handleColorChange(hexNumber);
+    };
+
+    const handleZoomCenter = (factor: number): void => {
+        const { width, height } = canvasSizeRef.current;
+        workerRef.current?.postMessage({
+            type: "zoomAt",
+            factor,
+            screenX: width * 0.5,
+            screenY: height * 0.5,
+        });
+    };
+
+    const rotationDeg = Math.round((viewState.rotation * 180) / Math.PI) % 360;
+
     useEffect(() => {
         activeToolRef.current = activeTool;
     }, [activeTool]);
@@ -302,6 +335,9 @@ export default function ThreeView() {
                 workerRef.current?.postMessage({ type: "rotateBy", deltaRad });
             } else if (key === "0") {
                 workerRef.current?.postMessage({ type: "resetView" });
+            } else if (key === "-" || key === "+") {
+                const factor = key === "+" ? 1.12 : 1 / 1.12;
+                handleZoomCenter(factor);
             }
         };
 
@@ -348,45 +384,12 @@ export default function ThreeView() {
         };
     }, []);
 
-    const handleToolChange = (currentTool: ToolType): void => {
-        const nextTool: ToolType = currentTool === "brush" ? "eraser" : "brush";
-
-        setActiveTool(nextTool);
-        workerRef.current?.postMessage({
-            type: "setTool",
-            tool: nextTool,
-        });
-    };
-
-    const handleColorChange = (hexNumber: number): void => {
-        workerRef.current?.postMessage({ type: "setColor", color: hexNumber });
-        setActiveTool("brush");
-        workerRef.current?.postMessage({ type: "setTool", tool: "brush" });
-    };
-
-    const handleColorInput = (e: React.ChangeEvent<HTMLInputElement>): void => {
-        const hexNumber = Number.parseInt(e.target.value.slice(1), 16);
-        handleColorChange(hexNumber);
-    };
-
-    const handleZoomCenter = (factor: number): void => {
-        const { width, height } = canvasSizeRef.current;
-        workerRef.current?.postMessage({
-            type: "zoomAt",
-            factor,
-            screenX: width * 0.5,
-            screenY: height * 0.5,
-        });
-    };
-
-    const rotationDeg = Math.round((viewState.rotation * 180) / Math.PI) % 360;
-
     return (
         <div
             className="relative h-screen bg-neutral-900 select-none "
             ref={frameRef}
         >
-            <div className="absolute navbar top-3 inset-x-3 w-auto z-10 flex flex-wrap items-center justify-center gap-3.5 px-5 py-2.5 rounded bg-neutral-950/85 text-white text-base font-mono border border-white/10">
+            <div className="absolute inset-x-3 w-auto z-10 flex flex-wrap items-center justify-center gap-3.5 px-5 py-2.5 rounded bg-neutral-950/85 text-white text-base font-mono border border-white/10">
                 <button
                     className="btn btn-lg btn-circle"
                     onClick={() => handleToolChange(activeTool)}

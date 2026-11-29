@@ -358,6 +358,12 @@ export class BrushEngine {
         this.displayCamera.bottom = this.viewHeight;
         this.displayCamera.updateProjectionMatrix();
 
+        this.viewTransform.setCanvasSize(
+            this.viewWidth,
+            this.viewHeight,
+            this.docWidth,
+            this.docHeight,
+        );
         this.viewTransform.apply();
     };
 
