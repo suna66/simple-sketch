@@ -2,16 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import Worker from "../../worker/brush.worker?worker";
 import type { ToolType, ViewTransformState } from "../../worker/brush.worker";
 import { BrushCursor } from "../cursor/BrushCursor";
-import { FaPencil } from "react-icons/fa6";
-import { BsEraserFill } from "react-icons/bs";
-import { BsFiletypePng } from "react-icons/bs";
-import { BsFiletypePsd } from "react-icons/bs";
-import { IoIosUndo } from "react-icons/io";
-import { IoIosRedo } from "react-icons/io";
-import { RiFlipHorizontalFill } from "react-icons/ri";
-import { CiZoomIn } from "react-icons/ci";
-import { CiZoomOut } from "react-icons/ci";
-import { TbZoomReset } from "react-icons/tb";
+import BrushMaterial from "../navi/BrushMaterial";
+import BrushSize from "../navi/BrushSize";
+import Zoom from "../navi/Zoom";
+import Flip from "../navi/Flip";
+import Rotate from "../navi/Rotate";
+import ZoomReset from "../navi/ZoomReset";
+import Undo from "../navi/Undo";
+import Export from "../navi/Export";
 
 type WorkerOutMessage =
     | { type: "viewChanged"; state: ViewTransformState }
@@ -390,173 +388,75 @@ export default function ThreeView() {
             ref={frameRef}
         >
             <div className="absolute inset-x-3 w-auto z-10 flex flex-wrap items-center justify-center gap-3.5 px-5 py-2.5 rounded bg-neutral-950/85 text-white text-base font-mono border border-white/10">
-                <button
-                    className="btn btn-lg btn-circle"
-                    onClick={() => handleToolChange(activeTool)}
-                >
-                    {activeTool == "brush" ? (
-                        <FaPencil size="24" />
-                    ) : (
-                        <BsEraserFill size="24" />
-                    )}
-                </button>
+                <BrushMaterial
+                    activeTool={activeTool}
+                    onToolChange={handleToolChange}
+                    onColorChange={handleColorInput}
+                />
+                <BrushSize
+                    size={toolSizes[activeTool]}
+                    activeTool={activeTool}
+                    onChange={updateToolSize}
+                />
 
                 <div className="flex items-center gap-2.5 pl-3 border-l border-white/15">
-                    <input
-                        type="color"
-                        defaultValue="#222226"
-                        onChange={handleColorInput}
-                        className="w-9 h-9 rounded-full overflow-hidden border border-white/40 bg-transparent cursor-pointer appearance-none p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch]:rounded-full [&::-moz-color-swatch]:border-none [&::-moz-color-swatch]:rounded-full"
-                        title="Color"
-                    />
-                </div>
-
-                <div className="flex items-center gap-2.5 pl-3 border-l border-white/15">
-                    <input
-                        type="range"
-                        min={1}
-                        max={100}
-                        value={toolSizes[activeTool]}
-                        onChange={(e) =>
-                            updateToolSize(Number(e.target.value), activeTool)
-                        }
-                        className="range range-md accent-sky-500 cursor-pointer"
-                    />
-                    <span className="w-12 text-right">
-                        {toolSizes[activeTool]}px
-                    </span>
-                </div>
-
-                <div className="flex items-center gap-2.5 pl-3 border-l border-white/15">
-                    <button
-                        type="button"
-                        onClick={() => handleZoomCenter(1 / 1.25)}
-                        className="min-w-10 px-3.5 py-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
-                        title="Zoom out"
-                    >
-                        <CiZoomOut size="24" />
-                    </button>
-                    <span className="w-14 text-center">
-                        {Math.round(viewState.zoom * 100)}%
-                    </span>
-                    <button
-                        type="button"
-                        onClick={() => handleZoomCenter(1.25)}
-                        className="min-w-10 px-3.5 py-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
-                        title="Zoom in"
-                    >
-                        <CiZoomIn size="24" />
-                    </button>
-
-                    <button
-                        type="button"
+                    <Zoom size={viewState.zoom} onChange={handleZoomCenter} />
+                    <Flip
+                        state={viewState.flipX}
                         onClick={() =>
                             workerRef.current?.postMessage({
                                 type: "toggleFlipX",
                             })
                         }
-                        className={`px-4 py-2 rounded cursor-pointer ${
-                            viewState.flipX
-                                ? "bg-sky-600 text-white"
-                                : "bg-white/10 hover:bg-white/20"
-                        }`}
-                        title="Flip (H)"
-                    >
-                        <RiFlipHorizontalFill size="24" />
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() =>
+                    />
+                    <Rotate
+                        value={rotationDeg}
+                        onLeftClick={() =>
                             workerRef.current?.postMessage({
                                 type: "rotateBy",
                                 deltaRad: -DEG_15,
                             })
                         }
-                        className="min-w-10 px-3.5 py-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
-                        title="Rotate Left(Shift+R)"
-                    >
-                        ↺
-                    </button>
-                    <span className="w-12 text-center">{rotationDeg}°</span>
-                    <button
-                        type="button"
-                        onClick={() =>
+                        onRightClick={() =>
                             workerRef.current?.postMessage({
                                 type: "rotateBy",
                                 deltaRad: DEG_15,
                             })
                         }
-                        className="min-w-10 px-3.5 py-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
-                        title="Rotate Right(R)"
-                    >
-                        ↻
-                    </button>
+                    />
 
-                    <button
-                        type="button"
+                    <ZoomReset
                         onClick={() =>
                             workerRef.current?.postMessage({
                                 type: "resetView",
                             })
                         }
-                        className="px-4 py-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
-                        title="Reset View (0)"
-                    >
-                        <TbZoomReset size="24" />
-                    </button>
+                    />
                 </div>
-                <div className="flex items-center gap-2.5 pl-3 border-l border-white/15">
-                    <button
-                        type="button"
-                        disabled={!canUndo}
-                        onClick={() =>
-                            workerRef.current?.postMessage({ type: "undo" })
-                        }
-                        className="px-4 py-2 rounded bg-white/10 hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                        title="Undo (Ctrl+Z)"
-                    >
-                        <IoIosUndo size="24" />
-                    </button>
-                    <button
-                        type="button"
-                        disabled={!canRedo}
-                        onClick={() =>
-                            workerRef.current?.postMessage({ type: "redo" })
-                        }
-                        className="px-4 py-2 rounded bg-white/10 hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                        title="Redo (Ctrl+Y / Ctrl+Shift+Z)"
-                    >
-                        <IoIosRedo size="24" />
-                    </button>
-                </div>
-                <div className="flex items-center gap-2.5 pl-3 border-l border-white/15">
-                    <button
-                        type="button"
-                        onClick={() =>
+                <Undo
+                    canUndo={canUndo}
+                    canRedo={canRedo}
+                    onUndo={() =>
+                        workerRef.current?.postMessage({ type: "undo" })
+                    }
+                    onRedo={() =>
+                        workerRef.current?.postMessage({ type: "redo" })
+                    }
+                />
+                <Export
+                    onClick={(type) => {
+                        if (type === "png") {
                             workerRef.current?.postMessage({
                                 type: "exportPng",
                                 includePaper: true,
-                            })
-                        }
-                        className="px-4 py-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
-                        title="Export PNG"
-                    >
-                        <BsFiletypePng size="24" />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() =>
+                            });
+                        } else {
                             workerRef.current?.postMessage({
                                 type: "exportPsd",
-                            })
+                            });
                         }
-                        className="px-4 py-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
-                        title="Export PSD"
-                    >
-                        <BsFiletypePsd size="24" />
-                    </button>
-                </div>
+                    }}
+                />
             </div>
             <BrushCursor ref={brushCursorRef} size={toolSizes[activeTool]} />
         </div>
