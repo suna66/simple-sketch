@@ -10,6 +10,7 @@ import Rotate from "../navi/Rotate";
 import ZoomReset from "../navi/ZoomReset";
 import Undo from "../navi/Undo";
 import Export from "../navi/Export";
+import Help from "../navi/Help";
 
 type WorkerOutMessage =
     | { type: "viewChanged"; state: ViewTransformState }
@@ -457,6 +458,7 @@ export default function ThreeView() {
                         }
                     }}
                 />
+                <Help />
             </div>
             <BrushCursor ref={brushCursorRef} size={toolSizes[activeTool]} />
         </div>

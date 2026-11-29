@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- 2026-11-29: Add Help button and keyboard shortcuts modal dialog (src/components/navi/Help.tsx)
 - 2026-11-29: Add 192x192 and 512x512 PWA PNG icons (sketch-app/public)
 - 2026-11-29: Redesign favicon and SVG icon sprite for pencil sketchbook app (sketch-app/public)
 - 2026-11-28: first commit.
