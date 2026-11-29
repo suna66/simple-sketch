@@ -10,6 +10,7 @@ import {
 } from "./types";
 import { ViewTransformController } from "./viewTransform";
 import { TileHistoryManager } from "./TileHistoryManager";
+import { PaperMaterial } from "../papers/PaperMaterial";
 import PencilMaterial from "../materials/PencilMaterial";
 import EraserMaterial from "../materials/EraserMaterial";
 
@@ -42,6 +43,7 @@ export class BrushEngine {
     private canvasGroup: THREE.Group | null = null;
     private stampMesh: THREE.InstancedMesh | null = null;
     private pressureAttr: THREE.InstancedBufferAttribute | null = null;
+    private paperMaterial: PaperMaterial | null = null;
 
     private _materialMap = new Map<ToolType, Material>();
     private _currentMaterial: Material | null | undefined = null;
@@ -149,13 +151,16 @@ export class BrushEngine {
         this.canvasGroup = new THREE.Group();
 
         // 1. Paper background plane
-        const paperMat = new THREE.MeshBasicNodeMaterial({
-            color: 0xf8f7f3,
-            side: THREE.DoubleSide,
+        // const paperMat = new THREE.MeshBasicNodeMaterial({
+        //     color: 0xf8f7f3,
+        //     side: THREE.DoubleSide,
+        // });
+        this.paperMaterial = new PaperMaterial({
+            type: "plain",
         });
         const paperPlane = new THREE.Mesh(
             new THREE.PlaneGeometry(docWidth, docHeight),
-            paperMat,
+            this.paperMaterial.material,
         );
         paperPlane.position.set(0, 0, -0.1);
         this.canvasGroup.add(paperPlane);
@@ -429,6 +434,8 @@ export class BrushEngine {
         for (const material of this._materialMap.values()) {
             material.dispose();
         }
+        this.paperMaterial?.material.dispose();
+        this.paperMaterial = null;
     }
 
     /**

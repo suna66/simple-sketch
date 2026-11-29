@@ -9,7 +9,8 @@
         "raycaster",
         "GLTF",
         "Phong",
-        "Navi"
+        "Navi",
+        "fract"
     ],
     "ignorePaths": [
         "node_modules/**",
