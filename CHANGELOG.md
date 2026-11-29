@@ -1,0 +1,6 @@
+# Change Log
+
+## [Unreleased]
+
+- 2026-11-29: Redesign favicon and SVG icon sprite for pencil sketchbook app (sketch-app/public)
+- 2026-11-28: first commit.
