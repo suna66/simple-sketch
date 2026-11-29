@@ -1,7 +1,8 @@
 import * as THREE from "three/webgpu";
 import { float, fract, min, mix, step, uniform, uv } from "three/tsl";
+import type { PaperType } from "../brush/types";
 
-export type PaperType = "plain" | "ruled" | "grid";
+export type { PaperType };
 
 export interface PaperMaterialOptions {
     type?: PaperType;

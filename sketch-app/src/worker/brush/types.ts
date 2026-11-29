@@ -1,4 +1,5 @@
 export type ToolType = "brush" | "eraser";
+export type PaperType = "plain" | "ruled" | "grid";
 
 export const MAX_TOOL_SIZE = 200.0;
 export const MIN_TOOL_SIZE = 1.0;
@@ -37,6 +38,7 @@ export type WorkerInMessage =
     | { type: "setTool"; tool: ToolType }
     | { type: "setColor"; color: number }
     | { type: "setSize"; size: number; tool?: ToolType }
+    | { type: "setPaperType"; paperType: PaperType }
     | { type: "zoomAt"; factor: number; screenX: number; screenY: number }
     | { type: "panBy"; deltaX: number; deltaY: number }
     | { type: "rotateBy"; deltaRad: number }

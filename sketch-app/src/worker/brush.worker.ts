@@ -1,7 +1,7 @@
 import { BrushEngine } from "./brush/BrushEngine";
 import type { WorkerInMessage } from "./brush/types";
 
-export type { ToolType, ViewTransformState } from "./brush/types";
+export type { PaperType, ToolType, ViewTransformState } from "./brush/types";
 
 const engine = new BrushEngine((msg) => self.postMessage(msg));
 
@@ -34,6 +34,9 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
             break;
         case "setSize":
             engine.setToolSize(msg.size);
+            break;
+        case "setPaperType":
+            engine.setPaperType(msg.paperType);
             break;
         case "zoomAt":
             engine.viewTransform.zoomAt(msg.factor, msg.screenX, msg.screenY);

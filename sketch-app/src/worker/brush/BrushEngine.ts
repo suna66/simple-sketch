@@ -5,6 +5,7 @@ import { StrokeQueue } from "./strokeQueue";
 import {
     MAX_STAMPS_PER_FRAME,
     POINTER_STRIDE,
+    type PaperType,
     type ToolType,
     type WorkerOutMessage,
 } from "./types";
@@ -275,6 +276,15 @@ export class BrushEngine {
                 this._currentMaterial.toolSize = size;
             }
         });
+    }
+
+    /**
+     * Switches the background paper pattern and marks the display dirty.
+     */
+    setPaperType(paperType: PaperType): void {
+        if (!this.isInitialized || !this.paperMaterial) return;
+        this.paperMaterial.setType(paperType);
+        this.isDisplayDirty = true;
     }
 
     /**

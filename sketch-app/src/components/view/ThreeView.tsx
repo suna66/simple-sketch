@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import Worker from "../../worker/brush.worker?worker";
-import type { ToolType, ViewTransformState } from "../../worker/brush.worker";
+import type {
+    PaperType,
+    ToolType,
+    ViewTransformState,
+} from "../../worker/brush.worker";
 import { BrushCursor } from "../cursor/BrushCursor";
 import BrushMaterial from "../navi/BrushMaterial";
 import BrushSize from "../navi/BrushSize";
@@ -8,6 +12,7 @@ import Zoom from "../navi/Zoom";
 import Flip from "../navi/Flip";
 import Rotate from "../navi/Rotate";
 import ZoomReset from "../navi/ZoomReset";
+import Paper from "../navi/Paper";
 import Undo from "../navi/Undo";
 import Export from "../navi/Export";
 import Help from "../navi/Help";
@@ -33,6 +38,7 @@ export default function ThreeView() {
     const brushCursorRef = useRef<HTMLDivElement>(null);
 
     const [activeTool, setActiveTool] = useState<ToolType>("brush");
+    const [paperType, setPaperType] = useState<PaperType>("plain");
     const [viewState, setViewState] = useState<ViewTransformState>({
         zoom: 1.0,
         rotation: 0.0,
@@ -91,6 +97,14 @@ export default function ThreeView() {
             factor,
             screenX: width * 0.5,
             screenY: height * 0.5,
+        });
+    };
+
+    const handlePaperTypeChange = (nextPaperType: PaperType): void => {
+        setPaperType(nextPaperType);
+        workerRef.current?.postMessage({
+            type: "setPaperType",
+            paperType: nextPaperType,
         });
     };
 
@@ -435,6 +449,7 @@ export default function ThreeView() {
                         }
                     />
                 </div>
+                <Paper value={paperType} onChange={handlePaperTypeChange} />
                 <Undo
                     canUndo={canUndo}
                     canRedo={canRedo}
