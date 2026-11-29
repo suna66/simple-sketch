@@ -198,7 +198,7 @@ export async function saveData(
         );
         const rleData = compressRgbaRle(rgba);
         const metaBytes = new TextEncoder().encode(JSON.stringify(metadata));
-        // 4バイト境界にパディング（Uint32Array のアライメント確保のため）
+        // Pad to a 4-byte boundary to preserve Uint32Array alignment
         const paddedMetaLen = (metaBytes.byteLength + 3) & ~3;
         const headerSize = 12;
         const totalBytes = headerSize + paddedMetaLen + rleData.byteLength;

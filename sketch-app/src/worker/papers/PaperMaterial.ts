@@ -87,17 +87,15 @@ export class PaperMaterial {
 
         /*
          * --------------------------------------------
-         * セル内の位置
+         * Position within a cell
          *
-         * spacing = 40 の場合
+         * When spacing = 40:
          *
          * 0 -------- 40 -------- 80
          *
-         * fract() によって
+         * fract() wraps the value into a repeating range:
          *
          * 0.0 ------ 1.0
-         *
-         * の繰り返しになる。
          * --------------------------------------------
          */
 
@@ -105,15 +103,15 @@ export class PaperMaterial {
 
         /*
          * --------------------------------------------
-         * セル境界までの距離
+         * Distance to cell borders
          *
          *     0
          *     |
          * ----+----
          *     |
          *
-         * X → 縦線
-         * Y → 横線
+         * X -> Vertical lines
+         * Y -> Horizontal lines
          * --------------------------------------------
          */
 
@@ -122,9 +120,9 @@ export class PaperMaterial {
         const distanceY = min(cell.y, float(1).sub(cell.y));
 
         /*
-         * lineWidth は紙座標上のpixel数。
+         * lineWidth is in paper-coordinate pixels.
          *
-         * 例
+         * Example:
          *
          * spacing   = 40px
          * lineWidth = 1px
@@ -135,23 +133,23 @@ export class PaperMaterial {
         const threshold = this._lineWidth.div(this._spacing);
 
         /*
-         * 縦線
+         * Vertical lines
          */
 
         const verticalLine = float(1).sub(step(threshold, distanceX));
 
         /*
-         * 横線
+         * Horizontal lines
          */
 
         const horizontalLine = float(1).sub(step(threshold, distanceY));
 
         /*
-         * 方眼
+         * Grid
          *
          * vertical + horizontal
          *
-         * 最大1.0に制限
+         * Clamped to a maximum of 1.0
          */
 
         const gridLine = min(float(1), verticalLine.add(horizontalLine));
@@ -181,15 +179,14 @@ export class PaperMaterial {
         /*
          * grid
          *
-         * mode >= 2 の場合、
-         * ruledLine から gridLine に置き換える。
+         * When mode >= 2, replace ruledLine with gridLine.
          */
 
         const line = mix(ruledLine, gridLine, gridMask);
 
         /*
          * --------------------------------------------
-         * 最終色
+         * Final color
          * --------------------------------------------
          */
 

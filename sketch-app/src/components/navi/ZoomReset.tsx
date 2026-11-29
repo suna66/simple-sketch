@@ -10,10 +10,10 @@ export default function ZoomReset(prop: ZoomResetProp) {
             <button
                 type="button"
                 onClick={prop.onClick}
-                className="px-4 py-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
+                className="h-10 px-2.5 lg:px-3 rounded bg-white/10 hover:bg-white/20 cursor-pointer flex items-center justify-center"
                 title="Reset View (0)"
             >
-                <TbZoomReset size="24" />
+                <TbZoomReset size={20} />
             </button>
         </>
     );

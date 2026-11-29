@@ -7,9 +7,14 @@ export interface ReloadProps {
 
 export default function Reload({ onClick }: ReloadProps) {
     return (
-        <div className="flex items-center gap-2.5 pl-3 border-l border-white/15">
-            <button onClick={onClick} className="px-4 py-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer" title="Reload">
-                <IoReload size={24} /> 
+        <div className="flex items-center pl-2 lg:pl-3 border-l border-white/15">
+            <button
+                type="button"
+                onClick={onClick}
+                className="h-10 px-2.5 lg:px-3.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer flex items-center justify-center"
+                title="Reload"
+            >
+                <IoReload size={20} />
             </button>
         </div>
     );

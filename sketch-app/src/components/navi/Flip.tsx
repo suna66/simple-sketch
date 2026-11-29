@@ -11,14 +11,14 @@ export default function Zoom(prop: FlipProps) {
             <button
                 type="button"
                 onClick={prop.onClick}
-                className={`px-4 py-2 rounded cursor-pointer ${
+                className={`h-10 px-2.5 lg:px-3 rounded cursor-pointer flex items-center justify-center ${
                     prop.state
                         ? "bg-sky-600 text-white"
                         : "bg-white/10 hover:bg-white/20"
                 }`}
                 title="Flip (H)"
             >
-                <RiFlipHorizontalFill size="24" />
+                <RiFlipHorizontalFill size={20} />
             </button>
         </>
     );

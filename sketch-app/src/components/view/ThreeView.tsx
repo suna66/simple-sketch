@@ -13,6 +13,7 @@ import Flip from "../navi/Flip";
 import Rotate from "../navi/Rotate";
 import ZoomReset from "../navi/ZoomReset";
 import Paper from "../navi/Paper";
+import ViewMenu from "../navi/ViewMenu";
 import Undo from "../navi/Undo";
 import Export from "../navi/Export";
 import Help from "../navi/Help";
@@ -106,6 +107,18 @@ export default function ThreeView() {
             type: "setPaperType",
             paperType: nextPaperType,
         });
+    };
+
+    const handleToggleFlipX = (): void => {
+        workerRef.current?.postMessage({ type: "toggleFlipX" });
+    };
+
+    const handleRotateBy = (deltaRad: number): void => {
+        workerRef.current?.postMessage({ type: "rotateBy", deltaRad });
+    };
+
+    const handleResetView = (): void => {
+        workerRef.current?.postMessage({ type: "resetView" });
     };
 
     const rotationDeg = Math.round((viewState.rotation * 180) / Math.PI) % 360;
@@ -403,7 +416,7 @@ export default function ThreeView() {
             className="relative h-screen bg-neutral-900 select-none "
             ref={frameRef}
         >
-            <div className="absolute inset-x-3 w-auto z-10 flex flex-wrap items-center justify-center gap-3.5 px-5 py-2.5 rounded bg-neutral-950/80 text-white text-base font-mono border border-white/10">
+            <div className="absolute top-2 inset-x-3 w-auto z-10 flex flex-wrap md:flex-nowrap items-center justify-center gap-2 lg:gap-2.5 px-3 lg:px-4 py-1.5 rounded bg-neutral-950/80 text-white text-sm lg:text-base font-mono border border-white/10">
                 <BrushMaterial
                     activeTool={activeTool}
                     onToolChange={handleToolChange}
@@ -415,39 +428,27 @@ export default function ThreeView() {
                     onChange={updateToolSize}
                 />
 
-                <div className="flex items-center gap-2.5 pl-3 border-l border-white/15">
+                <ViewMenu
+                    zoom={viewState.zoom}
+                    rotationDeg={rotationDeg}
+                    flipX={viewState.flipX}
+                    onZoomChange={handleZoomCenter}
+                    onToggleFlipX={handleToggleFlipX}
+                    onRotateLeft={() => handleRotateBy(-DEG_15)}
+                    onRotateRight={() => handleRotateBy(DEG_15)}
+                    onResetView={handleResetView}
+                />
+
+                <div className="hidden xl:flex items-center gap-2 pl-3 border-l border-white/15">
                     <Zoom size={viewState.zoom} onChange={handleZoomCenter} />
-                    <Flip
-                        state={viewState.flipX}
-                        onClick={() =>
-                            workerRef.current?.postMessage({
-                                type: "toggleFlipX",
-                            })
-                        }
-                    />
+                    <Flip state={viewState.flipX} onClick={handleToggleFlipX} />
                     <Rotate
                         value={rotationDeg}
-                        onLeftClick={() =>
-                            workerRef.current?.postMessage({
-                                type: "rotateBy",
-                                deltaRad: -DEG_15,
-                            })
-                        }
-                        onRightClick={() =>
-                            workerRef.current?.postMessage({
-                                type: "rotateBy",
-                                deltaRad: DEG_15,
-                            })
-                        }
+                        onLeftClick={() => handleRotateBy(-DEG_15)}
+                        onRightClick={() => handleRotateBy(DEG_15)}
                     />
 
-                    <ZoomReset
-                        onClick={() =>
-                            workerRef.current?.postMessage({
-                                type: "resetView",
-                            })
-                        }
-                    />
+                    <ZoomReset onClick={handleResetView} />
                 </div>
                 <Paper value={paperType} onChange={handlePaperTypeChange} />
                 <Undo

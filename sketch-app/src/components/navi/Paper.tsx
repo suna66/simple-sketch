@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import type { IconType } from "react-icons";
 import {
     LuCheck,
@@ -8,6 +7,7 @@ import {
     LuSquare,
 } from "react-icons/lu";
 import type { PaperType } from "../../worker/brush.worker";
+import { useDropdown } from "./useDropdown";
 
 interface PaperOption {
     readonly type: PaperType;
@@ -30,42 +30,14 @@ export interface PaperProps {
  * Dropdown menu component for switching the canvas paper background pattern.
  */
 export default function Paper({ value, onChange }: PaperProps) {
-    const [isOpen, setIsOpen] = useState(false);
-    const containerRef = useRef<HTMLDivElement | null>(null);
+    const { isOpen, toggle, close, containerRef } = useDropdown();
 
     const activeOption =
         PAPER_OPTIONS.find((opt) => opt.type === value) ?? PAPER_OPTIONS[0];
     const ActiveIcon = activeOption.Icon;
 
-    useEffect(() => {
-        if (!isOpen) return;
-
-        const handlePointerDown = (e: PointerEvent): void => {
-            if (
-                e.target instanceof Node &&
-                containerRef.current &&
-                !containerRef.current.contains(e.target)
-            ) {
-                setIsOpen(false);
-            }
-        };
-
-        const handleKeyDown = (e: KeyboardEvent): void => {
-            if (e.key === "Escape") {
-                setIsOpen(false);
-            }
-        };
-
-        window.addEventListener("pointerdown", handlePointerDown);
-        window.addEventListener("keydown", handleKeyDown);
-        return () => {
-            window.removeEventListener("pointerdown", handlePointerDown);
-            window.removeEventListener("keydown", handleKeyDown);
-        };
-    }, [isOpen]);
-
     const handleSelect = (nextType: PaperType): void => {
-        setIsOpen(false);
+        close();
         if (nextType !== value) {
             onChange(nextType);
         }
@@ -74,18 +46,18 @@ export default function Paper({ value, onChange }: PaperProps) {
     return (
         <div
             ref={containerRef}
-            className="relative flex items-center pl-3 border-l border-white/15"
+            className="relative flex items-center pl-2 lg:pl-3 border-l border-white/15"
         >
             <button
                 type="button"
-                onClick={() => setIsOpen((prev) => !prev)}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
+                onClick={toggle}
+                className="h-10 flex items-center gap-1.5 px-2.5 lg:px-3 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
                 title={`Paper Background: ${activeOption.label}`}
                 aria-label="Paper Background"
                 aria-haspopup="menu"
                 aria-expanded={isOpen}
             >
-                <ActiveIcon size={22} />
+                <ActiveIcon size={20} />
                 <LuChevronDown
                     size={14}
                     className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
@@ -96,7 +68,7 @@ export default function Paper({ value, onChange }: PaperProps) {
                 <div
                     role="menu"
                     aria-label="Paper Background Options"
-                    className="absolute left-3 top-full mt-2 min-w-36 py-1 rounded bg-neutral-900 text-white border border-white/15 shadow-xl z-20"
+                    className="absolute left-2 lg:left-3 top-full mt-2 min-w-36 py-1 rounded bg-neutral-900 text-white border border-white/15 shadow-xl z-20"
                 >
                     {PAPER_OPTIONS.map(({ type, label, Icon }) => {
                         const isSelected = type === value;

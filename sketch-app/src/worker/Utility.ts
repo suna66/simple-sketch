@@ -8,7 +8,7 @@ export type EncodedRgba =
           readonly data: Uint32Array;
       };
 
-// OPFS Worker専用の同期アクセスハンドル型定義
+// Synchronous access handle type definition for OPFS Workers
 interface FileSystemSyncAccessHandle {
     write(
         buffer: ArrayBuffer | ArrayBufferView,

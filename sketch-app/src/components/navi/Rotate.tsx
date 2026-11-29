@@ -10,16 +10,18 @@ export default function Rotate(prop: RotateProp) {
             <button
                 type="button"
                 onClick={prop.onLeftClick}
-                className="min-w-10 px-3.5 py-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
+                className="h-10 min-w-9 px-2.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
                 title="Rotate Left(Shift+R)"
             >
                 ↺
             </button>
-            <span className="w-12 text-center">{prop.value}°</span>
+            <span className="w-11 text-center text-sm tabular-nums">
+                {prop.value}°
+            </span>
             <button
                 type="button"
                 onClick={prop.onRightClick}
-                className="min-w-10 px-3.5 py-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
+                className="h-10 min-w-9 px-2.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
                 title="Rotate Right(R)"
             >
                 ↻

@@ -12,21 +12,21 @@ export default function Zoom(prop: ZoomProps) {
             <button
                 type="button"
                 onClick={() => prop.onChange(1 / 1.25)}
-                className="min-w-10 px-3.5 py-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
+                className="h-10 min-w-9 px-2.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer flex items-center justify-center"
                 title="Zoom out"
             >
-                <CiZoomOut size="24" />
+                <CiZoomOut size={22} />
             </button>
-            <span className="w-14 text-center">
+            <span className="w-12 text-center text-sm tabular-nums">
                 {Math.round(prop.size * 100)}%
             </span>
             <button
                 type="button"
                 onClick={() => prop.onChange(1.25)}
-                className="min-w-10 px-3.5 py-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
+                className="h-10 min-w-9 px-2.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer flex items-center justify-center"
                 title="Zoom in"
             >
-                <CiZoomIn size="24" />
+                <CiZoomIn size={22} />
             </button>
         </>
     );

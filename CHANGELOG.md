@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- 2026-11-29: Align PWA includeAssets, manifest icons, and apple-touch-icon with public assets (sketch-app/vite.config.ts)
+- 2026-11-29: Translate remaining Japanese source comments to English (src/worker)
+- 2026-11-29: Compact toolbar into single row on tablets with brush-size, view, and export popovers (src/components/navi)
 - 2026-11-29: Add paper background selector menu for plain, grid, and ruled modes (src/components/navi/Paper.tsx)
 - 2026-11-29: Create project overview documentation (README.md)
 - 2026-11-29: Add Help button and keyboard shortcuts modal dialog (src/components/navi/Help.tsx)
