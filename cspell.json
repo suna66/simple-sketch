@@ -10,7 +10,9 @@
         "GLTF",
         "Phong",
         "Navi",
-        "fract"
+        "fract",
+        "esbuild",
+        "workerd"
     ],
     "ignorePaths": [
         "node_modules/**",
