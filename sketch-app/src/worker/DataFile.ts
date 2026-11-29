@@ -5,7 +5,7 @@ import { compressRgbaRle, writeBinaryFile, writeBlobFile } from "./Utility";
 const MAGIC = 0x48434b53; // "SKCH"
 const FORMAT_VERSION = 1;
 const PROJECTS_DIR = "simple-sketch";
-const TEMP_FILE = "autosave.tmp";
+//const TEMP_FILE = "autosave.tmp";
 
 export interface AutosaveMetadata {
     projectId: string;
