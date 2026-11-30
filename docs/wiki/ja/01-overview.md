@@ -1,0 +1,60 @@
+# 📖 1. 概要
+
+**Simple Sketch Book App**（`sketch-app`）は、ブラウザ上で自然な鉛筆の描き心地を再現することに特化した、ミニマルなスケッチブック SPA（Single Page Application）/ PWA です。
+
+UI スレッドのブロッキングを防ぎ低遅延な描画を実現するため、**Three.js（`three/webgpu`）による描画エンジン全体を Web Worker 内の `OffscreenCanvas` 上で実行する**設計を採用しています。
+
+---
+
+## ✨ 主な機能
+
+| カテゴリ | 機能 | 実装箇所 |
+| :--- | :--- | :--- |
+| **描画ツール** | TSL ノードマテリアルによるプロシージャル鉛筆描画（筆圧連動・紙目ノイズ） | `sketch-app/src/worker/materials/PencilMaterial.ts:24-61` |
+| **消しゴム** | `CustomBlending` によるアルファ減算消去（レイヤー透明度を保持） | `sketch-app/src/worker/materials/EraserMaterial.ts:13-43` |
+| **高頻度入力** | `PointerEvent.getCoalescedEvents()` による座標・筆圧・傾き取得と Transferable `Float32Array` 転送 | `sketch-app/src/components/view/ThreeView.tsx:194-215` |
+| **背景用紙** | 無地（`plain`）・方眼（`grid`）・罫線（`ruled`）のリアルタイム切り替え | `sketch-app/src/worker/papers/PaperMaterial.ts:18-179` |
+| **ビュー操作** | カーソル中心ズーム、パン（`Space` + ドラッグ / 中ボタン）、15°単位回転、水平反転、リセット | `sketch-app/src/worker/brush/viewTransform.ts:7-166` |
+| **履歴管理** | `256×256` タイル差分 + RLE 圧縮によるメモリ効率の高い Undo / Redo（最大50手 / 256MiB） | `sketch-app/src/worker/brush/TileHistoryManager.ts:10-12` |
+| **エクスポート** | PNG（用紙合成あり）およびマルチレイヤー PSD（`Paper` + `Sketch`）書き出し | `sketch-app/src/worker/DataFile.ts:25-124` |
+| **PWA 対応** | `vite-plugin-pwa` によるオフラインキャッシュとスタンドアロンインストール | `sketch-app/vite.config.ts:10-42` |
+
+---
+
+## 🛠️ 技術スタック
+
+```mermaid
+graph LR
+    subgraph Frontend ["メインスレッド (UI / 入力)"]
+        React["React 19 + TypeScript"]
+        TW["Tailwind CSS v4 + daisyUI v5"]
+        Icons["react-icons"]
+    end
+
+    subgraph Worker ["Web Worker スレッド (描画エンジン)"]
+        Three["Three.js (three/webgpu WebGPURenderer)"]
+        TSL["Three.js Shading Language (TSL)"]
+        PSD["ag-psd (PSD 書き出し)"]
+    end
+
+    subgraph Build ["ビルド & PWA"]
+        Vite["Vite 8 + pnpm"]
+        PWA["vite-plugin-pwa (Workbox)"]
+    end
+
+    Frontend -- "OffscreenCanvas / Transferable Float32Array" --> Worker
+    Worker -- "viewChanged / historyChanged / Blob" --> Frontend
+```
+
+- **フロントエンド**: React 19.3.1, TypeScript (~6.0.3), Tailwind CSS v4, daisyUI v5, `react-icons` (`sketch-app/package.json:12-21`)
+- **グラフィックス**: Three.js (`three/webgpu` `WebGPURenderer` + `OrthographicCamera` + `OffscreenCanvas`) (`sketch-app/src/worker/brush/BrushEngine.ts:79-109`)
+- **データ出力**: `ag-psd`（Clip Studio Paint 互換のマルチレイヤー PSD 生成） (`sketch-app/src/worker/DataFile.ts:103-120`)
+- **ビルド / ツールチェーン**: Vite 8, `pnpm`, ESLint, `terser`, `vite-plugin-pwa` (`sketch-app/package.json:6-11`)
+
+---
+
+## 📚 関連ドキュメント
+
+- [🚀 2. クイックスタート](./02-quick-start.md) — 開発環境のセットアップとビルド手順
+- [🏗️ 3. アーキテクチャ](./03-architecture.md) — スレッド境界とレンダリングパイプライン
+- [📁 4. ディレクトリ構造](./04-directory-structure.md) — モジュール構成と責務一覧

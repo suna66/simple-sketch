@@ -1,0 +1,79 @@
+# 🖌️ 6. 描画エンジンとシェーダー
+
+Web Worker 内の描画処理は、`BrushEngine`、`StrokeQueue`、`ViewTransformController`、および TSL（Three.js Shading Language）ベースの各種マテリアルで構成されています。
+
+---
+
+## ⚙️ BrushEngine (`sketch-app/src/worker/brush/BrushEngine.ts`)
+
+`BrushEngine` は `WebGPURenderer` の初期化からシーン構築、ストローク処理、アニメーションループ、リソース破棄までを一元管理します。
+
+- **非同期初期化 (`init`)** (`sketch-app/src/worker/brush/BrushEngine.ts:70-175`)
+  `new THREE.WebGPURenderer({ canvas, antialias: false, alpha: false })` を `await this.renderer.init()` で初期化後、描画用 `layerTarget`、焼き込み用 `bakeScene` / `bakeCamera`、表示用 `displayScene` / `displayCamera`、`TileHistoryManager` を構築し、`setAnimationLoop(this.tick)` を開始します。
+- **WebGL バックエンド互換** (`sketch-app/src/worker/brush/BrushEngine.ts:154-159`)
+  `isWebGLBackend` が真の場合、RenderTarget の Y 軸反転を吸収するため `layerPlane.scale.y = -1` を適用します。
+- **リソース破棄 (`dispose`)** (`sketch-app/src/worker/brush/BrushEngine.ts:368-381`)
+  `renderer`、`layerTarget`、`stampMesh.geometry`、`TileHistoryManager`、全マテリアル、`paperMaterial` に対して明示的に `.dispose()` を呼び出します。
+
+---
+
+## 〰️ StrokeQueue (`sketch-app/src/worker/brush/strokeQueue.ts`)
+
+`StrokeQueue` はゼロアロケーションの固定長バッファを用いて、ポインター入力からスタンプ生成・バッチ描画までを行います。
+
+- **固定長バッファ**: `Float32Array(MAX_STAMPS_PER_FRAME * STAMP_STRIDE)`（`8192 × 5` 要素：`[x, y, size, rotation, pressure]`）を事前確保し、描画中の GC 負荷を抑えています（`sketch-app/src/worker/brush/strokeQueue.ts:19-22`）。
+- **2点間補間 (`enqueueSegment`)** (`sketch-app/src/worker/brush/strokeQueue.ts:127-176`)
+  - 2点間の距離 `dist` に対して、平均筆圧に応じたサイズ `avgSize` の `0.18` 倍（最小 `0.8px`）間隔 `step` でスタンプを補間生成します。
+  - 生成と同時に `TileHistoryManager.expandBounds(stampX, stampY, size * 0.75)` でダーティ領域を拡張します。
+  - キューが `8192` 件に達した場合はストローク途中でも `flushCurrentStamps()` を呼び出して溢れを防ぎます。
+- **GPU バッチ転送 (`flushToLayer`)** (`sketch-app/src/worker/brush/strokeQueue.ts:182-243`)
+  `stampMesh.instanceMatrix` と `aPressure` 属性に `addUpdateRange` で必要範囲のみマークして `layerTarget` へ `autoClear = false` で描画します。
+
+---
+
+## 🧭 ViewTransformController (`sketch-app/src/worker/brush/viewTransform.ts`)
+
+ビューポートのズーム（`0.1`〜`10.0` 倍）、回転、水平反転（`flipX`）、パンを管理し、画面座標からドキュメント座標への逆変換を行います。
+
+```mermaid
+flowchart LR
+    Screen["スクリーン座標 (screenX, screenY)"] --> T1["1. 中心 & パンの逆平行移動"]
+    T1 --> T2["2. -rotation で逆回転"]
+    T2 --> T3["3. zoom と flipX の逆スケール"]
+    T3 --> Doc["ドキュメント座標 (docX, docY)"]
+```
+
+- **カーソル基準ズーム (`zoomAt`)** (`sketch-app/src/worker/brush/viewTransform.ts:97-126`)
+  ズーム前のカーソル下ドキュメント座標 `local` を取得し、ズーム倍率更新後に同じドキュメント座標が同じスクリーン座標 `(screenX, screenY)` に留まるよう `panX` / `panY` を再計算します。
+- **座標確定タイミング**: `BrushEngine.processPointer()` は `gpuQueue` へ投入する**前**に `screenToCanvas()` を実行するため、非同期実行中にビューが動いてもストローク座標がズレません（`sketch-app/src/worker/brush/BrushEngine.ts:181-190`）。
+
+---
+
+## 🎨 TSL ノードマテリアルとシェーダー
+
+すべての描画マテリアルは `Material` 抽象基底クラス（`sketch-app/src/worker/materials/Material.ts:16-77`）を継承し、`colorUniform`（`uniform(new THREE.Color(...))`）と `toolSize`（`1.0–200.0`）を共通管理します。
+
+### 1. PencilMaterial (`sketch-app/src/worker/materials/PencilMaterial.ts`)
+- **紙目とグラファイト粒子の合成** (`sketch-app/src/worker/materials/PencilMaterial.ts:24-50`):
+  - `64×64` のプロシージャル `DataTexture`（円形エッジ減衰 + べき乗ランダムノイズ）をスタンプ単位でサンプリング。
+  - ワールド座標 `positionWorld.xy` ベースのハッシュノイズで紙の凹凸（`paper`：`0.45`〜`1.0`）を生成。
+  - インスタンス属性 `aPressure` に応じた閾値 `threshold = 1.0 - vPressure * 0.85` と `smoothstep` により、筆圧が弱いときは紙の凸部のみに色が乗り、強いときは密に塗りつぶされる鉛筆質感を表現します。
+- **ジッターと回転** (`sketch-app/src/worker/materials/PencilMaterial.ts:66-88`):
+  サイズに応じた微小ジッターと `0〜2π` のランダム回転をスタンプごとに付与します。
+
+### 2. EraserMaterial (`sketch-app/src/worker/materials/EraserMaterial.ts`)
+- **放射状フォールオフ** (`sketch-app/src/worker/materials/EraserMaterial.ts:14-20`):
+  UV 中心からの距離 `length(uv - 0.5)` に `smoothstep(1.0, 0.35, dist)` を適用し、筆圧で消去強度を調整します。
+- **アルファ減算ブレンディング** (`sketch-app/src/worker/materials/EraserMaterial.ts:22-35`):
+  背景色で塗りつぶすのではなく、`CustomBlending`（`ZeroFactor` / `OneMinusSrcAlphaFactor`）で `destination-out` 相当のアルファ減算を行い、レイヤーの透明性を保ちます。
+
+### 3. PaperMaterial (`sketch-app/src/worker/papers/PaperMaterial.ts`)
+- **プロシージャル用紙パターン** (`sketch-app/src/worker/papers/PaperMaterial.ts:59-145`):
+  UV 座標に用紙サイズ（`1200×1697`）を乗算し、`fract(paperPosition / spacing)`（デフォルト `spacing = 40px`, `lineWidth = 1px`）からセル境界距離を計算します。`_mode` ユニフォーム（`0: plain`, `1: ruled`, `2: grid`）によりテクスチャ切り替えなしで瞬時に用紙パターンを変更します。
+
+---
+
+## 📚 関連ドキュメント
+
+- [🏗️ 3. アーキテクチャ](./03-architecture.md)
+- [💾 7. 履歴管理とデータ永続化](./07-history-and-persistence.md)

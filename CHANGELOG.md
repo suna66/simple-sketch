@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- 2026-11-30: Generate bilingual (en/ja) architecture and module design wiki documentation (docs/wiki)
 - 2026-11-29: Align PWA includeAssets, manifest icons, and apple-touch-icon with public assets (sketch-app/vite.config.ts)
 - 2026-11-29: Translate remaining Japanese source comments to English (src/worker)
 - 2026-11-29: Compact toolbar into single row on tablets with brush-size, view, and export popovers (src/components/navi)

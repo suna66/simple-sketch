@@ -1,0 +1,90 @@
+# 📡 8. Worker通信プロトコル
+
+メインスレッド（`ThreeView.tsx`）と Web Worker（`brush.worker.ts`）間のメッセージ型および Transferable バッファ仕様を定義します。
+
+---
+
+## 📨 メッセージ全体像
+
+```mermaid
+sequenceDiagram
+    participant Main as ThreeView.tsx (Main)
+    participant Worker as brush.worker.ts (Worker)
+
+    Main->>Worker: init (OffscreenCanvas [transfer], size, docSize)
+    Worker-->>Main: historyChanged (canUndo: false, canRedo: false)
+
+    loop 描画・ビュー操作
+        Main->>Worker: pointer (Float32Array [transfer])
+        Main->>Worker: setTool / setColor / setSize / setPaperType
+        Main->>Worker: zoomAt / panBy / rotateBy / toggleFlipX / resetView
+        Worker-->>Main: viewChanged (ViewTransformState)
+        Worker-->>Main: historyChanged (canUndo, canRedo)
+    end
+
+    Main->>Worker: exportPng / exportPsd
+    Worker-->>Main: exportedPng / exportedPsd (Blob, filename)
+```
+
+---
+
+## 📥 Main → Worker (`WorkerInMessage`)
+
+型定義は `sketch-app/src/worker/brush/types.ts:24-47` に定義され、`sketch-app/src/worker/brush.worker.ts:11-69` でディスパッチされます。
+
+| `type` | ペイロード | Transfer | 説明 |
+| :--- | :--- | :--- | :--- |
+| `init` | `canvas: OffscreenCanvas, width, height, docWidth, docHeight` | `canvas` | `WebGPURenderer` とドキュメント（`1200×1697`）を初期化 |
+| `resize` | `width: number, height: number` | — | ビューポートと `displayCamera` をリサイズ |
+| `pointer` | `data: Float32Array` | `data.buffer` | ポインター入力点列を転送（1点 = 6要素） |
+| `setTool` | `tool: "brush" \| "eraser"` | — | アクティブツール切替 |
+| `setColor` | `color: number` | — | ブラシ色（16進数値）を変更 |
+| `setSize` | `size: number, tool?: ToolType` | — | ツールサイズを変更（`1–200`） |
+| `setPaperType` | `paperType: "plain" \| "ruled" \| "grid"` | — | 背景用紙パターンを変更 |
+| `zoomAt` | `factor: number, screenX: number, screenY: number` | — | 指定スクリーン座標を中心にズーム |
+| `panBy` | `deltaX: number, deltaY: number` | — | スクリーン差分だけパン移動 |
+| `rotateBy` | `deltaRad: number` | — | キャンバスを回転（UIからは `±π/12`） |
+| `toggleFlipX` | — | — | 水平反転トグル |
+| `resetView` | — | — | ズーム・回転・反転・パンを初期化 |
+| `exportPng` | `includePaper: boolean` | — | PNG 書き出しを実行 |
+| `exportPsd` | — | — | マルチレイヤー PSD 書き出しを実行 |
+| `undo` / `redo` | — | — | タイル履歴から 1 手戻す / やり直す |
+| `clear` | — | — | レイヤー消去および履歴リセット |
+| `dispose` | — | — | アニメーションループ停止と GPU リソース破棄 |
+
+---
+
+## 🔢 ポインターデータ (`Float32Array`) レイアウト
+
+`POINTER_STRIDE = 6`（`sketch-app/src/worker/brush/types.ts:20`）で、1イベントあたり 6 つの `float32` 値を格納します。
+
+```typescript
+// sketch-app/src/components/view/ThreeView.tsx:204-210
+buffer[offset]     = phase;                       // 0: pointerdown, 1: pointermove, 2: pointerup
+buffer[offset + 1] = pt.clientX - cachedRect.left; // screenX (px)
+buffer[offset + 2] = pt.clientY - cachedRect.top;  // screenY (px)
+buffer[offset + 3] = pt.pressure;                  // 筆圧 [0.0..1.0] (未指定時 Worker 側で 0.5 補完)
+buffer[offset + 4] = pt.tiltX;                     // ペン傾き X
+buffer[offset + 5] = pt.tiltY;                     // ペン傾き Y
+```
+
+---
+
+## 📤 Worker → Main (`WorkerOutMessage`)
+
+型定義は `sketch-app/src/worker/brush/types.ts:49-53`（および `ThreeView.tsx:18-22`）にあります。
+
+| `type` | ペイロード | 説明 |
+| :--- | :--- | :--- |
+| `viewChanged` | `state: ViewTransformState` | `zoom`, `rotation`, `flipX`, `panX`, `panY` の更新通知 |
+| `historyChanged` | `canUndo: boolean, canRedo: boolean` | ストローク確定・Undo・Redo・Clear 後の履歴可否通知 |
+| `exportedPng` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.png` のダウンロード用 Blob |
+| `exportedPsd` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.psd` のダウンロード用 Blob |
+
+---
+
+## 📚 関連ドキュメント
+
+- [🏗️ 3. アーキテクチャ](./03-architecture.md)
+- [🖥️ 5. UIコンポーネント](./05-ui-components.md)
+- [🖌️ 6. 描画エンジンとシェーダー](./06-brush-engine-and-shaders.md)

@@ -15,7 +15,7 @@ export interface BrushSizeProps {
  * Compact tool-size selector button with a wide slider and preset popover.
  */
 export default function BrushSize(prop: BrushSizeProps) {
-    const [position, setPosition] = useState<string>("left");
+    const [position, setPosition] = useState<string>(prop.position ?? "left");
 
 
     const handleChangePosition = (currentPosition: string) => {
