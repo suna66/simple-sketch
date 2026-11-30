@@ -57,6 +57,9 @@ export default function ThreeView() {
     const activeToolRef = useRef<ToolType>(activeTool);
     const toolSizesRef = useRef<Record<ToolType, number>>(toolSizes);
 
+    const activePointerMapRef = useRef<Set<number>>(new Set());
+    const activePointerIdRef = useRef<number>(0);
+
     const updateToolSize = (
         nextSize: number,
         targetTool: ToolType = activeToolRef.current,
@@ -238,6 +241,10 @@ export default function ThreeView() {
             ) {
                 document.activeElement.blur();
             }
+
+            activePointerMapRef.current.add(e.pointerId);
+            if (activePointerMapRef.current.size >= 2)  return;
+
             cachedRect = canvas.getBoundingClientRect();
             canvas.setPointerCapture(e.pointerId);
 
@@ -249,6 +256,7 @@ export default function ThreeView() {
             }
 
             if (e.button === 0) {
+                activePointerIdRef.current = e.pointerId;
                 sendEvents(e, 0);
             }
         };
@@ -276,14 +284,21 @@ export default function ThreeView() {
                 return;
             }
 
+            if (activePointerIdRef.current !== e.pointerId) return;
+
             sendEvents(e, 1);
         };
 
         const onPointerUp = (e: PointerEvent): void => {
+            activePointerMapRef.current.delete(e.pointerId);
+            if (activePointerMapRef.current.size >= 2) return;
+            
             if (isPanning) {
                 isPanning = false;
                 return;
             }
+            if (activePointerIdRef.current !== e.pointerId) return;
+            activePointerIdRef.current = 0;
             sendEvents(e, 2);
         };
 
@@ -390,6 +405,7 @@ export default function ThreeView() {
         canvas.addEventListener("pointerdown", onPointerDown);
         canvas.addEventListener("pointermove", onPointerMove);
         canvas.addEventListener("pointerup", onPointerUp);
+        canvas.addEventListener("pointercancel", onPointerUp);
         canvas.addEventListener("wheel", onWheel, { passive: false });
         window.addEventListener("keydown", onKeyDown);
         window.addEventListener("keyup", onKeyUp);
@@ -400,6 +416,7 @@ export default function ThreeView() {
             canvas.removeEventListener("pointerdown", onPointerDown);
             canvas.removeEventListener("pointermove", onPointerMove);
             canvas.removeEventListener("pointerup", onPointerUp);
+            canvas.removeEventListener("pointercancel", onPointerUp);
             canvas.removeEventListener("wheel", onWheel);
             window.removeEventListener("keydown", onKeyDown);
             window.removeEventListener("keyup", onKeyUp);
@@ -422,12 +439,6 @@ export default function ThreeView() {
                     onToolChange={handleToolChange}
                     onColorChange={handleColorInput}
                 />
-                {/* <BrushSize
-                    size={toolSizes[activeTool]}
-                    activeTool={activeTool}
-                    onChange={updateToolSize}
-                /> */}
-
                 <ViewMenu
                     zoom={viewState.zoom}
                     rotationDeg={rotationDeg}
