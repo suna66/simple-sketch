@@ -7,7 +7,6 @@ import type {
 } from "../../worker/brush.worker";
 import { BrushCursor } from "../cursor/BrushCursor";
 import BrushMaterial from "../navi/BrushMaterial";
-import BrushSize from "../navi/BrushSize";
 import Zoom from "../navi/Zoom";
 import Flip from "../navi/Flip";
 import Rotate from "../navi/Rotate";
@@ -18,6 +17,7 @@ import Undo from "../navi/Undo";
 import Export from "../navi/Export";
 import Help from "../navi/Help";
 import Reload from "../navi/Reload";
+import BrushSize from "../navi/BrushSize";
 
 type WorkerOutMessage =
     | { type: "viewChanged"; state: ViewTransformState }
@@ -413,20 +413,20 @@ export default function ThreeView() {
 
     return (
         <div
-            className="relative h-screen bg-neutral-900 select-none "
+            className="relative h-screen bg-neutral-900 select-none scroll-none "
             ref={frameRef}
         >
-            <div className="absolute top-2 inset-x-3 w-auto z-10 flex flex-wrap md:flex-nowrap items-center justify-center gap-2 lg:gap-2.5 px-3 lg:px-4 py-1.5 rounded bg-neutral-950/80 text-white text-sm lg:text-base font-mono border border-white/10">
+            <div className="absolute inset-x-3 w-auto z-10 flex flex-wrap md:flex-nowrap items-center justify-center gap-2 lg:gap-2.5 px-3 lg:px-4 py-1.5 rounded bg-neutral-950/80 text-white text-sm lg:text-base font-mono border border-white/10">
                 <BrushMaterial
                     activeTool={activeTool}
                     onToolChange={handleToolChange}
                     onColorChange={handleColorInput}
                 />
-                <BrushSize
+                {/* <BrushSize
                     size={toolSizes[activeTool]}
                     activeTool={activeTool}
                     onChange={updateToolSize}
-                />
+                /> */}
 
                 <ViewMenu
                     zoom={viewState.zoom}
@@ -482,6 +482,7 @@ export default function ThreeView() {
                 />
                 <Help />
             </div>
+            <BrushSize size={toolSizes[activeTool]} activeTool={activeTool} onChange={updateToolSize} />
             <BrushCursor ref={brushCursorRef} size={toolSizes[activeTool]} />
         </div>
     );
