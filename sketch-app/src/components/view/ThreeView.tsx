@@ -6,7 +6,6 @@ import type {
     ViewTransformState,
 } from "../../worker/brush.worker";
 import { BrushCursor } from "../cursor/BrushCursor";
-import BrushMaterial from "../navi/BrushMaterial";
 import Zoom from "../navi/Zoom";
 import Flip from "../navi/Flip";
 import Rotate from "../navi/Rotate";
@@ -17,7 +16,7 @@ import Undo from "../navi/Undo";
 import Export from "../navi/Export";
 import Help from "../navi/Help";
 import Reload from "../navi/Reload";
-import BrushSize from "../navi/BrushSize";
+import BrushCtrl from "../navi/BrushCtrl";
 
 type WorkerOutMessage =
     | { type: "viewChanged"; state: ViewTransformState }
@@ -434,11 +433,11 @@ export default function ThreeView() {
             ref={frameRef}
         >
             <div className="absolute inset-x-3 w-auto z-10 flex flex-wrap md:flex-nowrap items-center justify-center gap-2 lg:gap-2.5 px-3 lg:px-4 py-1.5 rounded bg-neutral-950/80 text-white text-sm lg:text-base font-mono border border-white/10">
-                <BrushMaterial
+                {/* <BrushMaterial
                     activeTool={activeTool}
                     onToolChange={handleToolChange}
                     onColorChange={handleColorInput}
-                />
+                /> */}
                 <ViewMenu
                     zoom={viewState.zoom}
                     rotationDeg={rotationDeg}
@@ -493,7 +492,14 @@ export default function ThreeView() {
                 />
                 <Help />
             </div>
-            <BrushSize size={toolSizes[activeTool]} activeTool={activeTool} onChange={updateToolSize} />
+            {/* <BrushSize size={toolSizes[activeTool]} activeTool={activeTool} onChange={updateToolSize} /> */}
+            <BrushCtrl 
+                size={toolSizes[activeTool]}
+                activeTool={activeTool}
+                onToolChange={handleToolChange}
+                onColorChange={handleColorInput}
+                onSizeChange={updateToolSize}
+            />
             <BrushCursor ref={brushCursorRef} size={toolSizes[activeTool]} />
         </div>
     );

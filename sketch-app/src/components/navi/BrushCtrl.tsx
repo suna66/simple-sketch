@@ -1,0 +1,86 @@
+import type { ToolType } from "../../worker/brush.worker";
+import { useState } from "react";
+import { BsArrowLeftSquare } from "react-icons/bs";
+import { BsArrowRightSquare } from "react-icons/bs";
+import { FaPencil } from "react-icons/fa6";
+import { BsEraserFill } from "react-icons/bs";
+
+export interface BrushCtrlProps {
+    size: number;
+    activeTool: ToolType;
+    position?: "left" | "right";
+    onToolChange: (tool: ToolType) => void;
+    onColorChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onSizeChange: (nextSize: number, targetTool: ToolType) => void;
+}
+
+
+export default function BrushCtrl(prop: BrushCtrlProps) {
+    const [position, setPosition] = useState<string>(prop.position ?? "left");
+
+
+    const handleChangePosition = (currentPosition: string) => {
+        const nextPosition = currentPosition === "left" ? "right" : "left";
+        setPosition(nextPosition);
+    }
+
+    return (
+        <div className={`absolute rounded top-16 ${position === "right" ? "right-5" : "left-5"} w-16 h-auto z-10 items-center justify-center bg-neutral-950/80`}>
+            <div className="flex pt-5 pb-5 flex-col items-center justify-center">
+                <button
+                type="button"
+                className="btn btn-circle h-10 w-10 min-h-0"
+                onClick={() => handleChangePosition(position)}>
+                {position === "left" ? (
+                    <BsArrowRightSquare size={24} />
+                ) : (
+                    <BsArrowLeftSquare size={24} />
+                )}
+                </button>
+            </div>
+            
+            <div className="flex pt-5 pb-5 flex-col items-center justify-center">
+                <button
+                    type="button"
+                    className="btn btn-circle h-10 w-10 min-h-0"
+                    onClick={() => prop.onToolChange(prop.activeTool)}
+                    title={prop.activeTool === "brush" ? "Pencil (B)" : "Eraser (E)"}
+                >
+                    {prop.activeTool == "brush" ? (
+                        <FaPencil size={18} />
+                    ) : (
+                        <BsEraserFill size={18} />
+                    )}
+                </button>
+    
+                <div className="flex  pt-3 pb-3 items-center gap-2 pt-2 lg:pt-3 border-t border-white/15">
+                    <input
+                        type="color"
+                        defaultValue="#222226"
+                        onChange={prop.onColorChange}
+                        className="w-8 h-8 rounded-full overflow-hidden border border-white/40 bg-transparent cursor-pointer appearance-none p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch]:rounded-full [&::-moz-color-swatch]:border-none [&::-moz-color-swatch]:rounded-full"
+                        title="Color"
+                    />
+                </div>
+            </div>
+            <div className="flex pt-5 pb-5 flex-col items-center justify-center">
+                <input
+                    type="range"
+                    min={1}
+                    max={100}
+                    value={prop.size}
+                    onChange={(e) =>
+                        prop.onSizeChange(
+                            Number(e.target.value),
+                            prop.activeTool,
+                        )
+                    }
+                    className="range range-vertical w-16 shrink-0 accent-sky-500 cursor-pointer"
+                />
+            </div>
+            <div className="pb-5 font-bold text-center text-white tabular-nums">
+                {prop.size}px
+            </div>
+        </div>
+    );
+}
