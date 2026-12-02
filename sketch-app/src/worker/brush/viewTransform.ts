@@ -88,6 +88,13 @@ export class ViewTransformController {
     }
 
     /**
+     * Sets the zoom level of the canvas view.
+     */
+    setZoom(zoom: number) {
+        this.viewState.zoom = zoom;
+    }
+
+    /**
      * Applies the current view state to the attached group and notifies listeners.
      */
     apply(): void {

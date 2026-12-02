@@ -186,6 +186,7 @@ export class BrushEngine {
 
         this.displayScene.add(this.canvasGroup);
         this.viewTransform.attachGroup(this.canvasGroup);
+        this.viewTransform.setZoom(height / docHeight);
         this.viewTransform.apply();
 
         this.renderer.setSize(this.viewWidth, this.viewHeight, false);
