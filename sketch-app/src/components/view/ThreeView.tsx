@@ -222,7 +222,7 @@ export default function ThreeView() {
                 buffer[offset] = phase;
                 buffer[offset + 1] = pt.clientX - cachedRect.left;
                 buffer[offset + 2] = pt.clientY - cachedRect.top;
-                buffer[offset + 3] = pt.pressure;
+                buffer[offset + 3] = e.pointerType !== "touch" ? pt.pressure : 1.0;
                 buffer[offset + 4] = pt.tiltX;
                 buffer[offset + 5] = pt.tiltY;
             });
