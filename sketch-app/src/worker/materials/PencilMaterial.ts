@@ -70,7 +70,8 @@ export default class PencilMaterial extends Material {
         stamp: MaterialStamp,
     ): void {
         const t = idx / dist;
-        const pressure = p1.pressure + (p2.pressure - p1.pressure) * t;
+        const rawPressure = p1.pressure + (p2.pressure - p1.pressure) * t;
+        const pressure = Math.pow(rawPressure, 0.7);
         const size = this.toolSize * (0.3 + pressure * 0.7);
         const jitterAmount = Math.min(1.5, size * 0.08);
         const jitter =

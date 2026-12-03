@@ -52,8 +52,8 @@ export default class EraserMaterial extends Material {
         stamp: MaterialStamp,
     ): void {
         const t = idx / dist;
-        const pressure = p1.pressure + (p2.pressure - p1.pressure) * t;
-        const size = this.toolSize * (0.3 + pressure * 0.7);
+        // const pressure = p1.pressure + (p2.pressure - p1.pressure) * t;
+        // const size = this.toolSize * (0.3 + pressure * 0.7);
 
         const dx = p2.x - p1.x;
         const dy = p2.y - p1.y;
@@ -62,8 +62,8 @@ export default class EraserMaterial extends Material {
 
         stamp.stampX = stampX;
         stamp.stampY = stampY;
-        stamp.size = size;
-        stamp.pressure = pressure;
+        stamp.size = this.toolSize;
+        stamp.pressure = 1.0;
         stamp.rotation = 0;
     }
 }
