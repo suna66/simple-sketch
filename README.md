@@ -4,45 +4,49 @@ A minimal sketchbook Single Page Application (SPA / PWA) focused on reproducing 
 
 To prevent blocking the UI thread and keep drawing latency low, the entire Three.js (`three/webgpu`) rendering engine runs inside a Web Worker using `OffscreenCanvas`.
 
+## Demo
+
+[https://simple-sketch.pages.dev/](https://simple-sketch.pages.dev/)
+
 ## Features
 
 - **Pencil & Eraser Drawing**
-  - Procedural pencil stroke rendering using Three.js Shading Language (TSL) node materials combining pressure-sensitive grain, paper tooth noise, and 6 pencil hardness grades (`2H`, `H`, `HB`, `B`, `2B`, `4B`)
-  - High-frequency pointer input via `PointerEvent` (`getCoalescedEvents()`), capturing coordinates, `pressure` (fixed to `1.0` for touch), `tiltX`, and `tiltY` into a transferable `Float32Array`, with multi-touch palm/pinch guard
-  - Batched stroke stamp rendering with `InstancedMesh`, incrementally baked into the active layer `RenderTarget`
-  - Eraser tool using alpha-subtraction blending to preserve layer transparency
-  - Left/right dockable floating brush panel (`BrushCtrl`) with tool toggle, pencil grade selector, color picker, vertical size slider (`1–100px`; `1–200px` via `[` / `]`), and Undo / Redo buttons
+    - Procedural pencil stroke rendering using Three.js Shading Language (TSL) node materials combining pressure-sensitive grain, paper tooth noise, and 6 pencil hardness grades (`2H`, `H`, `HB`, `B`, `2B`, `4B`)
+    - High-frequency pointer input via `PointerEvent` (`getCoalescedEvents()`), capturing coordinates, `pressure` (fixed to `1.0` for touch), `tiltX`, and `tiltY` into a transferable `Float32Array`, with multi-touch palm/pinch guard
+    - Batched stroke stamp rendering with `InstancedMesh`, incrementally baked into the active layer `RenderTarget`
+    - Eraser tool using alpha-subtraction blending to preserve layer transparency
+    - Left/right dockable floating brush panel (`BrushCtrl`) with tool toggle, pencil grade selector, color picker, vertical size slider (`1–100px`; `1–200px` via `[` / `]`), and Undo / Redo buttons
 - **Paper Background & View Controls**
-  - Real-time procedural paper background switching (`Plain`, `Grid`, `Ruled`)
-  - Startup fit-to-height auto-zoom, cursor-centered wheel zoom, zoom buttons, and view reset (with a compact `ViewMenu` popover on narrower viewports)
-  - Canvas panning (`Space + Drag` or middle-button drag)
-  - 15° incremental canvas rotation and horizontal flip
+    - Real-time procedural paper background switching (`Plain`, `Grid`, `Ruled`)
+    - Startup fit-to-height auto-zoom, cursor-centered wheel zoom, zoom buttons, and view reset (with a compact `ViewMenu` popover on narrower viewports)
+    - Canvas panning (`Space + Drag` or middle-button drag)
+    - 15° incremental canvas rotation and horizontal flip
 - **History & Reset**
-  - Memory-efficient Undo / Redo via `TileHistoryManager`, storing RLE-compressed dirty `256×256` pixel tile diffs
-  - One-click canvas clear
+    - Memory-efficient Undo / Redo via `TileHistoryManager`, storing RLE-compressed dirty `256×256` pixel tile diffs
+    - One-click canvas clear
 - **Export**
-  - **PNG**: Exports the sketch composited onto a paper background (`#f8f7f3`)
-  - **PSD**: Exports a multi-layer PSD (`Paper` + `Sketch` layers) using `ag-psd`
+    - **PNG**: Exports the sketch composited onto a paper background (`#f8f7f3`)
+    - **PSD**: Exports a multi-layer PSD (`Paper` + `Sketch` layers) using `ag-psd`
 - **PWA Support**
-  - Offline asset caching and standalone installation powered by `vite-plugin-pwa`
+    - Offline asset caching and standalone installation powered by `vite-plugin-pwa`
 
 ## Keyboard Shortcuts
 
 Also accessible from the help (`?`) button in the toolbar.
 
-| Action | Shortcut |
-| :--- | :--- |
-| Brush (Pencil) tool | `B` |
-| Eraser tool | `E` |
-| Decrease / Increase tool size | `[` / `]` |
-| Pan canvas | `Space` + Drag / Middle Click + Drag |
-| Zoom at cursor | Mouse Wheel |
-| Zoom in / out | `+` / `-` |
-| Rotate right (+15°) / left (-15°) | `R` / `Shift` + `R` |
-| Flip horizontal | `H` |
-| Reset view | `0` |
-| Undo | `Ctrl` + `Z` (macOS: `Cmd` + `Z`) |
-| Redo | `Ctrl` + `Y` / `Ctrl` + `Shift` + `Z` |
+| Action                            | Shortcut                              |
+| :-------------------------------- | :------------------------------------ |
+| Brush (Pencil) tool               | `B`                                   |
+| Eraser tool                       | `E`                                   |
+| Decrease / Increase tool size     | `[` / `]`                             |
+| Pan canvas                        | `Space` + Drag / Middle Click + Drag  |
+| Zoom at cursor                    | Mouse Wheel                           |
+| Zoom in / out                     | `+` / `-`                             |
+| Rotate right (+15°) / left (-15°) | `R` / `Shift` + `R`                   |
+| Flip horizontal                   | `H`                                   |
+| Reset view                        | `0`                                   |
+| Undo                              | `Ctrl` + `Z` (macOS: `Cmd` + `Z`)     |
+| Redo                              | `Ctrl` + `Y` / `Ctrl` + `Shift` + `Z` |
 
 ## Tech Stack
 
