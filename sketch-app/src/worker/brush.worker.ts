@@ -35,6 +35,9 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
         case "setSize":
             engine.setToolSize(msg.size);
             break;
+        case "setGrade":
+            engine.setPencilGrade(msg.grade);
+            break;
         case "setPaperType":
             engine.setPaperType(msg.paperType);
             break;

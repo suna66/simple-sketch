@@ -81,6 +81,10 @@ export default function ThreeView() {
         });
     };
 
+    const handlePencilGrade = (idx: number): void => {
+        workerRef.current?.postMessage({ type: "setGrade", grade: idx });
+    };
+
     const handleColorChange = (hexNumber: number): void => {
         workerRef.current?.postMessage({ type: "setColor", color: hexNumber });
         setActiveTool("brush");
@@ -221,7 +225,8 @@ export default function ThreeView() {
                 buffer[offset] = phase;
                 buffer[offset + 1] = pt.clientX - cachedRect.left;
                 buffer[offset + 2] = pt.clientY - cachedRect.top;
-                buffer[offset + 3] = e.pointerType !== "touch" ? pt.pressure : 1.0;
+                buffer[offset + 3] =
+                    e.pointerType !== "touch" ? pt.pressure : 1.0;
                 buffer[offset + 4] = pt.tiltX;
                 buffer[offset + 5] = pt.tiltY;
             });
@@ -241,7 +246,7 @@ export default function ThreeView() {
             }
 
             activePointerMapRef.current.add(e.pointerId);
-            if (activePointerMapRef.current.size >= 2)  return;
+            if (activePointerMapRef.current.size >= 2) return;
 
             cachedRect = canvas.getBoundingClientRect();
             canvas.setPointerCapture(e.pointerId);
@@ -290,7 +295,7 @@ export default function ThreeView() {
         const onPointerUp = (e: PointerEvent): void => {
             activePointerMapRef.current.delete(e.pointerId);
             if (activePointerMapRef.current.size >= 2) return;
-            
+
             if (isPanning) {
                 isPanning = false;
                 return;
@@ -476,20 +481,17 @@ export default function ThreeView() {
                 />
                 <Help />
             </div>
-            <BrushCtrl 
+            <BrushCtrl
                 size={toolSizes[activeTool]}
                 activeTool={activeTool}
                 onToolChange={handleToolChange}
                 onColorChange={handleColorInput}
                 onSizeChange={updateToolSize}
+                onGradeChange={handlePencilGrade}
                 canUndo={canUndo}
                 canRedo={canRedo}
-                onUndo={() =>
-                    workerRef.current?.postMessage({ type: "undo" })
-                }
-                onRedo={() =>
-                    workerRef.current?.postMessage({ type: "redo" })
-                }
+                onUndo={() => workerRef.current?.postMessage({ type: "undo" })}
+                onRedo={() => workerRef.current?.postMessage({ type: "redo" })}
             />
             <BrushCursor ref={brushCursorRef} size={toolSizes[activeTool]} />
         </div>

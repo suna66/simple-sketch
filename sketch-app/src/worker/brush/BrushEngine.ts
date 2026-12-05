@@ -4,6 +4,7 @@ import Material from "../materials/Material";
 import { StrokeQueue } from "./strokeQueue";
 import {
     MAX_STAMPS_PER_FRAME,
+    PENCIL_GRADE_LIST,
     POINTER_STRIDE,
     type PaperType,
     type ToolType,
@@ -275,6 +276,20 @@ export class BrushEngine {
             await this.flushStampsAsync();
             if (this._currentMaterial) {
                 this._currentMaterial.toolSize = size;
+            }
+        });
+    }
+
+    /**
+     * Sets pencil grade
+     */
+    setPencilGrade(idx: number): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            await this.flushStampsAsync();
+            if (this._currentMaterial instanceof PencilMaterial) {
+                (this._currentMaterial as PencilMaterial).grade =
+                    PENCIL_GRADE_LIST[idx] ?? "HB";
             }
         });
     }

@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import type { PointerPoint } from "../brush/types";
+import type { PencilGrade, PointerPoint } from "../brush/types";
 import Material from "./Material";
 import type { MaterialStamp } from "./Material";
 import {
@@ -16,12 +16,21 @@ import {
     uv,
     vec2,
 } from "three/tsl";
-import { DEFAULT_PENCIL_SIZE } from "../brush/types";
+import { DEFAULT_PENCIL_SIZE, PENCIL_CONFIGS } from "../brush/types";
 
 /**
  * Pencil brush material using procedural grain and paper tooth noise.
  */
 export default class PencilMaterial extends Material {
+    private _grade: PencilGrade = "HB";
+
+    /**
+     * set pencil grade
+     */
+    public set grade(pencilGrade: PencilGrade) {
+        this._grade = pencilGrade;
+    }
+
     /**
      * Builds the TSL node material for pencil rendering.
      */
@@ -69,10 +78,17 @@ export default class PencilMaterial extends Material {
         p2: PointerPoint,
         stamp: MaterialStamp,
     ): void {
+        const config = PENCIL_CONFIGS[this._grade];
         const t = idx / dist;
         const rawPressure = p1.pressure + (p2.pressure - p1.pressure) * t;
-        const pressure = Math.pow(rawPressure, 0.7);
-        const size = this.toolSize * (0.3 + pressure * 0.7);
+        const pressure = Math.pow(rawPressure, config.gamma);
+
+        const density = pressure * config.maxDensity;
+        const sizeFactor =
+            config.minSizeRatio + pressure * (1 - config.minSizeRatio);
+        const size = this.toolSize * sizeFactor;
+
+        // const size = this.toolSize * (0.3 + pressure * 0.7);
         const jitterAmount = Math.min(1.5, size * 0.08);
         const jitter =
             jitterAmount > 0 ? (Math.random() - 0.5) * jitterAmount : 0;
@@ -85,7 +101,7 @@ export default class PencilMaterial extends Material {
         stamp.stampX = stampX;
         stamp.stampY = stampY;
         stamp.size = size;
-        stamp.pressure = pressure;
+        stamp.pressure = density;
         stamp.rotation = Math.random() * Math.PI * 2;
     }
 

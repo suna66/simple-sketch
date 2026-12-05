@@ -38,6 +38,7 @@ export type WorkerInMessage =
     | { type: "setTool"; tool: ToolType }
     | { type: "setColor"; color: number }
     | { type: "setSize"; size: number; tool?: ToolType }
+    | { type: "setGrade"; grade: number }
     | { type: "setPaperType"; paperType: PaperType }
     | { type: "zoomAt"; factor: number; screenX: number; screenY: number }
     | { type: "panBy"; deltaX: number; deltaY: number }
@@ -56,3 +57,29 @@ export type WorkerOutMessage =
     | { type: "historyChanged"; canUndo: boolean; canRedo: boolean }
     | { type: "exportedPng"; blob: Blob; filename: string }
     | { type: "exportedPsd"; blob: Blob; filename: string };
+
+// Definition of Pencil Hardness
+export type PencilGrade = "2H" | "H" | "HB" | "B" | "2B" | "4B";
+export const PENCIL_GRADE_LIST: Array<PencilGrade> = [
+    "HB",
+    "B",
+    "2B",
+    "4B",
+    "H",
+    "2H",
+];
+
+export interface PencilConfig {
+    gamma: number;
+    maxDensity: number;
+    minSizeRatio: number;
+}
+
+export const PENCIL_CONFIGS: Record<PencilGrade, PencilConfig> = {
+    "2H": { gamma: 1.6, maxDensity: 0.45, minSizeRatio: 0.7 },
+    H: { gamma: 1.3, maxDensity: 0.6, minSizeRatio: 0.6 },
+    HB: { gamma: 0.85, maxDensity: 0.8, minSizeRatio: 0.4 }, //default
+    B: { gamma: 0.7, maxDensity: 0.9, minSizeRatio: 0.3 },
+    "2B": { gamma: 0.55, maxDensity: 0.95, minSizeRatio: 0.25 },
+    "4B": { gamma: 0.4, maxDensity: 1.0, minSizeRatio: 0.2 },
+};
