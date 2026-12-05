@@ -25,7 +25,7 @@ export default function ViewMenu(props: ViewMenuProps) {
     return (
         <div
             ref={containerRef}
-            className="relative flex xl:hidden items-center pl-2 border-l border-white/15"
+            className="relative flex md:hidden items-center pl-2 border-l border-white/15"
         >
             <button
                 type="button"

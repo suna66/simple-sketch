@@ -431,12 +431,7 @@ export default function ThreeView() {
             className="relative h-screen bg-neutral-900 select-none scroll-none "
             ref={frameRef}
         >
-            <div className="absolute inset-x-3 w-auto z-10 flex flex-wrap md:flex-nowrap items-center justify-center gap-2 lg:gap-2.5 px-3 lg:px-4 py-1.5 rounded bg-neutral-950/80 text-white text-sm lg:text-base font-mono border border-white/10">
-                {/* <BrushMaterial
-                    activeTool={activeTool}
-                    onToolChange={handleToolChange}
-                    onColorChange={handleColorInput}
-                /> */}
+            <div className="absolute left-1/2 -translate-x-1/2 w-max z-10 flex flex-wrap md:flex-nowrap items-center justify-center gap-2 lg:gap-2.5 px-3 lg:px-4 py-1.5 rounded bg-neutral-950/80 text-white text-sm lg:text-base font-mono border border-white/10">
                 <ViewMenu
                     zoom={viewState.zoom}
                     rotationDeg={rotationDeg}
@@ -448,7 +443,7 @@ export default function ThreeView() {
                     onResetView={handleResetView}
                 />
 
-                <div className="hidden xl:flex items-center gap-2 pl-3 border-l border-white/15">
+                <div className="hidden md:flex items-center gap-2 pl-3 border-l border-white/15">
                     <Zoom size={viewState.zoom} onChange={handleZoomCenter} />
                     <Flip state={viewState.flipX} onClick={handleToggleFlipX} />
                     <Rotate
@@ -460,16 +455,6 @@ export default function ThreeView() {
                     <ZoomReset onClick={handleResetView} />
                 </div>
                 <Paper value={paperType} onChange={handlePaperTypeChange} />
-                {/* <Undo
-                    canUndo={canUndo}
-                    canRedo={canRedo}
-                    onUndo={() =>
-                        workerRef.current?.postMessage({ type: "undo" })
-                    }
-                    onRedo={() =>
-                        workerRef.current?.postMessage({ type: "redo" })
-                    }
-                /> */}
                 <Reload
                     onClick={() =>
                         workerRef.current?.postMessage({ type: "clear" })
@@ -491,7 +476,6 @@ export default function ThreeView() {
                 />
                 <Help />
             </div>
-            {/* <BrushSize size={toolSizes[activeTool]} activeTool={activeTool} onChange={updateToolSize} /> */}
             <BrushCtrl 
                 size={toolSizes[activeTool]}
                 activeTool={activeTool}
