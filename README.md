@@ -7,17 +7,18 @@ To prevent blocking the UI thread and keep drawing latency low, the entire Three
 ## Features
 
 - **Pencil & Eraser Drawing**
-  - Procedural pencil stroke rendering using Three.js Shading Language (TSL) node materials combining pressure-sensitive grain and paper tooth noise
-  - High-frequency pointer input via `PointerEvent` (`getCoalescedEvents()`), capturing coordinates, `pressure`, `tiltX`, and `tiltY` into a transferable `Float32Array`
-  - Batched stroke stamp rendering with `InstancedMesh` during drawing, baked into the active layer `RenderTarget` on `pointerup`
+  - Procedural pencil stroke rendering using Three.js Shading Language (TSL) node materials combining pressure-sensitive grain, paper tooth noise, and 6 pencil hardness grades (`2H`, `H`, `HB`, `B`, `2B`, `4B`)
+  - High-frequency pointer input via `PointerEvent` (`getCoalescedEvents()`), capturing coordinates, `pressure` (fixed to `1.0` for touch), `tiltX`, and `tiltY` into a transferable `Float32Array`, with multi-touch palm/pinch guard
+  - Batched stroke stamp rendering with `InstancedMesh`, incrementally baked into the active layer `RenderTarget`
   - Eraser tool using alpha-subtraction blending to preserve layer transparency
-  - Color picker support and per-tool size adjustment (`1–200px`; UI slider range `1–100px`)
-- **Canvas & View Controls**
-  - Cursor-centered wheel zoom, zoom buttons, and view reset
+  - Left/right dockable floating brush panel (`BrushCtrl`) with tool toggle, pencil grade selector, color picker, vertical size slider (`1–100px`; `1–200px` via `[` / `]`), and Undo / Redo buttons
+- **Paper Background & View Controls**
+  - Real-time procedural paper background switching (`Plain`, `Grid`, `Ruled`)
+  - Startup fit-to-height auto-zoom, cursor-centered wheel zoom, zoom buttons, and view reset (with a compact `ViewMenu` popover on narrower viewports)
   - Canvas panning (`Space + Drag` or middle-button drag)
   - 15° incremental canvas rotation and horizontal flip
 - **History & Reset**
-  - Memory-efficient Undo / Redo via `TileHistoryManager`, storing dirty `256×256` pixel tile diffs
+  - Memory-efficient Undo / Redo via `TileHistoryManager`, storing RLE-compressed dirty `256×256` pixel tile diffs
   - One-click canvas clear
 - **Export**
   - **PNG**: Exports the sketch composited onto a paper background (`#f8f7f3`)
@@ -60,6 +61,7 @@ simple-sketch/
 ├── LICENSE                   # MIT License
 ├── README.md                 # Project overview (this file)
 ├── docs/                     # Specifications and design documentation
+│   └── wiki/                 # Bilingual (en/ja) architecture & module wiki
 └── sketch-app/               # Application workspace
     ├── index.html
     ├── package.json
@@ -69,7 +71,7 @@ simple-sketch/
         ├── App.tsx
         ├── components/       # React UI components (no Three.js imports)
         │   ├── cursor/       # Brush cursor overlay
-        │   ├── navi/         # Toolbar controls (brush, zoom, history, export, help)
+        │   ├── navi/         # Top toolbar & dockable BrushCtrl panel (brush, grade, paper, view, history, export, help)
         │   └── view/         # OffscreenCanvas host & pointer/keyboard handling (ThreeView)
         └── worker/           # Web Worker rendering engine
             ├── brush.worker.ts
@@ -79,6 +81,12 @@ simple-sketch/
             ├── materials/    # PencilMaterial, EraserMaterial
             └── papers/       # PaperMaterial
 ```
+
+## Documentation
+
+Detailed architecture, shader, history, and Worker protocol documentation is available in the bilingual Wiki:
+
+- [Wiki Index](docs/wiki/README.md) ([English](docs/wiki/en/README.md) / [日本語](docs/wiki/ja/README.md))
 
 ## Getting Started & Commands
 

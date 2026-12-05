@@ -16,7 +16,7 @@ sequenceDiagram
 
     loop Drawing & View Controls
         Main->>Worker: pointer (Float32Array [transfer])
-        Main->>Worker: setTool / setColor / setSize / setPaperType
+        Main->>Worker: setTool / setColor / setSize / setGrade / setPaperType
         Main->>Worker: zoomAt / panBy / rotateBy / toggleFlipX / resetView
         Worker-->>Main: viewChanged (ViewTransformState)
         Worker-->>Main: historyChanged (canUndo, canRedo)
@@ -30,7 +30,7 @@ sequenceDiagram
 
 ## 📥 Main → Worker (`WorkerInMessage`)
 
-Defined in `sketch-app/src/worker/brush/types.ts:24-47` and dispatched in `sketch-app/src/worker/brush.worker.ts:11-69`.
+Defined in `sketch-app/src/worker/brush/types.ts:27-53` and dispatched in `sketch-app/src/worker/brush.worker.ts:11-78`.
 
 | `type` | Payload | Transfer | Description |
 | :--- | :--- | :--- | :--- |
@@ -40,6 +40,7 @@ Defined in `sketch-app/src/worker/brush/types.ts:24-47` and dispatched in `sketc
 | `setTool` | `tool: "brush" \| "eraser"` | — | Switch active tool |
 | `setColor` | `color: number` | — | Set brush color (hex integer) |
 | `setSize` | `size: number, tool?: ToolType` | — | Set tool size (`1–200`) |
+| `setGrade` | `grade: number` | — | Set pencil hardness grade by index into `PENCIL_GRADE_LIST` (`HB`, `B`, `2B`, `4B`, `H`, `2H`) |
 | `setPaperType` | `paperType: "plain" \| "ruled" \| "grid"` | — | Switch background paper pattern |
 | `zoomAt` | `factor: number, screenX: number, screenY: number` | — | Zoom anchored at screen coordinates |
 | `panBy` | `deltaX: number, deltaY: number` | — | Pan by screen-space delta |
@@ -56,23 +57,23 @@ Defined in `sketch-app/src/worker/brush/types.ts:24-47` and dispatched in `sketc
 
 ## 🔢 Pointer Buffer (`Float32Array`) Layout
 
-`POINTER_STRIDE = 6` (`sketch-app/src/worker/brush/types.ts:20`), storing 6 `float32` values per pointer event:
+`POINTER_STRIDE = 6` (`sketch-app/src/worker/brush/types.ts:23`), storing 6 `float32` values per pointer event:
 
 ```typescript
-// sketch-app/src/components/view/ThreeView.tsx:204-210
-buffer[offset]     = phase;                        // 0: pointerdown, 1: pointermove, 2: pointerup
-buffer[offset + 1] = pt.clientX - cachedRect.left; // screenX (px)
-buffer[offset + 2] = pt.clientY - cachedRect.top;  // screenY (px)
-buffer[offset + 3] = pt.pressure;                  // Pressure [0.0..1.0] (defaults to 0.5 in Worker if 0)
-buffer[offset + 4] = pt.tiltX;                     // Pen tilt X
-buffer[offset + 5] = pt.tiltY;                     // Pen tilt Y
+// sketch-app/src/components/view/ThreeView.tsx:222-231
+buffer[offset]     = phase;                                          // 0: pointerdown, 1: pointermove, 2: pointerup
+buffer[offset + 1] = pt.clientX - cachedRect.left;                   // screenX (px)
+buffer[offset + 2] = pt.clientY - cachedRect.top;                    // screenY (px)
+buffer[offset + 3] = e.pointerType !== "touch" ? pt.pressure : 1.0;  // Pressure [0.0..1.0] (1.0 fixed for touch; defaults to 0.5 in Worker if 0)
+buffer[offset + 4] = pt.tiltX;                                       // Pen tilt X
+buffer[offset + 5] = pt.tiltY;                                       // Pen tilt Y
 ```
 
 ---
 
 ## 📤 Worker → Main (`WorkerOutMessage`)
 
-Defined in `sketch-app/src/worker/brush/types.ts:49-53` (and mirrored in `ThreeView.tsx:18-22`).
+Defined in `sketch-app/src/worker/brush/types.ts:55-59` (and mirrored in `ThreeView.tsx:16-20`).
 
 | `type` | Payload | Description |
 | :--- | :--- | :--- |

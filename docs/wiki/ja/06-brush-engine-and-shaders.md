@@ -8,11 +8,13 @@ Web Worker 内の描画処理は、`BrushEngine`、`StrokeQueue`、`ViewTransfor
 
 `BrushEngine` は `WebGPURenderer` の初期化からシーン構築、ストローク処理、アニメーションループ、リソース破棄までを一元管理します。
 
-- **非同期初期化 (`init`)** (`sketch-app/src/worker/brush/BrushEngine.ts:70-175`)
-  `new THREE.WebGPURenderer({ canvas, antialias: false, alpha: false })` を `await this.renderer.init()` で初期化後、描画用 `layerTarget`、焼き込み用 `bakeScene` / `bakeCamera`、表示用 `displayScene` / `displayCamera`、`TileHistoryManager` を構築し、`setAnimationLoop(this.tick)` を開始します。
-- **WebGL バックエンド互換** (`sketch-app/src/worker/brush/BrushEngine.ts:154-159`)
+- **非同期初期化 (`init`)** (`sketch-app/src/worker/brush/BrushEngine.ts:79-206`)
+  `new THREE.WebGPURenderer({ canvas, antialias: false, alpha: false })` を `await this.renderer.init()` で初期化後、描画用 `layerTarget`、焼き込み用 `bakeScene` / `bakeCamera`、表示用 `displayScene` / `displayCamera`、`TileHistoryManager` を構築し、初期ズームを画面高さフィット（`viewTransform.setZoom(height / docHeight)`）に設定して `setAnimationLoop(this.tick)` を開始します。
+- **鉛筆硬度の切り替え (`setPencilGrade`)** (`sketch-app/src/worker/brush/BrushEngine.ts:286-295`)
+  `gpuQueue` 上で未処理スタンプをフラッシュした後、`PENCIL_GRADE_LIST[idx]`（デフォルト `"HB"`）を `PencilMaterial.grade` に反映します。
+- **WebGL バックエンド互換** (`sketch-app/src/worker/brush/BrushEngine.ts:179-184`)
   `isWebGLBackend` が真の場合、RenderTarget の Y 軸反転を吸収するため `layerPlane.scale.y = -1` を適用します。
-- **リソース破棄 (`dispose`)** (`sketch-app/src/worker/brush/BrushEngine.ts:368-381`)
+- **リソース破棄 (`dispose`)** (`sketch-app/src/worker/brush/BrushEngine.ts:449-465`)
   `renderer`、`layerTarget`、`stampMesh.geometry`、`TileHistoryManager`、全マテリアル、`paperMaterial` に対して明示的に `.dispose()` を呼び出します。
 
 ---
@@ -43,9 +45,11 @@ flowchart LR
     T3 --> Doc["ドキュメント座標 (docX, docY)"]
 ```
 
-- **カーソル基準ズーム (`zoomAt`)** (`sketch-app/src/worker/brush/viewTransform.ts:97-126`)
+- **起動時フィットズーム (`setZoom`)** (`sketch-app/src/worker/brush/viewTransform.ts:93-95`)
+  ズーム倍率を直接設定します（`BrushEngine.init()` での起動時フィット表示に使用）。
+- **カーソル基準ズーム (`zoomAt`)** (`sketch-app/src/worker/brush/viewTransform.ts:124-154`)
   ズーム前のカーソル下ドキュメント座標 `local` を取得し、ズーム倍率更新後に同じドキュメント座標が同じスクリーン座標 `(screenX, screenY)` に留まるよう `panX` / `panY` を再計算します。
-- **座標確定タイミング**: `BrushEngine.processPointer()` は `gpuQueue` へ投入する**前**に `screenToCanvas()` を実行するため、非同期実行中にビューが動いてもストローク座標がズレません（`sketch-app/src/worker/brush/BrushEngine.ts:181-190`）。
+- **座標確定タイミング**: `BrushEngine.processPointer()` は `gpuQueue` へ投入する**前**に `screenToCanvas()` を実行するため、非同期実行中にビューが動いてもストローク座標がズレません（`sketch-app/src/worker/brush/BrushEngine.ts:212-223`）。
 
 ---
 
@@ -54,17 +58,21 @@ flowchart LR
 すべての描画マテリアルは `Material` 抽象基底クラス（`sketch-app/src/worker/materials/Material.ts:16-77`）を継承し、`colorUniform`（`uniform(new THREE.Color(...))`）と `toolSize`（`1.0–200.0`）を共通管理します。
 
 ### 1. PencilMaterial (`sketch-app/src/worker/materials/PencilMaterial.ts`)
-- **紙目とグラファイト粒子の合成** (`sketch-app/src/worker/materials/PencilMaterial.ts:24-50`):
+- **紙目とグラファイト粒子の合成** (`sketch-app/src/worker/materials/PencilMaterial.ts:37-69`):
   - `64×64` のプロシージャル `DataTexture`（円形エッジ減衰 + べき乗ランダムノイズ）をスタンプ単位でサンプリング。
   - ワールド座標 `positionWorld.xy` ベースのハッシュノイズで紙の凹凸（`paper`：`0.45`〜`1.0`）を生成。
   - インスタンス属性 `aPressure` に応じた閾値 `threshold = 1.0 - vPressure * 0.85` と `smoothstep` により、筆圧が弱いときは紙の凸部のみに色が乗り、強いときは密に塗りつぶされる鉛筆質感を表現します。
-- **ジッターと回転** (`sketch-app/src/worker/materials/PencilMaterial.ts:66-88`):
-  サイズに応じた微小ジッターと `0〜2π` のランダム回転をスタンプごとに付与します。
+- **鉛筆硬度プリセット (`PencilGrade`)** (`sketch-app/src/worker/brush/types.ts:62-85`, `PencilMaterial.ts:74-106`):
+  6 種類の硬度（`2H`, `H`, `HB`, `B`, `2B`, `4B`、デフォルト `"HB"`）を `PENCIL_CONFIGS`（`{ gamma, maxDensity, minSizeRatio }`）で定義しています。
+  - 筆圧カーブ `pressure = Math.pow(rawPressure, config.gamma)` を適用。
+  - スタンプ濃度を `density = pressure * config.maxDensity`、サイズを `toolSize * (minSizeRatio + pressure * (1 - minSizeRatio))` でスケーリングします。
+- **ジッターと回転** (`sketch-app/src/worker/materials/PencilMaterial.ts:92-105`):
+  サイズに応じた微小ジッター（`Math.min(1.5, size * 0.08)`）と `0〜2π` のランダム回転をスタンプごとに付与します。
 
 ### 2. EraserMaterial (`sketch-app/src/worker/materials/EraserMaterial.ts`)
-- **放射状フォールオフ** (`sketch-app/src/worker/materials/EraserMaterial.ts:14-20`):
-  UV 中心からの距離 `length(uv - 0.5)` に `smoothstep(1.0, 0.35, dist)` を適用し、筆圧で消去強度を調整します。
-- **アルファ減算ブレンディング** (`sketch-app/src/worker/materials/EraserMaterial.ts:22-35`):
+- **放射状フォールオフ** (`sketch-app/src/worker/materials/EraserMaterial.ts:15-22`):
+  UV 中心からの距離 `length(uv - 0.5)` に `smoothstep(1.0, 0.35, dist)` を適用し、`aPressure` で消去強度を乗算します（現在の `applyStamp` は一定の `toolSize`・`pressure = 1.0` でスタンプを配置）。
+- **アルファ減算ブレンディング** (`sketch-app/src/worker/materials/EraserMaterial.ts:24-37`):
   背景色で塗りつぶすのではなく、`CustomBlending`（`ZeroFactor` / `OneMinusSrcAlphaFactor`）で `destination-out` 相当のアルファ減算を行い、レイヤーの透明性を保ちます。
 
 ### 3. PaperMaterial (`sketch-app/src/worker/papers/PaperMaterial.ts`)

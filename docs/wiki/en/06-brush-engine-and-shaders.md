@@ -8,11 +8,13 @@ Rendering inside the Web Worker is orchestrated by `BrushEngine`, `StrokeQueue`,
 
 `BrushEngine` manages `WebGPURenderer` initialization, scenes, stroke lifecycle, animation loop, and resource disposal.
 
-- **Async Initialization (`init`)** (`sketch-app/src/worker/brush/BrushEngine.ts:70-175`)
-  Initializes `new THREE.WebGPURenderer({ canvas, antialias: false, alpha: false })` via `await this.renderer.init()`, sets up `layerTarget`, `bakeScene` / `bakeCamera`, `displayScene` / `displayCamera`, and `TileHistoryManager`, then starts `setAnimationLoop(this.tick)`.
-- **WebGL Backend Compatibility** (`sketch-app/src/worker/brush/BrushEngine.ts:154-159`)
+- **Async Initialization (`init`)** (`sketch-app/src/worker/brush/BrushEngine.ts:79-206`)
+  Initializes `new THREE.WebGPURenderer({ canvas, antialias: false, alpha: false })` via `await this.renderer.init()`, sets up `layerTarget`, `bakeScene` / `bakeCamera`, `displayScene` / `displayCamera`, and `TileHistoryManager`, fits the initial zoom to the viewport height (`viewTransform.setZoom(height / docHeight)`), and starts `setAnimationLoop(this.tick)`.
+- **Pencil Grade Switching (`setPencilGrade`)** (`sketch-app/src/worker/brush/BrushEngine.ts:286-295`)
+  Flushes pending stamps on `gpuQueue` and updates `PencilMaterial.grade` from `PENCIL_GRADE_LIST[idx]` (defaulting to `"HB"`).
+- **WebGL Backend Compatibility** (`sketch-app/src/worker/brush/BrushEngine.ts:179-184`)
   When `isWebGLBackend` is true, applies `layerPlane.scale.y = -1` to compensate for RenderTarget Y-axis orientation.
-- **Resource Disposal (`dispose`)** (`sketch-app/src/worker/brush/BrushEngine.ts:368-381`)
+- **Resource Disposal (`dispose`)** (`sketch-app/src/worker/brush/BrushEngine.ts:449-465`)
   Explicitly calls `.dispose()` on `renderer`, `layerTarget`, `stampMesh.geometry`, `TileHistoryManager`, all tool materials, and `paperMaterial`.
 
 ---
@@ -43,9 +45,11 @@ flowchart LR
     T3 --> Doc["Document Coords (docX, docY)"]
 ```
 
-- **Cursor-Anchored Zoom (`zoomAt`)** (`sketch-app/src/worker/brush/viewTransform.ts:97-126`)
+- **Initial Fit Zoom (`setZoom`)** (`sketch-app/src/worker/brush/viewTransform.ts:93-95`)
+  Sets the initial zoom directly (used by `BrushEngine.init()` to fit document height into the viewport at startup).
+- **Cursor-Anchored Zoom (`zoomAt`)** (`sketch-app/src/worker/brush/viewTransform.ts:124-154`)
   Captures the document-local point `local` under the cursor before zooming, updates `zoom`, and recalculates `panX` / `panY` so `local` remains anchored under `(screenX, screenY)`.
-- **Coordinate Snapshot Timing**: `BrushEngine.processPointer()` runs `screenToCanvas()` **before** enqueuing onto `gpuQueue`, preventing view changes from shifting in-flight pointer points (`sketch-app/src/worker/brush/BrushEngine.ts:181-190`).
+- **Coordinate Snapshot Timing**: `BrushEngine.processPointer()` runs `screenToCanvas()` **before** enqueuing onto `gpuQueue`, preventing view changes from shifting in-flight pointer points (`sketch-app/src/worker/brush/BrushEngine.ts:212-223`).
 
 ---
 
@@ -54,17 +58,21 @@ flowchart LR
 All drawing materials extend the abstract `Material` base class (`sketch-app/src/worker/materials/Material.ts:16-77`), sharing `colorUniform` (`uniform(new THREE.Color(...))`) and `toolSize` (`1.0–200.0`).
 
 ### 1. PencilMaterial (`sketch-app/src/worker/materials/PencilMaterial.ts`)
-- **Grain & Paper Tooth Composition** (`sketch-app/src/worker/materials/PencilMaterial.ts:24-50`):
+- **Grain & Paper Tooth Composition** (`sketch-app/src/worker/materials/PencilMaterial.ts:37-69`):
   - Samples a procedural `64×64` `DataTexture` with circular edge falloff and power-curved noise.
   - Computes world-space paper tooth hash (`positionWorld.xy`) ranging from `0.45` to `1.0`.
   - Applies pressure-driven thresholding (`threshold = 1.0 - vPressure * 0.85` with `smoothstep`) so light strokes catch only paper peaks while heavy strokes fill densely.
-- **Jitter & Rotation** (`sketch-app/src/worker/materials/PencilMaterial.ts:66-88`):
-  Adds size-proportional jitter and random `0–2π` rotation per stamp.
+- **Pencil Hardness Grades (`PencilGrade`)** (`sketch-app/src/worker/brush/types.ts:62-85`, `PencilMaterial.ts:74-106`):
+  Supports 6 hardness presets (`2H`, `H`, `HB`, `B`, `2B`, `4B`; default `"HB"`). Each grade defines `{ gamma, maxDensity, minSizeRatio }` in `PENCIL_CONFIGS`:
+  - Applies a pressure curve `pressure = Math.pow(rawPressure, config.gamma)`.
+  - Scales stamp opacity via `density = pressure * config.maxDensity` and stamp diameter via `toolSize * (minSizeRatio + pressure * (1 - minSizeRatio))`.
+- **Jitter & Rotation** (`sketch-app/src/worker/materials/PencilMaterial.ts:92-105`):
+  Adds size-proportional jitter (`Math.min(1.5, size * 0.08)`) and random `0–2π` rotation per stamp.
 
 ### 2. EraserMaterial (`sketch-app/src/worker/materials/EraserMaterial.ts`)
-- **Radial Falloff** (`sketch-app/src/worker/materials/EraserMaterial.ts:14-20`):
-  Uses `smoothstep(1.0, 0.35, length(uv - 0.5))` scaled by `aPressure`.
-- **Alpha-Subtraction Blending** (`sketch-app/src/worker/materials/EraserMaterial.ts:22-35`):
+- **Radial Falloff** (`sketch-app/src/worker/materials/EraserMaterial.ts:15-22`):
+  Uses `smoothstep(1.0, 0.35, length(uv - 0.5))` scaled by `aPressure` (`applyStamp` currently stamps at constant `toolSize` and `pressure = 1.0`).
+- **Alpha-Subtraction Blending** (`sketch-app/src/worker/materials/EraserMaterial.ts:24-37`):
   Uses `CustomBlending` (`ZeroFactor` / `OneMinusSrcAlphaFactor`) equivalent to `destination-out`, preserving layer transparency.
 
 ### 3. PaperMaterial (`sketch-app/src/worker/papers/PaperMaterial.ts`)

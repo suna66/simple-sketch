@@ -16,7 +16,7 @@ sequenceDiagram
 
     loop 描画・ビュー操作
         Main->>Worker: pointer (Float32Array [transfer])
-        Main->>Worker: setTool / setColor / setSize / setPaperType
+        Main->>Worker: setTool / setColor / setSize / setGrade / setPaperType
         Main->>Worker: zoomAt / panBy / rotateBy / toggleFlipX / resetView
         Worker-->>Main: viewChanged (ViewTransformState)
         Worker-->>Main: historyChanged (canUndo, canRedo)
@@ -30,7 +30,7 @@ sequenceDiagram
 
 ## 📥 Main → Worker (`WorkerInMessage`)
 
-型定義は `sketch-app/src/worker/brush/types.ts:24-47` に定義され、`sketch-app/src/worker/brush.worker.ts:11-69` でディスパッチされます。
+型定義は `sketch-app/src/worker/brush/types.ts:27-53` に定義され、`sketch-app/src/worker/brush.worker.ts:11-78` でディスパッチされます。
 
 | `type` | ペイロード | Transfer | 説明 |
 | :--- | :--- | :--- | :--- |
@@ -40,6 +40,7 @@ sequenceDiagram
 | `setTool` | `tool: "brush" \| "eraser"` | — | アクティブツール切替 |
 | `setColor` | `color: number` | — | ブラシ色（16進数値）を変更 |
 | `setSize` | `size: number, tool?: ToolType` | — | ツールサイズを変更（`1–200`） |
+| `setGrade` | `grade: number` | — | `PENCIL_GRADE_LIST`（`HB`, `B`, `2B`, `4B`, `H`, `2H`）のインデックスで鉛筆硬度を変更 |
 | `setPaperType` | `paperType: "plain" \| "ruled" \| "grid"` | — | 背景用紙パターンを変更 |
 | `zoomAt` | `factor: number, screenX: number, screenY: number` | — | 指定スクリーン座標を中心にズーム |
 | `panBy` | `deltaX: number, deltaY: number` | — | スクリーン差分だけパン移動 |
@@ -56,23 +57,23 @@ sequenceDiagram
 
 ## 🔢 ポインターデータ (`Float32Array`) レイアウト
 
-`POINTER_STRIDE = 6`（`sketch-app/src/worker/brush/types.ts:20`）で、1イベントあたり 6 つの `float32` 値を格納します。
+`POINTER_STRIDE = 6`（`sketch-app/src/worker/brush/types.ts:23`）で、1イベントあたり 6 つの `float32` 値を格納します。
 
 ```typescript
-// sketch-app/src/components/view/ThreeView.tsx:204-210
-buffer[offset]     = phase;                       // 0: pointerdown, 1: pointermove, 2: pointerup
-buffer[offset + 1] = pt.clientX - cachedRect.left; // screenX (px)
-buffer[offset + 2] = pt.clientY - cachedRect.top;  // screenY (px)
-buffer[offset + 3] = pt.pressure;                  // 筆圧 [0.0..1.0] (未指定時 Worker 側で 0.5 補完)
-buffer[offset + 4] = pt.tiltX;                     // ペン傾き X
-buffer[offset + 5] = pt.tiltY;                     // ペン傾き Y
+// sketch-app/src/components/view/ThreeView.tsx:222-231
+buffer[offset]     = phase;                                          // 0: pointerdown, 1: pointermove, 2: pointerup
+buffer[offset + 1] = pt.clientX - cachedRect.left;                   // screenX (px)
+buffer[offset + 2] = pt.clientY - cachedRect.top;                    // screenY (px)
+buffer[offset + 3] = e.pointerType !== "touch" ? pt.pressure : 1.0;  // 筆圧 [0.0..1.0] (タッチ時は 1.0 固定、未指定時は Worker 側で 0.5 補完)
+buffer[offset + 4] = pt.tiltX;                                       // ペン傾き X
+buffer[offset + 5] = pt.tiltY;                                       // ペン傾き Y
 ```
 
 ---
 
 ## 📤 Worker → Main (`WorkerOutMessage`)
 
-型定義は `sketch-app/src/worker/brush/types.ts:49-53`（および `ThreeView.tsx:18-22`）にあります。
+型定義は `sketch-app/src/worker/brush/types.ts:55-59`（および `ThreeView.tsx:16-20`）にあります。
 
 | `type` | ペイロード | 説明 |
 | :--- | :--- | :--- |

@@ -33,7 +33,7 @@ graph TD
     main["main.tsx"] --> App["App.tsx"]
     App --> ThreeView["components/view/ThreeView.tsx"]
     ThreeView --> Cursor["components/cursor/BrushCursor.tsx"]
-    ThreeView --> Navi["components/navi/* (13 files)"]
+    ThreeView --> Navi["components/navi/* (14 files)"]
     ThreeView -. "Web Worker" .-> Worker["worker/brush.worker.ts"]
     Worker --> Engine["worker/brush/BrushEngine.ts"]
     Engine --> SQ["worker/brush/strokeQueue.ts"]
@@ -54,9 +54,10 @@ graph TD
 | `sketch-app/src/App.tsx` | Root component rendering full-screen `ThreeView` |
 | `sketch-app/src/components/view/ThreeView.tsx` | `OffscreenCanvas` host, Worker lifecycle, pointer/wheel/keyboard input handling |
 | `sketch-app/src/components/cursor/BrushCursor.tsx` | Circular brush cursor overlay scaled to active tool size |
-| `sketch-app/src/components/navi/BrushMaterial.tsx` | Pencil/Eraser toggle button and color picker |
-| `sketch-app/src/components/navi/BrushSize.tsx` | Repositionable vertical brush-size slider (`1–100px`) |
-| `sketch-app/src/components/navi/ViewMenu.tsx` | Compact view-controls popover for narrower viewports |
+| `sketch-app/src/components/navi/BrushCtrl.tsx` | Left/right dockable floating panel housing `BrushMaterial`, `BrushSize`, and `Undo` |
+| `sketch-app/src/components/navi/BrushMaterial.tsx` | Pencil/Eraser toggle, pencil hardness grade cycle button (`HB`–`2H`), and color picker |
+| `sketch-app/src/components/navi/BrushSize.tsx` | Vertical brush-size range slider (`1–100px`) inside `BrushCtrl` |
+| `sketch-app/src/components/navi/ViewMenu.tsx` | Compact view-controls popover for narrow viewports (`< md`) |
 | `sketch-app/src/components/navi/Zoom.tsx` | Zoom in/out buttons and percentage readout |
 | `sketch-app/src/components/navi/Flip.tsx` | Horizontal flip toggle button |
 | `sketch-app/src/components/navi/Rotate.tsx` | 15° incremental rotation buttons and angle readout |
@@ -73,7 +74,7 @@ graph TD
 | Path | Responsibility |
 | :--- | :--- |
 | `sketch-app/src/worker/brush.worker.ts` | Worker message dispatcher |
-| `sketch-app/src/worker/brush/types.ts` | Tool types, constants, and Worker message type definitions |
+| `sketch-app/src/worker/brush/types.ts` | Tool types, pencil hardness presets (`PencilGrade`, `PENCIL_CONFIGS`), constants, and Worker message type definitions |
 | `sketch-app/src/worker/brush/BrushEngine.ts` | Engine coordinator (WebGPURenderer, scenes, GPU task queue, animation loop) |
 | `sketch-app/src/worker/brush/strokeQueue.ts` | Stroke interpolation and fixed-length stamp queue (`InstancedMesh` upload) |
 | `sketch-app/src/worker/brush/viewTransform.ts` | Zoom, pan, rotation, flip, and screen-to-canvas coordinate transforms |

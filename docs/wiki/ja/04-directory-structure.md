@@ -33,7 +33,7 @@ graph TD
     main["main.tsx"] --> App["App.tsx"]
     App --> ThreeView["components/view/ThreeView.tsx"]
     ThreeView --> Cursor["components/cursor/BrushCursor.tsx"]
-    ThreeView --> Navi["components/navi/* (13ファイル)"]
+    ThreeView --> Navi["components/navi/* (14ファイル)"]
     ThreeView -. "Web Worker" .-> Worker["worker/brush.worker.ts"]
     Worker --> Engine["worker/brush/BrushEngine.ts"]
     Engine --> SQ["worker/brush/strokeQueue.ts"]
@@ -54,9 +54,10 @@ graph TD
 | `sketch-app/src/App.tsx` | ルートコンポーネント（全画面 `ThreeView` を配置） |
 | `sketch-app/src/components/view/ThreeView.tsx` | `OffscreenCanvas` ホスト、Worker ライフサイクル管理、ポインター・ホイール・キーボード入力制御 |
 | `sketch-app/src/components/cursor/BrushCursor.tsx` | ブラシサイズに応じた円形カーソルオーバーレイ |
-| `sketch-app/src/components/navi/BrushMaterial.tsx` | 鉛筆 / 消しゴム切り替えボタンとカラーピッカー |
-| `sketch-app/src/components/navi/BrushSize.tsx` | 左右移動可能な縦型ブラシサイズスライダー（`1–100px`） |
-| `sketch-app/src/components/navi/ViewMenu.tsx` | タブレット/狭幅ビューポート用のビュー操作ポップオーバー |
+| `sketch-app/src/components/navi/BrushCtrl.tsx` | 画面左右へ切り替え可能なフローティングパネル（`BrushMaterial` / `BrushSize` / `Undo` を集約） |
+| `sketch-app/src/components/navi/BrushMaterial.tsx` | 鉛筆 / 消しゴム切り替え、鉛筆硬度（`HB`–`2H`）循環切替ボタン、カラーピッカー |
+| `sketch-app/src/components/navi/BrushSize.tsx` | `BrushCtrl` 内の縦型ブラシサイズスライダー（`1–100px`） |
+| `sketch-app/src/components/navi/ViewMenu.tsx` | 狭幅ビューポート（`md` 未満）用のビュー操作ポップオーバー |
 | `sketch-app/src/components/navi/Zoom.tsx` | ズームイン/アウトボタンと倍率表示 |
 | `sketch-app/src/components/navi/Flip.tsx` | 水平反転トグルボタン |
 | `sketch-app/src/components/navi/Rotate.tsx` | 15° 単位の左右回転ボタンと角度表示 |
@@ -73,7 +74,7 @@ graph TD
 | パス | 役割 |
 | :--- | :--- |
 | `sketch-app/src/worker/brush.worker.ts` | Worker メッセージ受信ディスパッチャ |
-| `sketch-app/src/worker/brush/types.ts` | ツール種別、定数、Worker メッセージ型定義 |
+| `sketch-app/src/worker/brush/types.ts` | ツール種別、鉛筆硬度プリセット（`PencilGrade` / `PENCIL_CONFIGS`）、定数、Worker メッセージ型定義 |
 | `sketch-app/src/worker/brush/BrushEngine.ts` | 描画エンジン統括（WebGPURenderer、シーン、GPU タスクキュー、アニメーションループ） |
 | `sketch-app/src/worker/brush/strokeQueue.ts` | ストローク補間と固定長スタンプキュー（`InstancedMesh` 転送） |
 | `sketch-app/src/worker/brush/viewTransform.ts` | ズーム・パン・回転・反転とスクリーン⇔キャンバス座標変換 |
