@@ -12,7 +12,6 @@ import Rotate from "../navi/Rotate";
 import ZoomReset from "../navi/ZoomReset";
 import Paper from "../navi/Paper";
 import ViewMenu from "../navi/ViewMenu";
-import Undo from "../navi/Undo";
 import Export from "../navi/Export";
 import Help from "../navi/Help";
 import Reload from "../navi/Reload";
@@ -461,7 +460,7 @@ export default function ThreeView() {
                     <ZoomReset onClick={handleResetView} />
                 </div>
                 <Paper value={paperType} onChange={handlePaperTypeChange} />
-                <Undo
+                {/* <Undo
                     canUndo={canUndo}
                     canRedo={canRedo}
                     onUndo={() =>
@@ -470,7 +469,7 @@ export default function ThreeView() {
                     onRedo={() =>
                         workerRef.current?.postMessage({ type: "redo" })
                     }
-                />
+                /> */}
                 <Reload
                     onClick={() =>
                         workerRef.current?.postMessage({ type: "clear" })
@@ -499,6 +498,14 @@ export default function ThreeView() {
                 onToolChange={handleToolChange}
                 onColorChange={handleColorInput}
                 onSizeChange={updateToolSize}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                onUndo={() =>
+                    workerRef.current?.postMessage({ type: "undo" })
+                }
+                onRedo={() =>
+                    workerRef.current?.postMessage({ type: "redo" })
+                }
             />
             <BrushCursor ref={brushCursorRef} size={toolSizes[activeTool]} />
         </div>
