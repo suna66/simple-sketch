@@ -43,29 +43,29 @@ sequenceDiagram
 
 ---
 
-## 🗜️ RLE 圧縮とピクセルユーティリティ (`sketch-app/src/worker/Utility.ts`)
+## 🗜️ RLE 圧縮とピクセルユーティリティ (`sketch-app/src/worker/storage/utility.ts`)
 
-`Utility.ts` は履歴パッチおよびファイル保存向けの低レベル処理を提供します。
+`utility.ts` は履歴パッチおよびファイル保存向けの低レベル処理を提供します。
 
-- **`compressRgbaRle` / `encodeRgba`** (`sketch-app/src/worker/Utility.ts:38-97`):
-  RGBA バッファを `Uint32Array` として扱い、`[runLength, value, ...]` 形式の 32bit ランレングス圧縮を行います。圧縮後サイズが元のバイト数未満の場合のみ `rle32` を採用し、そうでなければ `raw` を選択します。
-- **`isRgbaEqual`** (`sketch-app/src/worker/Utility.ts:154-195`):
+- **`compressRgbaRle` / `encodeRgba`** (`sketch-app/src/worker/storage/utility.ts`):
+  RGBA バッファを `Uint32Array` として扱い、`[runLength, value, ...]` 形式の 32bit ランレングス圧縮を行います。一時バッファは `64 KiB` から動的拡張することで ~16MB スパイクを回避します。圧縮後サイズが元のバイト数未満の場合のみ `rle32` を採用し、そうでなければ `raw` を選択します。
+- **`isRgbaEqual`** (`sketch-app/src/worker/storage/utility.ts`):
   4バイトアライメント時は `Uint32Array` 単位で高速比較します。
-- **`writeBinaryFile` / `writeBlobFile` / `readBinaryFile` / `readBlobFile`** (`sketch-app/src/worker/Utility.ts:257-336`):
+- **`writeBinaryFile` / `writeBlobFile` / `readBinaryFile` / `readBlobFile`** (`sketch-app/src/worker/storage/utility.ts`):
   `.tmp` ファイル経由＋`move()` によるアトミック置換（非対応・ロック時は直接書き込みへフォールバック）を行い、Worker 専用 `createSyncAccessHandle()` を優先しつつ `createWritable()` へフォールバックします。`writeBlobFile` も `blob.arrayBuffer()` 経由で `writeBinaryFile` に統一し、Safari / iPadOS の OPFS でも動作するようにしています。
 
 ---
 
-## 📤 エクスポートと OPFS 自動保存 (`sketch-app/src/worker/DataFile.ts`)
+## 📤 エクスポートと OPFS 自動保存 (`sketch-app/src/worker/storage/dataFile.ts`)
 
 ### 1. PNG / PSD エクスポート
-- **`exportAsPNG`** (`sketch-app/src/worker/DataFile.ts:25-68`):
+- **`exportAsPNG`** (`sketch-app/src/worker/storage/dataFile.ts`):
   `renderer.readRenderTargetPixelsAsync()` でピクセルを取得し（WebGL バックエンド時は Y 軸上下反転を補正）、`includePaper` が真の場合は `destination-over` 合成で用紙色 `#f8f7f3` を背面に敷いて `image/png` Blob を生成します。
-- **`exportAsPSD`** (`sketch-app/src/worker/DataFile.ts:73-124`):
+- **`exportAsPSD`** (`sketch-app/src/worker/storage/dataFile.ts`):
   `ag-psd` の `writePsd()` を用い、`Paper` レイヤー（`#f8f7f3`）と `Sketch` レイヤー（描画内容）の 2 レイヤー構成で Clip Studio Paint 互換の PSD バイナリを生成します。
 
 ### 2. OPFS 自動保存・自動復元・マルチプロジェクト永続化
-`DataFile.ts` と `BrushEngine.ts` により、`simple-sketch/` 配下でマルチプロジェクト対応の自動保存・復元を実現しています。
+`dataFile.ts` と `BrushEngine.ts` により、`simple-sketch/` 配下でマルチプロジェクト対応の自動保存・復元を実現しています（一覧取得時は `file.slice()` でヘッダーとメタデータ JSON のみ部分読み込みし、サムネイル生成は `createImageBitmap` で直接縮小します）。
 
 ```text
 OPFS root/

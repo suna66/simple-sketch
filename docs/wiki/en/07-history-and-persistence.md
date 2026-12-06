@@ -43,27 +43,27 @@ sequenceDiagram
 
 ---
 
-## 🗜️ RLE Compression & Pixel Utilities (`sketch-app/src/worker/Utility.ts`)
+## 🗜️ RLE Compression & Pixel Utilities (`sketch-app/src/worker/storage/utility.ts`)
 
-- **`compressRgbaRle` / `encodeRgba`** (`sketch-app/src/worker/Utility.ts:38-97`):
-  Treats RGBA buffers as `Uint32Array` and encodes `[runLength, value, ...]` pairs. Uses `rle32` only when smaller than `raw`.
-- **`isRgbaEqual`** (`sketch-app/src/worker/Utility.ts:154-195`):
+- **`compressRgbaRle` / `encodeRgba`** (`sketch-app/src/worker/storage/utility.ts`):
+  Treats RGBA buffers as `Uint32Array` and encodes `[runLength, value, ...]` pairs using a dynamically grown temporary buffer (starting at `64 KiB`) to avoid ~16 MB allocation spikes. Uses `rle32` only when smaller than `raw`.
+- **`isRgbaEqual`** (`sketch-app/src/worker/storage/utility.ts`):
   Compares buffers as `Uint32Array` when 4-byte aligned.
-- **`writeBinaryFile` / `writeBlobFile` / `readBinaryFile` / `readBlobFile`** (`sketch-app/src/worker/Utility.ts:257-336`):
+- **`writeBinaryFile` / `writeBlobFile` / `readBinaryFile` / `readBlobFile`** (`sketch-app/src/worker/storage/utility.ts`):
   Writes via a `.tmp` file + atomic `move()` (falling back to direct overwrite if unsupported or locked), preferring Worker-only `createSyncAccessHandle()` with fallback to `createWritable()`. `writeBlobFile` delegates to `writeBinaryFile` via `blob.arrayBuffer()` for Safari/iPadOS OPFS compatibility.
 
 ---
 
-## 📤 Export & OPFS Autosave (`sketch-app/src/worker/DataFile.ts`)
+## 📤 Export & OPFS Autosave (`sketch-app/src/worker/storage/dataFile.ts`)
 
 ### 1. PNG / PSD Export
-- **`exportAsPNG`** (`sketch-app/src/worker/DataFile.ts:25-68`):
+- **`exportAsPNG`** (`sketch-app/src/worker/storage/dataFile.ts`):
   Reads pixels via `renderer.readRenderTargetPixelsAsync()` (flipping rows on WebGL backends) and composites `#f8f7f3` paper via `destination-over` when `includePaper` is true.
-- **`exportAsPSD`** (`sketch-app/src/worker/DataFile.ts:73-124`):
+- **`exportAsPSD`** (`sketch-app/src/worker/storage/dataFile.ts`):
   Generates a Clip Studio Paint-compatible two-layer PSD (`Paper` `#f8f7f3` + `Sketch`) using `ag-psd`'s `writePsd()`.
 
 ### 2. OPFS Autosave, Restore & Multi-Project Persistence
-`DataFile.ts` and `BrushEngine.ts` implement full OPFS persistence under `simple-sketch/`:
+`dataFile.ts` and `BrushEngine.ts` implement full OPFS persistence under `simple-sketch/`:
 
 ```text
 OPFS root/

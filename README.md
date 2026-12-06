@@ -81,17 +81,18 @@ simple-sketch/
     ├── public/               # Favicon, SVG sprite, and PWA icons
     └── src/
         ├── App.tsx
-        ├── components/       # React UI components (no Three.js imports)
-        │   ├── cursor/       # BrushCursor overlay & BrushEvent pointer/gesture controller
-        │   ├── navi/         # Top toolbar (Projects, ViewMenu, Paper, Export, Help), Toast & dockable BrushCtrl panel
-        │   └── view/         # OffscreenCanvas host & Worker/keyboard lifecycle (ThreeView)
-        └── worker/           # Web Worker rendering engine
+        ├── hooks/                # Custom hooks (useSketchWorker, useKeyboardShortcuts, useSaveToast, useDropdown)
+        ├── components/           # React UI components (no Three.js imports)
+        │   ├── canvas/           # ThreeView, BrushCursor, BrushEvent pointer/gesture controller
+        │   ├── toolbar/          # Top toolbar (Projects, ViewMenu, Zoom, Flip, Rotate, ZoomReset, Paper, Export, Help)
+        │   ├── brush-panel/      # Dockable BrushCtrl panel (BrushMaterial, BrushSize, Undo)
+        │   └── common/           # Toast notifications
+        └── worker/               # Web Worker rendering engine
             ├── brush.worker.ts
-            ├── DataFile.ts   # PNG / PSD export & OPFS project persistence
-            ├── Utility.ts
-            ├── brush/        # BrushEngine, StrokeQueue, TileHistoryManager, ViewTransform
-            ├── materials/    # PencilMaterial, EraserMaterial
-            └── papers/       # PaperMaterial
+            ├── brush/            # BrushEngine, StrokeQueue, TileHistoryManager, ViewTransformController, types
+            ├── materials/        # Material, PencilMaterial, EraserMaterial, TattooDotMaterial
+            ├── papers/           # PaperMaterial
+            └── storage/          # dataFile (PNG/PSD export & OPFS projects), utility (RLE & OPFS helpers)
 ```
 
 ## Documentation

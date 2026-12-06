@@ -19,21 +19,21 @@ Web Worker 内の描画処理は、`BrushEngine`、`StrokeQueue`、`ViewTransfor
 
 ---
 
-## 〰️ StrokeQueue (`sketch-app/src/worker/brush/strokeQueue.ts`)
+## 〰️ StrokeQueue (`sketch-app/src/worker/brush/StrokeQueue.ts`)
 
 `StrokeQueue` はゼロアロケーションの固定長バッファを用いて、ポインター入力からスタンプ生成・バッチ描画までを行います。
 
-- **固定長バッファ**: `Float32Array(MAX_STAMPS_PER_FRAME * STAMP_STRIDE)`（`8192 × 5` 要素：`[x, y, size, rotation, pressure]`）を事前確保し、描画中の GC 負荷を抑えています（`sketch-app/src/worker/brush/strokeQueue.ts:19-22`）。
-- **2点間補間 (`enqueueSegment`)** (`sketch-app/src/worker/brush/strokeQueue.ts:127-176`)
-  - 2点間の距離 `dist` に対して、平均筆圧に応じたサイズ `avgSize` の `0.18` 倍（最小 `0.8px`）間隔 `step` でスタンプを補間生成します。
+- **固定長バッファ**: `Float32Array(MAX_STAMPS_PER_FRAME * STAMP_STRIDE)`（`8192 × 5` 要素：`[x, y, size, rotation, pressure]`）を事前確保し、描画中の GC 負荷を抑えています（`sketch-app/src/worker/brush/StrokeQueue.ts`）。
+- **2点間補間 (`enqueueSegment`)** (`sketch-app/src/worker/brush/StrokeQueue.ts`)
+  - 2点間の距離 `dist` に対して、平均筆圧に応じたサイズ `avgSize` の `0.18` 倍（最小 `0.8px`）間隔 `step` でスタンプを補間生成します（サイズ 0・筆圧 0 のスタンプはスキップ）。
   - 生成と同時に `TileHistoryManager.expandBounds(stampX, stampY, size * 0.75)` でダーティ領域を拡張します。
   - キューが `8192` 件に達した場合はストローク途中でも `flushCurrentStamps()` を呼び出して溢れを防ぎます。
-- **GPU バッチ転送 (`flushToLayer`)** (`sketch-app/src/worker/brush/strokeQueue.ts:182-243`)
+- **GPU バッチ転送 (`flushToLayer`)** (`sketch-app/src/worker/brush/StrokeQueue.ts`)
   `stampMesh.instanceMatrix` と `aPressure` 属性に `addUpdateRange` で必要範囲のみマークして `layerTarget` へ `autoClear = false` で描画します。
 
 ---
 
-## 🧭 ViewTransformController (`sketch-app/src/worker/brush/viewTransform.ts`)
+## 🧭 ViewTransformController (`sketch-app/src/worker/brush/ViewTransformController.ts`)
 
 ビューポートのズーム（`0.1`〜`10.0` 倍）、回転、水平反転（`flipX`）、パンを管理し、画面座標からドキュメント座標への逆変換を行います。
 
@@ -45,9 +45,9 @@ flowchart LR
     T3 --> Doc["ドキュメント座標 (docX, docY)"]
 ```
 
-- **起動時フィットズーム (`setZoom`)** (`sketch-app/src/worker/brush/viewTransform.ts:93-95`)
+- **起動時フィットズーム (`setZoom`)** (`sketch-app/src/worker/brush/ViewTransformController.ts:93-95`)
   ズーム倍率を直接設定します（`BrushEngine.init()` での起動時フィット表示に使用）。
-- **カーソル基準ズーム (`zoomAt`)** (`sketch-app/src/worker/brush/viewTransform.ts:124-154`)
+- **カーソル基準ズーム (`zoomAt`)** (`sketch-app/src/worker/brush/ViewTransformController.ts:124-154`)
   ズーム前のカーソル下ドキュメント座標 `local` を取得し、ズーム倍率更新後に同じドキュメント座標が同じスクリーン座標 `(screenX, screenY)` に留まるよう `panX` / `panY` を再計算します。
 - **座標確定タイミング**: `BrushEngine.processPointer()` は `gpuQueue` へ投入する**前**に `screenToCanvas()` を実行するため、非同期実行中にビューが動いてもストローク座標がズレません（`sketch-app/src/worker/brush/BrushEngine.ts:212-223`）。
 

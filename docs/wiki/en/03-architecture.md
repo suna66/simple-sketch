@@ -11,7 +11,7 @@ The defining characteristic of this application is **strict thread separation be
 2. **No Three.js Imports in UI** (`sketch-app/src/components/`)
    React components never import `three` or `three/webgpu`. They dispatch commands via `postMessage` and only mirror notified states (`viewChanged` / `historyChanged`).
 3. **Zero-Copy Transfer via Transferable Objects**
-   `OffscreenCanvas` at initialization (`sketch-app/src/components/view/ThreeView.tsx:167-177`) and pointer coordinate buffers (`Float32Array`, `sketch-app/src/components/view/ThreeView.tsx:212-214`) are transferred via the `transfer` list.
+   `OffscreenCanvas` at initialization (`sketch-app/src/hooks/useSketchWorker.ts`) and pointer coordinate buffers (`Float32Array`, `sketch-app/src/components/canvas/BrushEvent.ts`) are transferred via the `transfer` list.
 
 ---
 
@@ -19,7 +19,7 @@ The defining characteristic of this application is **strict thread separation be
 
 ```mermaid
 flowchart TB
-    subgraph MainThread ["Main Thread (ThreeView.tsx / navi/*)"]
+    subgraph MainThread ["Main Thread (components/* & hooks/*)"]
         UI["React Toolbar & BrushCursor"]
         Input["PointerEvent / WheelEvent / KeyboardEvent"]
         CanvasDOM["<canvas id='screen'>"]
@@ -81,7 +81,7 @@ sequenceDiagram
 ### 1. Bake Pipeline (Offscreen Accumulation)
 - **Target**: `layerTarget` (`1200×1697`, transparent `RGBAFormat` / `UnsignedByteType`)
 - **Camera**: `bakeCamera` (`OrthographicCamera(0, docWidth, 0, docHeight, -1, 1)`)
-- **Batching**: `stampMesh` (`THREE.InstancedMesh`, capacity `MAX_STAMPS_PER_FRAME = 8192`) renders interpolated stamps into `layerTarget` in a single draw call (`sketch-app/src/worker/brush/strokeQueue.ts:182-243`).
+- **Batching**: `stampMesh` (`THREE.InstancedMesh`, capacity `MAX_STAMPS_PER_FRAME = 8192`) renders interpolated stamps into `layerTarget` in a single draw call (`sketch-app/src/worker/brush/StrokeQueue.ts`).
 
 ### 2. Display Pipeline (Viewport Presentation)
 - **Target**: `null` (`OffscreenCanvas` surface)

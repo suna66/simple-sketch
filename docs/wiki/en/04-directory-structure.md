@@ -36,63 +36,69 @@ simple-sketch/
 ```mermaid
 graph TD
     main["main.tsx"] --> App["App.tsx"]
-    App --> ThreeView["components/view/ThreeView.tsx"]
-    ThreeView --> Cursor["components/cursor/* (BrushCursor, BrushEvent)"]
-    ThreeView --> Navi["components/navi/* (16 files)"]
-    ThreeView -. "Web Worker" .-> Worker["worker/brush.worker.ts"]
+    App --> ThreeView["components/canvas/ThreeView.tsx"]
+    ThreeView --> Hooks["hooks/* (4 hooks)"]
+    ThreeView --> Canvas["components/canvas/* (BrushCursor, BrushEvent)"]
+    ThreeView --> Toolbar["components/toolbar/* (9 files)"]
+    ThreeView --> BrushPanel["components/brush-panel/* (4 files)"]
+    ThreeView --> Common["components/common/Toast.tsx"]
+    Hooks -. "Web Worker" .-> Worker["worker/brush.worker.ts"]
     Worker --> Engine["worker/brush/BrushEngine.ts"]
-    Engine --> SQ["worker/brush/strokeQueue.ts"]
-    Engine --> VT["worker/brush/viewTransform.ts"]
+    Engine --> SQ["worker/brush/StrokeQueue.ts"]
+    Engine --> VT["worker/brush/ViewTransformController.ts"]
     Engine --> THM["worker/brush/TileHistoryManager.ts"]
-    Engine --> DataFile["worker/DataFile.ts"]
+    Engine --> DataFile["worker/storage/dataFile.ts"]
     Engine --> Mats["worker/materials/*"]
     Engine --> Paper["worker/papers/PaperMaterial.ts"]
-    THM --> Util["worker/Utility.ts"]
+    THM --> Util["worker/storage/utility.ts"]
     DataFile --> Util
 ```
 
-### Main Thread (UI / Input)
+### Main Thread (UI / Hooks / Input)
 
 | Path | Responsibility |
 | :--- | :--- |
 | `sketch-app/src/main.tsx` | React entry point (mounts `App` in `StrictMode`) |
 | `sketch-app/src/App.tsx` | Root component rendering full-screen `ThreeView` |
-| `sketch-app/src/components/view/ThreeView.tsx` | `OffscreenCanvas` host, Worker lifecycle, keyboard shortcuts, OPFS restore/toast/projects state |
-| `sketch-app/src/components/cursor/BrushCursor.tsx` | Circular brush cursor overlay scaled to active tool size |
-| `sketch-app/src/components/cursor/BrushEvent.ts` | Pointer, stylus palm-rejection, 2-finger pinch/pan/rotate (`cancelStroke`), 3-finger Undo, and wheel handler |
-| `sketch-app/src/components/navi/BrushCtrl.tsx` | Left/right dockable floating panel housing `BrushMaterial`, `BrushSize`, `Undo`, and Clear Canvas (`IoReload`) |
-| `sketch-app/src/components/navi/BrushMaterial.tsx` | Controlled Pencil/Eraser toggle, pencil hardness grade cycle (`HB`–`2H`), and color picker |
-| `sketch-app/src/components/navi/BrushSize.tsx` | Vertical brush-size range slider (`1–100px`) inside `BrushCtrl` |
-| `sketch-app/src/components/navi/Projects.tsx` | Leftmost toolbar button & modal for listing thumbnails, creating a new canvas, switching, and two-step deleting OPFS projects |
-| `sketch-app/src/components/navi/Toast.tsx` | Top-right English autosave status toast (`Saved` / `Failed to save`) |
-| `sketch-app/src/components/navi/ViewMenu.tsx` | Compact view-controls popover for narrow viewports (`< md`) |
-| `sketch-app/src/components/navi/Zoom.tsx` | Zoom in/out buttons and percentage readout |
-| `sketch-app/src/components/navi/Flip.tsx` | Horizontal flip toggle button |
-| `sketch-app/src/components/navi/Rotate.tsx` | 15° incremental rotation buttons and angle readout |
-| `sketch-app/src/components/navi/ZoomReset.tsx` | View reset button |
-| `sketch-app/src/components/navi/Paper.tsx` | Paper background pattern dropdown (Plain / Grid / Ruled) |
-| `sketch-app/src/components/navi/Undo.tsx` | Undo / Redo buttons |
-| `sketch-app/src/components/navi/Reload.tsx` | Clear-layer button |
-| `sketch-app/src/components/navi/Export.tsx` | PNG / PSD export dropdown |
-| `sketch-app/src/components/navi/Help.tsx` | Keyboard shortcuts modal dialog |
-| `sketch-app/src/components/navi/useDropdown.ts` | Shared dropdown hook closing on outside `pointerdown` or `Escape` |
+| `sketch-app/src/hooks/useSketchWorker.ts` | `OffscreenCanvas` creation, Worker lifecycle, `ResizeObserver`, `BrushEvent` wiring, `onmessage`, `visibilitychange`/`pagehide` flush |
+| `sketch-app/src/hooks/useKeyboardShortcuts.ts` | Global keyboard shortcut handler (tools, sizing, view transforms, Space pan, Undo/Redo) |
+| `sketch-app/src/hooks/useSaveToast.ts` | Autosave toast status and auto-dismiss timer management |
+| `sketch-app/src/hooks/useDropdown.ts` | Shared dropdown hook closing on outside `pointerdown` or `Escape` |
+| `sketch-app/src/components/canvas/ThreeView.tsx` | Canvas host component wiring state, hooks, toolbar, brush panel, and overlays |
+| `sketch-app/src/components/canvas/BrushCursor.tsx` | Circular brush cursor overlay scaled to active tool size |
+| `sketch-app/src/components/canvas/BrushEvent.ts` | Pointer, stylus palm-rejection, 2-finger pinch/pan/rotate (`cancelStroke`), 3-finger Undo, and wheel handler |
+| `sketch-app/src/components/brush-panel/BrushCtrl.tsx` | Left/right dockable floating panel housing `BrushMaterial`, `BrushSize`, `Undo`, and Clear Canvas (`IoReload`) |
+| `sketch-app/src/components/brush-panel/BrushMaterial.tsx` | Controlled Pencil/Eraser toggle, pencil hardness grade cycle (`HB`–`2H`), and color picker |
+| `sketch-app/src/components/brush-panel/BrushSize.tsx` | Vertical brush-size range slider (`1–100px`) inside `BrushCtrl` |
+| `sketch-app/src/components/brush-panel/Undo.tsx` | Undo / Redo buttons |
+| `sketch-app/src/components/toolbar/Projects.tsx` | Leftmost toolbar button & modal for listing thumbnails, creating a new canvas, switching, and two-step deleting OPFS projects |
+| `sketch-app/src/components/toolbar/ViewMenu.tsx` | Compact view-controls popover for narrow viewports (`< md`) |
+| `sketch-app/src/components/toolbar/Zoom.tsx` | Zoom in/out buttons and percentage readout |
+| `sketch-app/src/components/toolbar/Flip.tsx` | Horizontal flip toggle button |
+| `sketch-app/src/components/toolbar/Rotate.tsx` | 15° incremental rotation buttons and angle readout |
+| `sketch-app/src/components/toolbar/ZoomReset.tsx` | View reset button |
+| `sketch-app/src/components/toolbar/Paper.tsx` | Paper background pattern dropdown (Plain / Grid / Ruled) |
+| `sketch-app/src/components/toolbar/Export.tsx` | PNG / PSD export dropdown |
+| `sketch-app/src/components/toolbar/Help.tsx` | Keyboard shortcuts modal dialog |
+| `sketch-app/src/components/common/Toast.tsx` | Top-right English autosave status toast (`Saved` / `Failed to save`) |
 
 ### Web Worker Thread (Rendering Engine)
 
 | Path | Responsibility |
 | :--- | :--- |
-| `sketch-app/src/worker/brush.worker.ts` | Worker message dispatcher |
+| `sketch-app/src/worker/brush.worker.ts` | Worker message dispatcher & shared type re-exports |
 | `sketch-app/src/worker/brush/types.ts` | Tool types, pencil hardness presets (`PencilGrade`, `PENCIL_CONFIGS`), constants, and Worker message type definitions |
-| `sketch-app/src/worker/brush/BrushEngine.ts` | Engine coordinator (WebGPURenderer, scenes, GPU task queue, animation loop) |
-| `sketch-app/src/worker/brush/strokeQueue.ts` | Stroke interpolation and fixed-length stamp queue (`InstancedMesh` upload) |
-| `sketch-app/src/worker/brush/viewTransform.ts` | Zoom, pan, rotation, flip, and screen-to-canvas coordinate transforms |
-| `sketch-app/src/worker/brush/TileHistoryManager.ts` | `256×256` tile-diff Undo / Redo manager |
-| `sketch-app/src/worker/materials/Material.ts` | Abstract base class for brush and eraser materials |
+| `sketch-app/src/worker/brush/BrushEngine.ts` | Engine coordinator (WebGPURenderer, scenes, GPU task queue, autosave/project lifecycle, animation loop) |
+| `sketch-app/src/worker/brush/StrokeQueue.ts` | Stroke interpolation and fixed-length stamp queue (`InstancedMesh` upload, skips zero-size stamps) |
+| `sketch-app/src/worker/brush/ViewTransformController.ts` | Zoom, pan, rotation, flip, and screen-to-canvas coordinate transforms |
+| `sketch-app/src/worker/brush/TileHistoryManager.ts` | `256×256` tile-diff Undo / Redo manager & `revertStroke()` |
+| `sketch-app/src/worker/materials/Material.ts` | Abstract base class for brush/eraser materials with owned GPU texture tracking & disposal |
 | `sketch-app/src/worker/materials/PencilMaterial.ts` | Pencil shader (TSL node material + procedural graphite grain texture) |
 | `sketch-app/src/worker/materials/EraserMaterial.ts` | Eraser shader (alpha-subtraction custom blending) |
+| `sketch-app/src/worker/materials/TattooDotMaterial.ts` | Optional 4-needle stipple brush material (lazily initialized on first use) |
 | `sketch-app/src/worker/papers/PaperMaterial.ts` | Procedural paper shader (plain, ruled, grid) |
-| `sketch-app/src/worker/DataFile.ts` | PNG / PSD export, thumbnail generation, OPFS autosave serialization |
-| `sketch-app/src/worker/Utility.ts` | RGBA RLE compression/decoding, buffer comparison, region extraction, OPFS file helpers |
+| `sketch-app/src/worker/storage/dataFile.ts` | PNG / PSD export, lightweight thumbnail generation, OPFS project persistence (`saveData`, `loadData`, `listProjects`, `deleteProject`, `state.json`) |
+| `sketch-app/src/worker/storage/utility.ts` | Dynamic-growth RGBA RLE compression/decoding, buffer comparison, region extraction, cross-browser OPFS file helpers |
 
 ---
 

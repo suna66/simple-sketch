@@ -66,7 +66,7 @@ sequenceDiagram
 `POINTER_STRIDE = 6`（`sketch-app/src/worker/brush/types.ts:23`）で、1イベントあたり 6 つの `float32` 値を格納します。
 
 ```typescript
-// sketch-app/src/components/view/ThreeView.tsx:222-231
+// sketch-app/src/components/canvas/BrushEvent.ts:62-70
 buffer[offset]     = phase;                                          // 0: pointerdown, 1: pointermove, 2: pointerup
 buffer[offset + 1] = pt.clientX - cachedRect.left;                   // screenX (px)
 buffer[offset + 2] = pt.clientY - cachedRect.top;                    // screenY (px)

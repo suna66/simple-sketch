@@ -11,7 +11,7 @@
 2. **UI 側での Three.js 非依存** (`sketch-app/src/components/`)
    React コンポーネントは `three` や `three/webgpu` をインポートせず、`postMessage` 経由でコマンドを送信し、通知された状態（`viewChanged` / `historyChanged`）のみを保持します。
 3. **Transferable Objects によるゼロコピー転送**
-   初期化時の `OffscreenCanvas` (`sketch-app/src/components/view/ThreeView.tsx:167-177`) およびポインター座標バッファ `Float32Array` (`sketch-app/src/components/view/ThreeView.tsx:212-214`) は `transfer` リストに指定して転送します。
+   初期化時の `OffscreenCanvas` (`sketch-app/src/hooks/useSketchWorker.ts`) およびポインター座標バッファ `Float32Array` (`sketch-app/src/components/canvas/BrushEvent.ts`) は `transfer` リストに指定して転送します。
 
 ---
 
@@ -19,7 +19,7 @@
 
 ```mermaid
 flowchart TB
-    subgraph MainThread ["メインスレッド (ThreeView.tsx / navi/*)"]
+    subgraph MainThread ["メインスレッド (components/* & hooks/*)"]
         UI["React ツールバー & BrushCursor"]
         Input["PointerEvent / WheelEvent / KeyboardEvent"]
         CanvasDOM["<canvas id='screen'>"]
@@ -81,7 +81,7 @@ sequenceDiagram
 ### 1. Bake パイプライン（オフスクリーン蓄積）
 - **ターゲット**: `layerTarget`（`1200×1697`、透明背景 `RGBAFormat` / `UnsignedByteType`）
 - **カメラ**: `bakeCamera`（`OrthographicCamera(0, docWidth, 0, docHeight, -1, 1)`）
-- **バッチ描画**: `stampMesh`（`THREE.InstancedMesh`、最大 `MAX_STAMPS_PER_FRAME = 8192` インスタンス）により、補間されたスタンプを 1 ドローコールで `layerTarget` に焼き込みます（`sketch-app/src/worker/brush/strokeQueue.ts:182-243`）。
+- **バッチ描画**: `stampMesh`（`THREE.InstancedMesh`、最大 `MAX_STAMPS_PER_FRAME = 8192` インスタンス）により、補間されたスタンプを 1 ドローコールで `layerTarget` に焼き込みます（`sketch-app/src/worker/brush/StrokeQueue.ts`）。
 
 ### 2. Display パイプライン（ビューポート合成）
 - **ターゲット**: `null`（`OffscreenCanvas` 本体）

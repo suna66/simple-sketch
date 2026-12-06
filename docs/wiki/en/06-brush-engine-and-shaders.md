@@ -19,21 +19,21 @@ Rendering inside the Web Worker is orchestrated by `BrushEngine`, `StrokeQueue`,
 
 ---
 
-## 〰️ StrokeQueue (`sketch-app/src/worker/brush/strokeQueue.ts`)
+## 〰️ StrokeQueue (`sketch-app/src/worker/brush/StrokeQueue.ts`)
 
 `StrokeQueue` performs stroke interpolation and batched GPU rendering using a zero-allocation fixed-length buffer.
 
-- **Fixed-Length Buffer**: Pre-allocates `Float32Array(MAX_STAMPS_PER_FRAME * STAMP_STRIDE)` (`8192 × 5` floats: `[x, y, size, rotation, pressure]`) to avoid GC pressure during drawing (`sketch-app/src/worker/brush/strokeQueue.ts:19-22`).
-- **Segment Interpolation (`enqueueSegment`)** (`sketch-app/src/worker/brush/strokeQueue.ts:127-176`)
-  - Steps along the segment between `p1` and `p2` at `Math.max(0.8, avgSize * 0.18)` pixels based on average pressure.
+- **Fixed-Length Buffer**: Pre-allocates `Float32Array(MAX_STAMPS_PER_FRAME * STAMP_STRIDE)` (`8192 × 5` floats: `[x, y, size, rotation, pressure]`) to avoid GC pressure during drawing (`sketch-app/src/worker/brush/StrokeQueue.ts`).
+- **Segment Interpolation (`enqueueSegment`)** (`sketch-app/src/worker/brush/StrokeQueue.ts`)
+  - Steps along the segment between `p1` and `p2` at `Math.max(0.8, avgSize * 0.18)` pixels based on average pressure, skipping zero-size/zero-pressure stamps.
   - Calls `TileHistoryManager.expandBounds(stampX, stampY, size * 0.75)` as stamps are generated.
   - Automatically flushes mid-stroke if the queue reaches `8192` stamps.
-- **GPU Batch Upload (`flushToLayer`)** (`sketch-app/src/worker/brush/strokeQueue.ts:182-243`)
+- **GPU Batch Upload (`flushToLayer`)** (`sketch-app/src/worker/brush/StrokeQueue.ts`)
   Marks dirty ranges via `addUpdateRange` on `stampMesh.instanceMatrix` and `aPressure`, then renders onto `layerTarget` with `autoClear = false`.
 
 ---
 
-## 🧭 ViewTransformController (`sketch-app/src/worker/brush/viewTransform.ts`)
+## 🧭 ViewTransformController (`sketch-app/src/worker/brush/ViewTransformController.ts`)
 
 Manages viewport zoom (`0.1`–`10.0`), rotation, horizontal flip (`flipX`), and pan, and computes inverse transforms from screen space to document space.
 
@@ -45,9 +45,9 @@ flowchart LR
     T3 --> Doc["Document Coords (docX, docY)"]
 ```
 
-- **Initial Fit Zoom (`setZoom`)** (`sketch-app/src/worker/brush/viewTransform.ts:93-95`)
+- **Initial Fit Zoom (`setZoom`)** (`sketch-app/src/worker/brush/ViewTransformController.ts:93-95`)
   Sets the initial zoom directly (used by `BrushEngine.init()` to fit document height into the viewport at startup).
-- **Cursor-Anchored Zoom (`zoomAt`)** (`sketch-app/src/worker/brush/viewTransform.ts:124-154`)
+- **Cursor-Anchored Zoom (`zoomAt`)** (`sketch-app/src/worker/brush/ViewTransformController.ts:124-154`)
   Captures the document-local point `local` under the cursor before zooming, updates `zoom`, and recalculates `panX` / `panY` so `local` remains anchored under `(screenX, screenY)`.
 - **Coordinate Snapshot Timing**: `BrushEngine.processPointer()` runs `screenToCanvas()` **before** enqueuing onto `gpuQueue`, preventing view changes from shifting in-flight pointer points (`sketch-app/src/worker/brush/BrushEngine.ts:212-223`).
 

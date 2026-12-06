@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- 2026-12-06: Sync README and bilingual wiki paths with reorganized folders, hooks, and memory optimizations (README.md, docs/wiki)
 - 2026-12-06: Fix GPU texture/geometry disposal leaks and reduce memory usage in RLE compression, project listing, thumbnails, and layerTarget (src/worker)
 - 2026-12-06: Remove unused assets/Reload.tsx, unify file casing, and reorganize src into hooks, canvas, toolbar, brush-panel, common, and worker/storage (sketch-app/src)
 - 2026-12-06: Refactor ThreeView useEffect into useSketchWorker, useKeyboardShortcuts, and useSaveToast hooks (src/components/view)
