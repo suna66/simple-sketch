@@ -11,6 +11,9 @@ export function useDropdown() {
     useEffect(() => {
         if (!isOpen) return;
 
+        /**
+         * Closes the dropdown when a pointerdown event occurs outside the container.
+         */
         const handlePointerDown = (e: PointerEvent): void => {
             if (
                 e.target instanceof Node &&
@@ -21,6 +24,9 @@ export function useDropdown() {
             }
         };
 
+        /**
+         * Closes the dropdown when the Escape key is pressed.
+         */
         const handleKeyDown = (e: KeyboardEvent): void => {
             if (e.key === "Escape") {
                 setIsOpen(false);
@@ -35,7 +41,13 @@ export function useDropdown() {
         };
     }, [isOpen]);
 
+    /**
+     * Toggles the dropdown open/closed state.
+     */
     const toggle = (): void => setIsOpen((prev) => !prev);
+    /**
+     * Closes the dropdown.
+     */
     const close = (): void => setIsOpen(false);
 
     return { isOpen, toggle, close, containerRef };

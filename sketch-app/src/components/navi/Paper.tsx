@@ -36,6 +36,9 @@ export default function Paper({ value, onChange }: PaperProps) {
         PAPER_OPTIONS.find((opt) => opt.type === value) ?? PAPER_OPTIONS[0];
     const ActiveIcon = activeOption.Icon;
 
+    /**
+     * Closes the paper menu and applies the newly selected paper pattern.
+     */
     const handleSelect = (nextType: PaperType): void => {
         close();
         if (nextType !== value) {

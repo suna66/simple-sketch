@@ -20,9 +20,15 @@ export interface BrushCtrlProps {
     onRedo: () => void;
 }
 
+/**
+ * Left/right dockable floating side panel containing brush material, size, and undo/redo controls.
+ */
 export default function BrushCtrl(prop: BrushCtrlProps) {
     const [position, setPosition] = useState<string>(prop.position ?? "left");
 
+    /**
+     * Toggles the panel docking side between left and right.
+     */
     const handleChangePosition = (currentPosition: string) => {
         const nextPosition = currentPosition === "left" ? "right" : "left";
         setPosition(nextPosition);

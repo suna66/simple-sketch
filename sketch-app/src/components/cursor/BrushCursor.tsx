@@ -5,6 +5,9 @@ export interface BrushCursorProps {
     ref?: Ref<HTMLDivElement>;
 }
 
+/**
+ * Non-interactive circular brush cursor overlay scaled to the active tool size.
+ */
 export const BrushCursor = ({
     size,
     ref,

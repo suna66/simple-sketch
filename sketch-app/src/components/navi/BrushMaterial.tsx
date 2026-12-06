@@ -11,9 +11,15 @@ export interface BrushMaterialProps {
     onGradeChange?: (idx: number) => void;
 }
 
+/**
+ * Brush controls for switching between pencil and eraser, cycling pencil hardness grade, and selecting color.
+ */
 export default function BrushMaterial(prop: BrushMaterialProps) {
     const [grade, setGrade] = useState<number>(0);
 
+    /**
+     * Advances to the next pencil hardness grade in PENCIL_GRADE_LIST and notifies the parent.
+     */
     const handleGradeChange = (index: number) => {
         index++;
         if (PENCIL_GRADE_LIST.length <= index) index = 0;

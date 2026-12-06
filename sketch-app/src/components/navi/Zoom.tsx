@@ -6,6 +6,9 @@ export interface ZoomProps {
     onChange: (size: number) => void;
 }
 
+/**
+ * Toolbar controls for zooming in/out and displaying the current zoom percentage.
+ */
 export default function Zoom(prop: ZoomProps) {
     return (
         <>

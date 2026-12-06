@@ -1,6 +1,9 @@
 type Point = { x: number; y: number };
 type InteractionMode = "none" | "draw" | "pan" | "gesture" | "three-finger";
 
+/**
+ * Handles canvas pointer, multi-touch gesture, and wheel events, translating them into worker messages.
+ */
 export default class BrushEvent {
     private _canvas: HTMLCanvasElement;
     private _cursor: HTMLDivElement;
@@ -26,6 +29,9 @@ export default class BrushEvent {
     private _isThreeFingerMoved = false;
     private static readonly TAP_MOVE_THRESHOLD = 15;
 
+    /**
+     * Creates a BrushEvent controller bound to the canvas, cursor overlay, and worker sender.
+     */
     constructor(
         canvas: HTMLCanvasElement,
         cursor: HTMLDivElement,
@@ -37,10 +43,16 @@ export default class BrushEvent {
         this._cachedRect = canvas.getBoundingClientRect();
     }
 
+    /**
+     * Updates whether the Space key is held down for canvas panning.
+     */
     public set isSpacePressed(pressed: boolean) {
         this._isSpacePressed = pressed;
     }
 
+    /**
+     * Computes midpoint, distance, and angle between two active touch points.
+     */
     private getGestureMetrics(p1: Point, p2: Point) {
         const dx = p2.x - p1.x;
         const dy = p2.y - p1.y;
@@ -51,6 +63,9 @@ export default class BrushEvent {
         };
     }
 
+    /**
+     * Packs coalesced pointer samples into a transferable Float32Array and posts them to the worker.
+     */
     private sendEvents = (e: PointerEvent, phase: 0 | 1 | 2): void => {
         if (this._cachedRect.width === 0 || this._cachedRect.height === 0)
             return;
@@ -72,6 +87,9 @@ export default class BrushEvent {
         this._sender({ type: "pointer", data: buffer }, [buffer.buffer]);
     };
 
+    /**
+     * Handles pointer-down input, transitioning between drawing, panning, two-finger gestures, and three-finger tap undo.
+     */
     private onPointerDown = (e: PointerEvent): void => {
         if (
             document.activeElement instanceof HTMLElement &&
@@ -140,6 +158,9 @@ export default class BrushEvent {
         }
     };
 
+    /**
+     * Handles pointer-move input, updating the cursor overlay and dispatching draw, pan, or gesture commands.
+     */
     private onPointerMove = (e: PointerEvent): void => {
         if (this._activePointers.has(e.pointerId)) {
             this._activePointers.set(e.pointerId, {
@@ -249,6 +270,9 @@ export default class BrushEvent {
         }
     };
 
+    /**
+     * Handles pointer-up and pointer-cancel events, finalizing strokes or triggering three-finger undo.
+     */
     private onPointerUp = (e: PointerEvent): void => {
         if (!this._activePointers.has(e.pointerId)) return;
         this._activePointers.delete(e.pointerId);
@@ -284,6 +308,9 @@ export default class BrushEvent {
         }
     };
 
+    /**
+     * Handles mouse wheel input to zoom the canvas anchored at the cursor position.
+     */
     private onWheel = (e: WheelEvent): void => {
         e.preventDefault();
         if (this._cachedRect.width === 0 || this._cachedRect.height === 0)
@@ -301,6 +328,9 @@ export default class BrushEvent {
         });
     };
 
+    /**
+     * Registers pointer and wheel event listeners on the canvas element.
+     */
     public init() {
         this._canvas.addEventListener("pointerdown", this.onPointerDown);
         this._canvas.addEventListener("pointermove", this.onPointerMove);
@@ -311,6 +341,9 @@ export default class BrushEvent {
         });
     }
 
+    /**
+     * Removes all pointer and wheel event listeners from the canvas element.
+     */
     public dispose() {
         this._canvas.removeEventListener("pointerdown", this.onPointerDown);
         this._canvas.removeEventListener("pointermove", this.onPointerMove);

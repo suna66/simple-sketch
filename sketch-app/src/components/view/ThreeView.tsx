@@ -28,6 +28,10 @@ const DEG_15 = Math.PI / 12;
 const DocWidth = 1200;
 const DocHeight = 1697;
 
+/**
+ * Main canvas host component managing OffscreenCanvas initialization, Web Worker lifecycle,
+ * keyboard shortcuts, and toolbar/brush panel overlays.
+ */
 export default function ThreeView() {
     const frameRef = useRef<HTMLDivElement | null>(null);
     const workerRef = useRef<Worker | null>(null);
@@ -56,6 +60,9 @@ export default function ThreeView() {
     const activeToolRef = useRef<ToolType>(activeTool);
     const toolSizesRef = useRef<Record<ToolType, number>>(toolSizes);
 
+    /**
+     * Clamps and updates the size for the specified tool, notifying the worker.
+     */
     const updateToolSize = (
         nextSize: number,
         targetTool: ToolType = activeToolRef.current,
@@ -69,6 +76,9 @@ export default function ThreeView() {
         });
     };
 
+    /**
+     * Toggles the active tool between brush and eraser and notifies the worker.
+     */
     const handleToolChange = (currentTool: ToolType): void => {
         const nextTool: ToolType = currentTool === "brush" ? "eraser" : "brush";
 
@@ -79,21 +89,33 @@ export default function ThreeView() {
         });
     };
 
+    /**
+     * Sends the selected pencil hardness grade index to the worker.
+     */
     const handlePencilGrade = (idx: number): void => {
         workerRef.current?.postMessage({ type: "setGrade", grade: idx });
     };
 
+    /**
+     * Updates the brush color in the worker and switches the active tool back to brush.
+     */
     const handleColorChange = (hexNumber: number): void => {
         workerRef.current?.postMessage({ type: "setColor", color: hexNumber });
         setActiveTool("brush");
         workerRef.current?.postMessage({ type: "setTool", tool: "brush" });
     };
 
+    /**
+     * Parses a hex color input change event and applies the color.
+     */
     const handleColorInput = (e: React.ChangeEvent<HTMLInputElement>): void => {
         const hexNumber = Number.parseInt(e.target.value.slice(1), 16);
         handleColorChange(hexNumber);
     };
 
+    /**
+     * Zooms the canvas around the center of the current viewport.
+     */
     const handleZoomCenter = (factor: number): void => {
         const { width, height } = canvasSizeRef.current;
         workerRef.current?.postMessage({
@@ -104,6 +126,9 @@ export default function ThreeView() {
         });
     };
 
+    /**
+     * Updates the background paper pattern state and notifies the worker.
+     */
     const handlePaperTypeChange = (nextPaperType: PaperType): void => {
         setPaperType(nextPaperType);
         workerRef.current?.postMessage({
@@ -112,14 +137,23 @@ export default function ThreeView() {
         });
     };
 
+    /**
+     * Toggles horizontal mirroring of the canvas in the worker.
+     */
     const handleToggleFlipX = (): void => {
         workerRef.current?.postMessage({ type: "toggleFlipX" });
     };
 
+    /**
+     * Rotates the canvas by the specified angle in radians.
+     */
     const handleRotateBy = (deltaRad: number): void => {
         workerRef.current?.postMessage({ type: "rotateBy", deltaRad });
     };
 
+    /**
+     * Resets the canvas view transform to its default state.
+     */
     const handleResetView = (): void => {
         workerRef.current?.postMessage({ type: "resetView" });
     };
@@ -214,6 +248,9 @@ export default function ThreeView() {
 
         brushEvent.init();
 
+        /**
+         * Handles global keyboard shortcuts for tools, view transforms, size adjustments, and history.
+         */
         const onKeyDown = (e: KeyboardEvent): void => {
             const target = e.target as HTMLElement | null;
             if (
@@ -280,6 +317,9 @@ export default function ThreeView() {
             }
         };
 
+        /**
+         * Releases Space-key panning mode when Space is released.
+         */
         const onKeyUp = (e: KeyboardEvent): void => {
             if (e.code === "Space") {
                 const target = e.target as HTMLElement | null;
@@ -296,6 +336,9 @@ export default function ThreeView() {
             }
         };
 
+        /**
+         * Suppresses the browser context menu on right-click.
+         */
         const onDisableContextMenu = (e: MouseEvent): void => {
             e.preventDefault();
         };

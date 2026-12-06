@@ -4,6 +4,9 @@ export interface RotateProp {
     onRightClick: () => void;
 }
 
+/**
+ * Toolbar controls for rotating the canvas in 15-degree increments and displaying the current angle.
+ */
 export default function Rotate(prop: RotateProp) {
     return (
         <>

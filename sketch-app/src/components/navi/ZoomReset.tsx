@@ -4,6 +4,9 @@ export interface ZoomResetProp {
     onClick: () => void;
 }
 
+/**
+ * Toolbar button that resets canvas zoom, rotation, flip, and pan to defaults.
+ */
 export default function ZoomReset(prop: ZoomResetProp) {
     return (
         <>

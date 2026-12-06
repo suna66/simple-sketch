@@ -5,6 +5,9 @@ export interface ReloadProps {
 }
 
 
+/**
+ * Toolbar button that clears the current drawing layer.
+ */
 export default function Reload({ onClick }: ReloadProps) {
     return (
         <div className="flex items-center pl-2 lg:pl-3 border-l border-white/15">

@@ -23,6 +23,9 @@ interface FileSystemFileHandleWithSync extends FileSystemFileHandle {
     createSyncAccessHandle(): Promise<FileSystemSyncAccessHandle>;
 }
 
+/**
+ * Type guard checking whether a FileSystemFileHandle supports Worker-only synchronous access.
+ */
 const hasSyncAccessHandle = (
     handle: FileSystemFileHandle,
 ): handle is FileSystemFileHandleWithSync => {
@@ -234,6 +237,9 @@ const extractRgbaRegion = (
     return destination;
 };
 
+/**
+ * Writes an ArrayBuffer to an OPFS file, preferring createSyncAccessHandle when available.
+ */
 const writeBinaryFile = async (
     dir: FileSystemDirectoryHandle,
     filename: string,
@@ -256,6 +262,9 @@ const writeBinaryFile = async (
     }
 };
 
+/**
+ * Writes a Blob to an OPFS file using FileSystemWritableFileStream.
+ */
 const writeBlobFile = async (
     dir: FileSystemDirectoryHandle,
     filename: string,

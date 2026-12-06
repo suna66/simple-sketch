@@ -41,9 +41,15 @@ const SHORTCUT_SECTIONS: ShortcutSection[] = [
     },
 ];
 
+/**
+ * Toolbar button and modal dialog displaying available keyboard shortcuts.
+ */
 export default function Help() {
     const dialogRef = useRef<HTMLDialogElement | null>(null);
 
+    /**
+     * Opens the keyboard shortcuts modal dialog.
+     */
     const openModal = (): void => {
         dialogRef.current?.showModal();
     };

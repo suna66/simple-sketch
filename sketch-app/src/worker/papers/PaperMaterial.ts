@@ -14,6 +14,9 @@ export interface PaperMaterialOptions {
     lineColor?: THREE.ColorRepresentation;
 }
 
+/**
+ * Procedural TSL paper background material supporting plain, ruled, and grid patterns.
+ */
 export class PaperMaterial {
     public readonly material: THREE.MeshBasicNodeMaterial;
 
@@ -24,6 +27,9 @@ export class PaperMaterial {
     private readonly _lineColor;
     private readonly _mode;
 
+    /**
+     * Initializes paper uniforms and builds the procedural paper node material.
+     */
     constructor(options: PaperMaterialOptions = {}) {
         const {
             type = "plain",
@@ -64,6 +70,9 @@ export class PaperMaterial {
         this.createColorNode();
     }
 
+    /**
+     * Constructs the TSL color node that renders plain, ruled, or grid lines in paper coordinates.
+     */
     private createColorNode(): void {
         /*
          * --------------------------------------------
@@ -193,6 +202,9 @@ export class PaperMaterial {
         this.material.colorNode = mix(this._paperColor, this._lineColor, line);
     }
 
+    /**
+     * Maps a PaperType string to its numeric shader mode uniform value.
+     */
     private typeToNumber(type: PaperType): number {
         switch (type) {
             case "plain":
@@ -212,26 +224,44 @@ export class PaperMaterial {
      * ============================================
      */
 
+    /**
+     * Sets the background paper pattern type (`plain`, `ruled`, or `grid`).
+     */
     public setType(type: PaperType): void {
         this._mode.value = this.typeToNumber(type);
     }
 
+    /**
+     * Sets the grid and ruled line spacing in paper pixels.
+     */
     public setSpacing(spacing: number): void {
         this._spacing.value = spacing;
     }
 
+    /**
+     * Sets the grid and ruled line thickness in paper pixels.
+     */
     public setLineWidth(width: number): void {
         this._lineWidth.value = width;
     }
 
+    /**
+     * Updates the base paper background color uniform.
+     */
     public setPaperColor(color: THREE.ColorRepresentation): void {
         this._paperColor.value.set(color);
     }
 
+    /**
+     * Updates the grid/ruled line color uniform.
+     */
     public setLineColor(color: THREE.ColorRepresentation): void {
         this._lineColor.value.set(color);
     }
 
+    /**
+     * Disposes the underlying Three.js material resources.
+     */
     public dispose(): void {
         this.material.dispose();
     }

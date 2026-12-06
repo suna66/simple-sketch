@@ -8,6 +8,9 @@ export interface UndoProp {
     onRedo: () => void;
 }
 
+/**
+ * Vertically stacked Undo and Redo buttons reflecting current history availability.
+ */
 export default function Undo(prop: UndoProp) {
     return (
         <>

@@ -12,6 +12,9 @@ export interface ExportProp {
 export default function Export(prop: ExportProp) {
     const { isOpen, toggle, close, containerRef } = useDropdown();
 
+    /**
+     * Closes the export menu and triggers export for the selected format.
+     */
     const handleExport = (type: string): void => {
         close();
         prop.onClick(type);

@@ -138,6 +138,9 @@ export async function exportAsPSD(
     return blob;
 }
 
+/**
+ * Generates a downscaled WebP thumbnail Blob composited over the default paper background.
+ */
 export async function createThumbnailBlob(
     rgba: Uint8Array,
     docWidth: number,
@@ -163,6 +166,9 @@ export async function createThumbnailBlob(
     return thumbCanvas.convertToBlob({ type: "image/webp", quality: 0.85 });
 }
 
+/**
+ * Serializes the active layer pixels, metadata, and thumbnail into OPFS under the project directory.
+ */
 export async function saveData(
     name: string,
     renderer: THREE.WebGPURenderer,
@@ -233,6 +239,9 @@ export async function saveData(
     }
 }
 
+/**
+ * Vertically flips an RGBA pixel buffer in place (used to normalize WebGL readback orientation).
+ */
 function flipRowsInPlace(
     rgba: Uint8Array,
     width: number,
