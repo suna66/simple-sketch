@@ -242,7 +242,7 @@ export default function ThreeView() {
         const brushEvent = new BrushEvent(
             canvas,
             brushCursorRef.current!,
-            (message: any, transfer?: Transferable[]) => {
+            (message: object, transfer?: Transferable[]) => {
                 workerRef.current?.postMessage(message, { transfer });
             },
         );

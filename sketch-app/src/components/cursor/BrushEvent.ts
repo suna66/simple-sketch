@@ -7,7 +7,7 @@ type InteractionMode = "none" | "draw" | "pan" | "gesture" | "three-finger";
 export default class BrushEvent {
     private _canvas: HTMLCanvasElement;
     private _cursor: HTMLDivElement;
-    private _sender: (message: any, transfer?: Transferable[]) => void;
+    private _sender: (message: object, transfer?: Transferable[]) => void;
 
     private _activePointers = new Map<number, Point>();
     private _activePointerId = 0;
@@ -35,7 +35,7 @@ export default class BrushEvent {
     constructor(
         canvas: HTMLCanvasElement,
         cursor: HTMLDivElement,
-        sender: (message: any, transfer?: Transferable[]) => void,
+        sender: (message: object, transfer?: Transferable[]) => void,
     ) {
         this._canvas = canvas;
         this._cursor = cursor;
