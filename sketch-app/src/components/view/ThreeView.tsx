@@ -52,6 +52,7 @@ export default function ThreeView() {
     });
     const [toolSizes, setToolSizes] = useState<Record<ToolType, number>>({
         brush: 4,
+        tattoo: 8,
         eraser: 24,
     });
     const [canUndo, setCanUndo] = useState(false);

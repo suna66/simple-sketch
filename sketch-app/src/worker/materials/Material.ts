@@ -1,7 +1,7 @@
 import * as THREE from "three/webgpu";
 import { uniform } from "three/tsl";
 import { MAX_TOOL_SIZE, MIN_TOOL_SIZE } from "../brush/types";
-import type { PointerPoint } from "../brush/types";
+import type { PencilGrade, PointerPoint } from "../brush/types";
 
 export interface MaterialStamp {
     size: number;
@@ -19,6 +19,7 @@ export default abstract class Material {
     protected _material: THREE.Material;
     protected _colorUniform: THREE.UniformNode<"color", THREE.Color>;
     private _toolSize: number = 0;
+    protected _grade: PencilGrade = "HB";
 
     /**
      * Initializes the material with an initial hex color.
@@ -62,6 +63,13 @@ export default abstract class Material {
      */
     public get toolSize(): number {
         return this._toolSize;
+    }
+
+    /**
+     * set pencil grade
+     */
+    public set grade(pencilGrade: PencilGrade) {
+        this._grade = pencilGrade;
     }
 
     /**

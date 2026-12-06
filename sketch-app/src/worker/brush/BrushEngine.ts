@@ -15,6 +15,7 @@ import { TileHistoryManager } from "./TileHistoryManager";
 import { PaperMaterial } from "../papers/PaperMaterial";
 import PencilMaterial from "../materials/PencilMaterial";
 import EraserMaterial from "../materials/EraserMaterial";
+import TattooDotMaterial from "../materials/TattooDotMaterial";
 
 const DEFAULT_LAYER_ID = "main";
 
@@ -132,9 +133,11 @@ export class BrushEngine {
         stampGeo.setAttribute("aPressure", this.pressureAttr);
 
         const pencil = new PencilMaterial(0x222226);
+        const tattoo = new TattooDotMaterial(0x222226);
         const eraser = new EraserMaterial(0);
         this._materialMap.set("brush", pencil);
         this._materialMap.set("eraser", eraser);
+        this._materialMap.set("tattoo", tattoo);
         this._currentMaterial = pencil;
         this.strokeQueue.material = this._currentMaterial;
 
@@ -287,10 +290,8 @@ export class BrushEngine {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
             await this.flushStampsAsync();
-            if (this._currentMaterial instanceof PencilMaterial) {
-                (this._currentMaterial as PencilMaterial).grade =
-                    PENCIL_GRADE_LIST[idx] ?? "HB";
-            }
+            if (this._currentMaterial)
+                this._currentMaterial.grade = PENCIL_GRADE_LIST[idx] ?? "HB";
         });
     }
 

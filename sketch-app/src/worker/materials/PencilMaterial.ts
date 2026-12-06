@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import type { PencilGrade, PointerPoint } from "../brush/types";
+import type { PointerPoint } from "../brush/types";
 import Material from "./Material";
 import type { MaterialStamp } from "./Material";
 import {
@@ -22,15 +22,6 @@ import { DEFAULT_PENCIL_SIZE, PENCIL_CONFIGS } from "../brush/types";
  * Pencil brush material using procedural grain and paper tooth noise.
  */
 export default class PencilMaterial extends Material {
-    private _grade: PencilGrade = "HB";
-
-    /**
-     * set pencil grade
-     */
-    public set grade(pencilGrade: PencilGrade) {
-        this._grade = pencilGrade;
-    }
-
     /**
      * Builds the TSL node material for pencil rendering.
      */

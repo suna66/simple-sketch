@@ -1,4 +1,5 @@
-export type ToolType = "brush" | "eraser";
+export const TOOL_TYPES = ["brush", "tattoo", "eraser"] as const;
+export type ToolType = (typeof TOOL_TYPES)[number];
 export type PaperType = "plain" | "ruled" | "grid";
 
 export const MAX_TOOL_SIZE = 200.0;

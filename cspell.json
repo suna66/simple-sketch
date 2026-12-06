@@ -13,7 +13,8 @@
         "fract",
         "esbuild",
         "workerd",
-        "daisyui"
+        "daisyui",
+        "accum"
     ],
     "ignorePaths": [
         "node_modules/**",
