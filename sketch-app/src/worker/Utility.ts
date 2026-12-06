@@ -23,6 +23,10 @@ interface FileSystemFileHandleWithSync extends FileSystemFileHandle {
     createSyncAccessHandle(): Promise<FileSystemSyncAccessHandle>;
 }
 
+interface FileSystemFileHandleWithMove extends FileSystemFileHandle {
+    move(newName: string): Promise<void>;
+}
+
 /**
  * Type guard checking whether a FileSystemFileHandle supports Worker-only synchronous access.
  */
@@ -33,6 +37,19 @@ const hasSyncAccessHandle = (
         "createSyncAccessHandle" in handle &&
         typeof (handle as Partial<FileSystemFileHandleWithSync>)
             .createSyncAccessHandle === "function"
+    );
+};
+
+/**
+ * Type guard checking whether a FileSystemFileHandle supports atomic rename via move().
+ */
+const hasMoveMethod = (
+    handle: FileSystemFileHandle,
+): handle is FileSystemFileHandleWithMove => {
+    return (
+        "move" in handle &&
+        typeof (handle as Partial<FileSystemFileHandleWithMove>).move ===
+            "function"
     );
 };
 
@@ -238,42 +255,113 @@ const extractRgbaRegion = (
 };
 
 /**
- * Writes an ArrayBuffer to an OPFS file, preferring createSyncAccessHandle when available.
+ * Writes an ArrayBuffer to a FileSystemFileHandle, preferring Worker-only
+ * createSyncAccessHandle with fallback to createWritable.
+ */
+const writeToFileHandle = async (
+    handle: FileSystemFileHandle,
+    buffer: ArrayBuffer,
+): Promise<void> => {
+    if (hasSyncAccessHandle(handle)) {
+        try {
+            const access = await handle.createSyncAccessHandle();
+            try {
+                access.truncate(0);
+                access.write(buffer, { at: 0 });
+                access.flush();
+            } finally {
+                access.close();
+            }
+            return;
+        } catch (err: unknown) {
+            if (typeof handle.createWritable !== "function") {
+                throw err;
+            }
+        }
+    }
+    const writable = await handle.createWritable();
+    await writable.write(buffer);
+    await writable.close();
+};
+
+/**
+ * Writes an ArrayBuffer to an OPFS file, preferring atomic temp-file replacement
+ * and falling back to direct overwrite if move() is unsupported or fails.
  */
 const writeBinaryFile = async (
     dir: FileSystemDirectoryHandle,
     filename: string,
     buffer: ArrayBuffer,
 ): Promise<void> => {
-    const handle = await dir.getFileHandle(filename, { create: true });
-    if (hasSyncAccessHandle(handle)) {
-        const access = await handle.createSyncAccessHandle();
-        try {
-            access.truncate(0);
-            access.write(buffer, { at: 0 });
-            access.flush();
-        } finally {
-            access.close();
+    const tmpName = `${filename}.tmp`;
+    try {
+        const tmpHandle = await dir.getFileHandle(tmpName, { create: true });
+        if (hasMoveMethod(tmpHandle)) {
+            await writeToFileHandle(tmpHandle, buffer);
+            await tmpHandle.move(filename);
+            return;
         }
-    } else {
-        const writable = await handle.createWritable();
-        await writable.write(buffer);
-        await writable.close();
+    } catch {
+        // Fall back to direct overwrite if atomic temp-file move fails
+    }
+
+    const directHandle = await dir.getFileHandle(filename, { create: true });
+    await writeToFileHandle(directHandle, buffer);
+    try {
+        await dir.removeEntry(tmpName);
+    } catch {
+        // Ignore if temp file does not exist or could not be removed
     }
 };
 
 /**
- * Writes a Blob to an OPFS file using FileSystemWritableFileStream.
+ * Reads an OPFS file as an ArrayBuffer, returning null if the file does not exist.
+ */
+const readBinaryFile = async (
+    dir: FileSystemDirectoryHandle,
+    filename: string,
+): Promise<ArrayBuffer | null> => {
+    try {
+        const handle = await dir.getFileHandle(filename);
+        const file = await handle.getFile();
+        return await file.arrayBuffer();
+    } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === "NotFoundError") {
+            return null;
+        }
+        throw err;
+    }
+};
+
+/**
+ * Reads an OPFS file as a Blob, returning null if the file does not exist.
+ */
+const readBlobFile = async (
+    dir: FileSystemDirectoryHandle,
+    filename: string,
+): Promise<Blob | null> => {
+    try {
+        const handle = await dir.getFileHandle(filename);
+        return await handle.getFile();
+    } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === "NotFoundError") {
+            return null;
+        }
+        throw err;
+    }
+};
+
+/**
+ * Writes a Blob to an OPFS file via writeBinaryFile for cross-browser Worker compatibility
+ * (including Safari where FileSystemFileHandle.createWritable is unavailable).
  */
 const writeBlobFile = async (
     dir: FileSystemDirectoryHandle,
     filename: string,
     blob: Blob,
 ): Promise<void> => {
-    const handle = await dir.getFileHandle(filename, { create: true });
-    const writable = await handle.createWritable();
-    await writable.write(blob);
-    await writable.close();
+    const buffer = await blob.arrayBuffer();
+    await writeBinaryFile(dir, filename, buffer);
 };
 
 export {
@@ -283,5 +371,7 @@ export {
     extractRgbaRegion,
     decodeRgba,
     writeBinaryFile,
+    readBinaryFile,
+    readBlobFile,
     writeBlobFile,
 };

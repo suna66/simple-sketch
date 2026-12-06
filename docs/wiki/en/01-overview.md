@@ -12,12 +12,13 @@ To prevent UI thread blocking and achieve low-latency drawing, **the entire Thre
 | :--- | :--- | :--- |
 | **Drawing Tool** | Procedural pencil rendering via TSL node materials combining pressure-sensitive grain, paper tooth noise, and 6 pencil hardness grades (`2H`–`4B`) | `sketch-app/src/worker/materials/PencilMaterial.ts:24-106` |
 | **Eraser** | Alpha-subtraction blending (`CustomBlending`) to erase strokes while preserving layer transparency | `sketch-app/src/worker/materials/EraserMaterial.ts:11-68` |
-| **High-Frequency Input** | `PointerEvent.getCoalescedEvents()` capturing coordinates, pressure (`1.0` fixed for touch), and tilt into a transferable `Float32Array` | `sketch-app/src/components/view/ThreeView.tsx:212-235` |
+| **High-Frequency Input & Gestures** | `BrushEvent` handles `PointerEvent.getCoalescedEvents()`, 2-finger pinch/pan/rotate (with `cancelStroke`), 3-finger tap Undo, and stylus palm rejection | `sketch-app/src/components/cursor/BrushEvent.ts:4-321` |
 | **Paper Background** | Real-time switching between `plain`, `grid`, and `ruled` procedural paper patterns | `sketch-app/src/worker/papers/PaperMaterial.ts:16-240` |
-| **View Controls** | Startup fit-to-height auto-zoom, cursor-centered zoom, pan (`Space` + drag / middle-click), 15° incremental rotation, horizontal flip, and reset | `sketch-app/src/worker/brush/viewTransform.ts:8-192` |
-| **History** | Memory-efficient Undo / Redo using `256×256` dirty tile diffs + RLE compression (up to 50 steps / 256 MiB) | `sketch-app/src/worker/brush/TileHistoryManager.ts:10-12` |
-| **Export** | PNG export (composited with paper) and multi-layer PSD (`Paper` + `Sketch`) export | `sketch-app/src/worker/DataFile.ts:25-124` |
-| **PWA Support** | Offline asset caching and standalone installation via `vite-plugin-pwa` | `sketch-app/vite.config.ts:10-42` |
+| **View Controls** | Startup fit-to-height auto-zoom, cursor-centered zoom, pan (`Space` + drag / middle-click / 2-finger), 15° incremental rotation, horizontal flip, and reset | `sketch-app/src/worker/brush/viewTransform.ts:8-192` |
+| **History** | Memory-efficient Undo / Redo using `256×256` dirty tile diffs + RLE compression (up to 50 steps / 256 MiB) and instant `revertStroke()` on cancel | `sketch-app/src/worker/brush/TileHistoryManager.ts:10-335` |
+| **OPFS Autosave & Projects** | Debounced OPFS autosave (`1.5s` idle + `visibilitychange` / `pagehide`), startup auto-restore (`state.json`), throttled `160px` WebP thumbnails, `Projects` modal, and top-right `Saved` toast | `sketch-app/src/worker/DataFile.ts:150-460`, `sketch-app/src/components/navi/Projects.tsx` |
+| **Export** | PNG export (composited with paper) and multi-layer PSD (`Paper` + `Sketch`) export | `sketch-app/src/worker/DataFile.ts:45-145` |
+| **PWA & E2E Testing** | Offline asset caching via `vite-plugin-pwa` and Playwright feature-based E2E suite in `test/` | `sketch-app/vite.config.ts:10-42`, `test/specs/` |
 
 ---
 

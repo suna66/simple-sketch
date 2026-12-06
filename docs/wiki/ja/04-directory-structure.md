@@ -15,6 +15,11 @@ simple-sketch/
 ├── docs/                     # 設計・仕様ドキュメント
 │   ├── spec.md               # 仕様メモ
 │   └── wiki/                 # 本設計ドキュメント群
+├── test/                     # Playwright 機能別 E2E テストスイート
+│   ├── README.md             # E2E セットアップ・実行手順
+│   ├── playwright.config.ts
+│   ├── helpers/
+│   └── specs/
 └── sketch-app/               # SPA アプリケーションルート
     ├── index.html
     ├── package.json
@@ -32,8 +37,8 @@ simple-sketch/
 graph TD
     main["main.tsx"] --> App["App.tsx"]
     App --> ThreeView["components/view/ThreeView.tsx"]
-    ThreeView --> Cursor["components/cursor/BrushCursor.tsx"]
-    ThreeView --> Navi["components/navi/* (14ファイル)"]
+    ThreeView --> Cursor["components/cursor/* (BrushCursor, BrushEvent)"]
+    ThreeView --> Navi["components/navi/* (16ファイル)"]
     ThreeView -. "Web Worker" .-> Worker["worker/brush.worker.ts"]
     Worker --> Engine["worker/brush/BrushEngine.ts"]
     Engine --> SQ["worker/brush/strokeQueue.ts"]
@@ -52,11 +57,14 @@ graph TD
 | :--- | :--- |
 | `sketch-app/src/main.tsx` | React エントリーポイント（`StrictMode` で `App` をマウント） |
 | `sketch-app/src/App.tsx` | ルートコンポーネント（全画面 `ThreeView` を配置） |
-| `sketch-app/src/components/view/ThreeView.tsx` | `OffscreenCanvas` ホスト、Worker ライフサイクル管理、ポインター・ホイール・キーボード入力制御 |
+| `sketch-app/src/components/view/ThreeView.tsx` | `OffscreenCanvas` ホスト、Worker ライフサイクル、キーボードショートカット、OPFS 復元・トースト・プロジェクト管理状態 |
 | `sketch-app/src/components/cursor/BrushCursor.tsx` | ブラシサイズに応じた円形カーソルオーバーレイ |
-| `sketch-app/src/components/navi/BrushCtrl.tsx` | 画面左右へ切り替え可能なフローティングパネル（`BrushMaterial` / `BrushSize` / `Undo` を集約） |
-| `sketch-app/src/components/navi/BrushMaterial.tsx` | 鉛筆 / 消しゴム切り替え、鉛筆硬度（`HB`–`2H`）循環切替ボタン、カラーピッカー |
+| `sketch-app/src/components/cursor/BrushEvent.ts` | ポインター入力、スタイラスパームリジェクション、2本指ピンチ/パン/回転（`cancelStroke`）、3本指 Undo、ホイール制御 |
+| `sketch-app/src/components/navi/BrushCtrl.tsx` | 画面左右へ切り替え可能なフローティングパネル（`BrushMaterial` / `BrushSize` / `Undo` / Clear Canvas） |
+| `sketch-app/src/components/navi/BrushMaterial.tsx` | 制御化された鉛筆 / 消しゴム切り替え、鉛筆硬度（`HB`–`2H`）循環切替、カラーピッカー |
 | `sketch-app/src/components/navi/BrushSize.tsx` | `BrushCtrl` 内の縦型ブラシサイズスライダー（`1–100px`） |
+| `sketch-app/src/components/navi/Projects.tsx` | 上部ツールバー左端のプロジェクト一覧ボタン＆モーダル（サムネイル一覧・新規作成・切替・2段階削除） |
+| `sketch-app/src/components/navi/Toast.tsx` | 画面右上の英語自動保存トースト（`Saved` / `Failed to save`） |
 | `sketch-app/src/components/navi/ViewMenu.tsx` | 狭幅ビューポート（`md` 未満）用のビュー操作ポップオーバー |
 | `sketch-app/src/components/navi/Zoom.tsx` | ズームイン/アウトボタンと倍率表示 |
 | `sketch-app/src/components/navi/Flip.tsx` | 水平反転トグルボタン |

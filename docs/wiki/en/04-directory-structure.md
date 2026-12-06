@@ -15,6 +15,11 @@ simple-sketch/
 ├── docs/                     # Specifications and design documentation
 │   ├── spec.md               # Specification notes
 │   └── wiki/                 # Generated architecture wiki (en/ & ja/)
+├── test/                     # Playwright feature-based E2E test suite
+│   ├── README.md             # E2E setup & execution guide
+│   ├── playwright.config.ts
+│   ├── helpers/
+│   └── specs/
 └── sketch-app/               # SPA workspace
     ├── index.html
     ├── package.json
@@ -32,8 +37,8 @@ simple-sketch/
 graph TD
     main["main.tsx"] --> App["App.tsx"]
     App --> ThreeView["components/view/ThreeView.tsx"]
-    ThreeView --> Cursor["components/cursor/BrushCursor.tsx"]
-    ThreeView --> Navi["components/navi/* (14 files)"]
+    ThreeView --> Cursor["components/cursor/* (BrushCursor, BrushEvent)"]
+    ThreeView --> Navi["components/navi/* (16 files)"]
     ThreeView -. "Web Worker" .-> Worker["worker/brush.worker.ts"]
     Worker --> Engine["worker/brush/BrushEngine.ts"]
     Engine --> SQ["worker/brush/strokeQueue.ts"]
@@ -52,11 +57,14 @@ graph TD
 | :--- | :--- |
 | `sketch-app/src/main.tsx` | React entry point (mounts `App` in `StrictMode`) |
 | `sketch-app/src/App.tsx` | Root component rendering full-screen `ThreeView` |
-| `sketch-app/src/components/view/ThreeView.tsx` | `OffscreenCanvas` host, Worker lifecycle, pointer/wheel/keyboard input handling |
+| `sketch-app/src/components/view/ThreeView.tsx` | `OffscreenCanvas` host, Worker lifecycle, keyboard shortcuts, OPFS restore/toast/projects state |
 | `sketch-app/src/components/cursor/BrushCursor.tsx` | Circular brush cursor overlay scaled to active tool size |
-| `sketch-app/src/components/navi/BrushCtrl.tsx` | Left/right dockable floating panel housing `BrushMaterial`, `BrushSize`, and `Undo` |
-| `sketch-app/src/components/navi/BrushMaterial.tsx` | Pencil/Eraser toggle, pencil hardness grade cycle button (`HB`–`2H`), and color picker |
+| `sketch-app/src/components/cursor/BrushEvent.ts` | Pointer, stylus palm-rejection, 2-finger pinch/pan/rotate (`cancelStroke`), 3-finger Undo, and wheel handler |
+| `sketch-app/src/components/navi/BrushCtrl.tsx` | Left/right dockable floating panel housing `BrushMaterial`, `BrushSize`, `Undo`, and Clear Canvas (`IoReload`) |
+| `sketch-app/src/components/navi/BrushMaterial.tsx` | Controlled Pencil/Eraser toggle, pencil hardness grade cycle (`HB`–`2H`), and color picker |
 | `sketch-app/src/components/navi/BrushSize.tsx` | Vertical brush-size range slider (`1–100px`) inside `BrushCtrl` |
+| `sketch-app/src/components/navi/Projects.tsx` | Leftmost toolbar button & modal for listing thumbnails, creating a new canvas, switching, and two-step deleting OPFS projects |
+| `sketch-app/src/components/navi/Toast.tsx` | Top-right English autosave status toast (`Saved` / `Failed to save`) |
 | `sketch-app/src/components/navi/ViewMenu.tsx` | Compact view-controls popover for narrow viewports (`< md`) |
 | `sketch-app/src/components/navi/Zoom.tsx` | Zoom in/out buttons and percentage readout |
 | `sketch-app/src/components/navi/Flip.tsx` | Horizontal flip toggle button |

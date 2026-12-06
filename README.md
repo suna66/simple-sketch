@@ -12,18 +12,23 @@ To prevent blocking the UI thread and keep drawing latency low, the entire Three
 
 - **Pencil & Eraser Drawing**
     - Procedural pencil stroke rendering using Three.js Shading Language (TSL) node materials combining pressure-sensitive grain, paper tooth noise, and 6 pencil hardness grades (`2H`, `H`, `HB`, `B`, `2B`, `4B`)
-    - High-frequency pointer input via `PointerEvent` (`getCoalescedEvents()`), capturing coordinates, `pressure` (fixed to `1.0` for touch), `tiltX`, and `tiltY` into a transferable `Float32Array`, with multi-touch palm/pinch guard
+    - High-frequency pointer input via `PointerEvent` (`getCoalescedEvents()`), capturing coordinates, `pressure` (fixed to `1.0` for touch), `tiltX`, and `tiltY` into a transferable `Float32Array`
+    - Touch gestures & palm rejection (`BrushEvent`): 2-finger pinch zoom/pan/rotate (canceling any in-progress stroke via `cancelStroke`), 3-finger tap Undo, and ignoring touch input while drawing with a stylus
     - Batched stroke stamp rendering with `InstancedMesh`, incrementally baked into the active layer `RenderTarget`
     - Eraser tool using alpha-subtraction blending to preserve layer transparency
-    - Left/right dockable floating brush panel (`BrushCtrl`) with tool toggle, pencil grade selector, color picker, vertical size slider (`1–100px`; `1–200px` via `[` / `]`), and Undo / Redo buttons
+    - Left/right dockable floating brush panel (`BrushCtrl`) with tool toggle, pencil grade selector, color picker, vertical size slider (`1–100px`; `1–200px` via `[` / `]`), Undo / Redo, and Clear Canvas buttons
+- **OPFS Autosave & Project Management**
+    - Automatic debounced OPFS persistence (1.5s idle + immediate flush on `visibilitychange` / `pagehide`) storing RLE32-compressed RGBA pixels, tool/paper settings, and throttled lightweight WebP thumbnails (`160px`, every 15 saves)
+    - Automatic restoration of the last opened project (`state.json`) on startup, with top-right English save status toasts (`Saved` / `Failed to save`)
+    - `Projects` modal (leftmost button in the top toolbar) for browsing saved sketches with thumbnails, creating a new canvas, switching projects, and two-step deletion
 - **Paper Background & View Controls**
     - Real-time procedural paper background switching (`Plain`, `Grid`, `Ruled`)
     - Startup fit-to-height auto-zoom, cursor-centered wheel zoom, zoom buttons, and view reset (with a compact `ViewMenu` popover on narrower viewports)
-    - Canvas panning (`Space + Drag` or middle-button drag)
+    - Canvas panning (`Space + Drag`, middle-button drag, or 2-finger drag)
     - 15° incremental canvas rotation and horizontal flip
 - **History & Reset**
     - Memory-efficient Undo / Redo via `TileHistoryManager`, storing RLE-compressed dirty `256×256` pixel tile diffs
-    - One-click canvas clear
+    - One-click canvas clear in `BrushCtrl`
 - **Export**
     - **PNG**: Exports the sketch composited onto a paper background (`#f8f7f3`)
     - **PSD**: Exports a multi-layer PSD (`Paper` + `Sketch` layers) using `ag-psd`
@@ -66,6 +71,9 @@ simple-sketch/
 ├── README.md                 # Project overview (this file)
 ├── docs/                     # Specifications and design documentation
 │   └── wiki/                 # Bilingual (en/ja) architecture & module wiki
+├── test/                     # Playwright feature-based E2E test suite
+│   ├── README.md             # E2E setup & execution guide
+│   └── specs/                # Functional E2E specs (drawing, controls, view, export, OPFS)
 └── sketch-app/               # Application workspace
     ├── index.html
     ├── package.json
@@ -74,12 +82,12 @@ simple-sketch/
     └── src/
         ├── App.tsx
         ├── components/       # React UI components (no Three.js imports)
-        │   ├── cursor/       # Brush cursor overlay
-        │   ├── navi/         # Top toolbar & dockable BrushCtrl panel (brush, grade, paper, view, history, export, help)
-        │   └── view/         # OffscreenCanvas host & pointer/keyboard handling (ThreeView)
+        │   ├── cursor/       # BrushCursor overlay & BrushEvent pointer/gesture controller
+        │   ├── navi/         # Top toolbar (Projects, ViewMenu, Paper, Export, Help), Toast & dockable BrushCtrl panel
+        │   └── view/         # OffscreenCanvas host & Worker/keyboard lifecycle (ThreeView)
         └── worker/           # Web Worker rendering engine
             ├── brush.worker.ts
-            ├── DataFile.ts   # PNG / PSD export and save serialization utilities
+            ├── DataFile.ts   # PNG / PSD export & OPFS project persistence
             ├── Utility.ts
             ├── brush/        # BrushEngine, StrokeQueue, TileHistoryManager, ViewTransform
             ├── materials/    # PencilMaterial, EraserMaterial
@@ -114,6 +122,9 @@ pnpm --dir sketch-app build
 
 # Preview production build
 pnpm --dir sketch-app preview
+
+# Run Playwright E2E tests (see test/README.md for setup)
+pnpm --dir test test
 ```
 
 ## License

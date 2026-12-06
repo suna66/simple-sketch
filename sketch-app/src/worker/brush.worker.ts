@@ -1,7 +1,15 @@
 import { BrushEngine } from "./brush/BrushEngine";
 import type { WorkerInMessage } from "./brush/types";
 
-export type { PaperType, ToolType, ViewTransformState } from "./brush/types";
+export type {
+    PaperType,
+    PencilGrade,
+    ProjectSummary,
+    RestoredAppState,
+    SaveStatus,
+    ToolType,
+    ViewTransformState,
+} from "./brush/types";
 
 const engine = new BrushEngine((msg) => self.postMessage(msg));
 
@@ -33,7 +41,7 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
             engine.setColor(msg.color);
             break;
         case "setSize":
-            engine.setToolSize(msg.size);
+            engine.setToolSize(msg.size, msg.tool);
             break;
         case "setGrade":
             engine.setPencilGrade(msg.grade);
@@ -73,6 +81,21 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
             break;
         case "clear":
             engine.clearLayer();
+            break;
+        case "saveNow":
+            engine.saveNow();
+            break;
+        case "newProject":
+            engine.newProject();
+            break;
+        case "listProjects":
+            engine.listProjects();
+            break;
+        case "loadProject":
+            engine.loadProject(msg.projectId);
+            break;
+        case "deleteProject":
+            engine.deleteProject(msg.projectId);
             break;
         case "dispose":
             engine.dispose();

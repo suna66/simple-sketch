@@ -11,7 +11,7 @@ test.describe("Drawing, History, Clear, and Multi-Touch Cancel", () => {
         const redoButton = page.locator(
             'button[title="Redo (Ctrl+Y / Ctrl+Shift+Z)"]',
         );
-        const clearButton = page.locator('button[title="Reload"]');
+        const clearButton = page.locator('button[title="Clear Canvas"]');
 
         // Initially no history entries exist.
         await expect(undoButton).toBeDisabled();

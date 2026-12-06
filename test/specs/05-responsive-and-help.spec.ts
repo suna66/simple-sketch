@@ -8,7 +8,9 @@ test.describe("Help Modal and Responsive Toolbar Layout", () => {
         const helpButton = page.locator(
             'button[aria-label="Keyboard Shortcuts"]',
         );
-        const modal = page.locator("dialog.modal");
+        const modal = page.locator("dialog.modal", {
+            hasText: "Keyboard Shortcuts",
+        });
 
         await expect(modal).not.toHaveAttribute("open", "");
         await helpButton.click();

@@ -50,7 +50,13 @@ sequenceDiagram
 | `exportPng` | `includePaper: boolean` | — | PNG 書き出しを実行 |
 | `exportPsd` | — | — | マルチレイヤー PSD 書き出しを実行 |
 | `undo` / `redo` | — | — | タイル履歴から 1 手戻す / やり直す |
+| `cancelStroke` | — | — | 進行中ストロークを破棄し、`shadowTarget` から `layerTarget` を復元 |
 | `clear` | — | — | レイヤー消去および履歴リセット |
+| `saveNow` | — | — | 未保存の OPFS 自動保存を即時フラッシュ |
+| `newProject` | — | — | 描画済みプロジェクトを保存して新規白紙キャンバスへ切替 |
+| `listProjects` | — | — | 必要に応じて最新保存後、全 OPFS プロジェクト一覧を返却 |
+| `loadProject` | `projectId: string` | — | 現在プロジェクトを保存し、指定プロジェクトを OPFS から復元 |
+| `deleteProject` | `projectId: string` | — | 指定プロジェクトを削除（アクティブ削除時は新規白紙プロジェクトを作成） |
 | `dispose` | — | — | アニメーションループ停止と GPU リソース破棄 |
 
 ---
@@ -81,6 +87,10 @@ buffer[offset + 5] = pt.tiltY;                                       // ペン�
 | `historyChanged` | `canUndo: boolean, canRedo: boolean` | ストローク確定・Undo・Redo・Clear 後の履歴可否通知 |
 | `exportedPng` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.png` のダウンロード用 Blob |
 | `exportedPsd` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.psd` のダウンロード用 Blob |
+| `restored` | `projectId: string, state: RestoredAppState` | 起動・切替・新規作成時にツール色・サイズ・硬度・用紙設定を UI へ同期 |
+| `saveStatus` | `status: "saved" \| "error", savedAt?: number` | 画面右上の英語自動保存トーストを表示 |
+| `projectsListed` | `projects: ProjectSummary[]` | `Projects` モーダル表示用のソート済みメタデータ＋サムネイル Blob 一覧 |
+| `projectDeleted` | `projectId: string` | OPFS プロジェクト削除完了を通知 |
 
 ---
 

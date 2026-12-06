@@ -1,7 +1,7 @@
 import type { ToolType } from "../../worker/brush.worker";
 import { useState } from "react";
-import { BsArrowLeftSquare } from "react-icons/bs";
-import { BsArrowRightSquare } from "react-icons/bs";
+import { BsArrowLeftSquare, BsArrowRightSquare } from "react-icons/bs";
+import { IoReload } from "react-icons/io5";
 import Undo from "./Undo";
 import BrushSize from "./BrushSize";
 import BrushMaterial from "./BrushMaterial";
@@ -9,6 +9,8 @@ import BrushMaterial from "./BrushMaterial";
 export interface BrushCtrlProps {
     size: number;
     activeTool: ToolType;
+    color: string;
+    gradeIndex: number;
     position?: "left" | "right";
     onToolChange: (tool: ToolType) => void;
     onColorChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -18,10 +20,11 @@ export interface BrushCtrlProps {
     canRedo: boolean;
     onUndo: () => void;
     onRedo: () => void;
+    onClear: () => void;
 }
 
 /**
- * Left/right dockable floating side panel containing brush material, size, and undo/redo controls.
+ * Left/right dockable floating side panel containing brush material, size, undo/redo, and clear controls.
  */
 export default function BrushCtrl(prop: BrushCtrlProps) {
     const [position, setPosition] = useState<string>(prop.position ?? "left");
@@ -36,24 +39,27 @@ export default function BrushCtrl(prop: BrushCtrlProps) {
 
     return (
         <div
-            className={`fixed rounded top-1/2 -translate-y-1/2 ${position === "right" ? "right-5" : "left-5"} w-16 h-auto z-10 items-center justify-center bg-neutral-950/80`}
+            className={`fixed rounded top-1/2 -translate-y-1/2 ${position === "right" ? "right-5" : "left-5"} w-16 h-auto z-10 items-center justify-center bg-neutral-950/80 border border-white/10`}
         >
-            <div className="flex pt-2 pb-2 flex-col items-center justify-center">
+            <div className="flex pt-2 pb-1.5 flex-col items-center justify-center">
                 <button
                     type="button"
                     className="btn btn-circle h-10 w-10 min-h-0"
                     onClick={() => handleChangePosition(position)}
+                    title="Switch panel side"
                 >
                     {position === "left" ? (
-                        <BsArrowRightSquare size={24} />
+                        <BsArrowRightSquare size={22} />
                     ) : (
-                        <BsArrowLeftSquare size={24} />
+                        <BsArrowLeftSquare size={22} />
                     )}
                 </button>
             </div>
 
             <BrushMaterial
                 activeTool={prop.activeTool}
+                color={prop.color}
+                gradeIndex={prop.gradeIndex}
                 onToolChange={prop.onToolChange}
                 onColorChange={prop.onColorChange}
                 onGradeChange={prop.onGradeChange}
@@ -69,6 +75,17 @@ export default function BrushCtrl(prop: BrushCtrlProps) {
                 onUndo={prop.onUndo}
                 onRedo={prop.onRedo}
             />
+            <div className="flex flex-col items-center pt-1 pb-2 text-white border-t border-white/15 mx-2">
+                <button
+                    type="button"
+                    onClick={prop.onClear}
+                    className="h-10 px-2.5 lg:px-3.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer flex items-center justify-center"
+                    title="Clear Canvas"
+                    aria-label="Clear Canvas"
+                >
+                    <IoReload size={18} />
+                </button>
+            </div>
         </div>
     );
 }

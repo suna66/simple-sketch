@@ -12,13 +12,15 @@ The main-thread React components consist of the canvas host (`ThreeView`), the c
    Dynamically creates `<canvas id="screen">`, transfers control via `transferControlToOffscreen()`, and initializes the Worker with a `1200×1697` document size (A4 aspect ratio).
 2. **Viewport Sync via ResizeObserver** (`sketch-app/src/components/view/ThreeView.tsx:179-192`)
    Tracks canvas bounding-box changes, updates `cachedRect`, and sends `resize` messages to the Worker.
-3. **High-Frequency Pointer Input & Multi-Touch Guard** (`sketch-app/src/components/view/ThreeView.tsx:212-300`)
-   - Tracks active pointer IDs in `activePointerMapRef` and suppresses drawing when 2 or more pointers are active (`sketch-app/src/components/view/ThreeView.tsx:248-249`).
-   - On `pointermove` (`phase = 1`), collects all coalesced samples via `e.getCoalescedEvents()`, packs 6 floats per event into a `Float32Array` (fixing pressure to `1.0` for `"touch"` pointers), and transfers its `ArrayBuffer`.
-   - Switches to panning (`panBy`) while `Space` is held or middle-clicking (`e.button === 1`).
-4. **Wheel & Keyboard Shortcuts** (`sketch-app/src/components/view/ThreeView.tsx:302-380`)
-   - Intercepts `wheel` (`passive: false`) to dispatch cursor-anchored `zoomAt` (`1.12` / `1/1.12`).
-   - Ignores keyboard shortcuts when focus is inside `INPUT` or `TEXTAREA` elements.
+3. **Pointer, Touch Gestures & Palm Rejection (`BrushEvent`)** (`sketch-app/src/components/cursor/BrushEvent.ts:4-321`)
+   - Extracted from `ThreeView` into `BrushEvent`, managing interaction modes (`"none" | "draw" | "pan" | "gesture" | "three-finger"`).
+   - **Stylus Palm Rejection**: Ignores `"touch"` pointerdown while actively drawing with a `"pen"` pointer.
+   - **2-Finger Gesture**: Transitions to `"gesture"` mode for simultaneous pan, pinch zoom, and rotation; if a stroke was in progress, immediately posts `{ type: "cancelStroke" }` so the Worker reverts the partial stroke without polluting Undo history.
+   - **3-Finger Tap Undo**: Posts `{ type: "undo" }` when a 3-finger tap lifts within `15px` movement threshold.
+   - On `pointermove` (`phase = 1`), collects coalesced samples via `e.getCoalescedEvents()`, packs 6 floats per event into a `Float32Array` (fixing pressure to `1.0` for `"touch"`), and transfers its `ArrayBuffer`.
+4. **Autosave Flush & Keyboard Shortcuts** (`sketch-app/src/components/view/ThreeView.tsx`)
+   - Listens to `visibilitychange` (`hidden`) and `pagehide` to post `{ type: "saveNow" }` so pending edits are flushed to OPFS.
+   - Handles global keyboard shortcuts while ignoring input when focus is inside `INPUT` or `TEXTAREA` elements.
 
 ```typescript
 // sketch-app/src/components/view/ThreeView.tsx:216-235
@@ -58,31 +60,35 @@ workerRef.current?.postMessage({ type: "pointer", data: buffer }, [
 
 ```mermaid
 graph LR
-    Toolbar["Top Toolbar (centered, ThreeView.tsx:439-483)"] --> VM["ViewMenu (< md: Popover)"]
+    Toolbar["Top Toolbar (centered, ThreeView.tsx)"] --> Projects["Projects (Leftmost: Modal)"]
+    Toolbar --> VM["ViewMenu (< md: Popover)"]
     Toolbar --> MD["md+: Inline Controls"]
     MD --> Zoom["Zoom"]
     MD --> Flip["Flip"]
     MD --> Rotate["Rotate"]
     MD --> ZoomReset["ZoomReset"]
     Toolbar --> Paper["Paper (Plain/Grid/Ruled)"]
-    Toolbar --> Reload["Reload (Clear)"]
     Toolbar --> Export["Export (PNG/PSD)"]
     Toolbar --> Help["Help (Shortcuts Modal)"]
 
     Floating["BrushCtrl (Left/Right Dockable Panel)"] --> BM["BrushMaterial (Tool / Grade / Color)"]
     Floating --> BS["BrushSize (Vertical Slider 1-100px)"]
     Floating --> Undo["Undo / Redo"]
+    Floating --> Clear["Clear Canvas (IoReload)"]
+
+    Overlay["Top-Right Overlay"] --> Toast["Toast (Saved / Failed to save)"]
 ```
 
 | Component | Behavior & Notes | Source Reference |
 | :--- | :--- | :--- |
-| `BrushCtrl` | Floating side panel (`fixed top-1/2 -translate-y-1/2`, toggleable between `left-5` and `right-5`) housing `BrushMaterial`, `BrushSize`, and `Undo` | `sketch-app/src/components/navi/BrushCtrl.tsx:23-68` |
-| `BrushMaterial` | Pencil (`B`) / Eraser (`E`) toggle, pencil grade cycle button (`HB` → `B` → `2B` → `4B` → `H` → `2H`), and `<input type="color">` (default `#222226`); grade & color are disabled while erasing, and picking a color switches back to `brush` | `sketch-app/src/components/navi/BrushMaterial.tsx:14-68`, `ThreeView.tsx:84-93` |
-| `BrushSize` | Vertical range slider (`range-vertical`, `1–100px` in UI; `[` / `]` shortcuts allow `1–200px`) inside `BrushCtrl` | `sketch-app/src/components/navi/BrushSize.tsx:12-32`, `ThreeView.tsx:60-71` |
+| `Projects` | Leftmost toolbar button opening a modal with `New Canvas`, thumbnail project grid (`Current` badge), project switching, and two-step delete (`Delete?`); revokes Blob URLs on cleanup | `sketch-app/src/components/navi/Projects.tsx:25-225` |
+| `Toast` | Non-interactive top-right (`top-16 right-4`) English save status toast (`Saved` / `Failed to save`, `1.8s` fade) | `sketch-app/src/components/navi/Toast.tsx:10-32` |
+| `BrushCtrl` | Floating side panel (`fixed top-1/2 -translate-y-1/2`, toggleable between `left-5` and `right-5`) housing `BrushMaterial`, `BrushSize`, `Undo`, and Clear Canvas (`IoReload`) | `sketch-app/src/components/navi/BrushCtrl.tsx:27-90` |
+| `BrushMaterial` | Controlled Pencil (`B`) / Eraser (`E`) toggle, pencil grade cycle (`HB` → `B` → `2B` → `4B` → `H` → `2H`), and color picker synchronized with OPFS restore | `sketch-app/src/components/navi/BrushMaterial.tsx:16-66` |
+| `BrushSize` | Vertical range slider (`range-vertical`, `1–100px` in UI; `[` / `]` shortcuts allow `1–200px`) inside `BrushCtrl` | `sketch-app/src/components/navi/BrushSize.tsx:12-32` |
 | `ViewMenu` | Consolidates `Zoom`, `Rotate`, `Flip`, and `ZoomReset` into a popover below the `md` breakpoint (`md:hidden`) | `sketch-app/src/components/navi/ViewMenu.tsx:22-79` |
 | `Paper` | Dropdown selector for `plain` / `grid` / `ruled` | `sketch-app/src/components/navi/Paper.tsx:16-86` |
 | `Undo` | Vertically stacked Undo/Redo buttons inside `BrushCtrl`, disabled based on `canUndo` / `canRedo` | `sketch-app/src/components/navi/Undo.tsx:11-38` |
-| `Reload` | Clears the drawing layer (`clear` message) | `sketch-app/src/components/navi/Reload.tsx:9-21` |
 | `Export` | Dropdown menu for PNG (with paper) and PSD export | `sketch-app/src/components/navi/Export.tsx:12-62` |
 | `Help` | `<dialog className="modal">` displaying keyboard shortcuts | `sketch-app/src/components/navi/Help.tsx:37-135` |
 | `useDropdown` | Shared dropdown hook closing on outside `pointerdown` or `Escape` | `sketch-app/src/components/navi/useDropdown.ts:7-38` |

@@ -38,6 +38,8 @@ sequenceDiagram
    Snaps stroke bounds to `256×256` tile boundaries, reads the bounding region from `shadowTarget` (before) and `layerTarget` (after), skips unchanged tiles via `isRgbaEqual()`, and compresses modified tiles with `encodeRgba()`.
 3. **Restore (`undo` / `redo` / `applyTilePatches`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts:360-446`, `785-851`)
    Decodes each tile with `decodeRgba()`, uploads it to a temporary `THREE.DataTexture`, blits it onto `target` with `NoBlending`, and immediately disposes the texture.
+4. **Stroke Cancellation (`revertStroke`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts:307-335`)
+   Triggered by `cancelStroke` (e.g. when a 2-finger gesture interrupts drawing): awaits `strokeReady`, copies `shadowTarget` back onto `activeLayerTarget` via `copyFullTarget()`, and clears stroke state without recording an undo entry.
 
 ---
 
@@ -47,8 +49,8 @@ sequenceDiagram
   Treats RGBA buffers as `Uint32Array` and encodes `[runLength, value, ...]` pairs. Uses `rle32` only when smaller than `raw`.
 - **`isRgbaEqual`** (`sketch-app/src/worker/Utility.ts:154-195`):
   Compares buffers as `Uint32Array` when 4-byte aligned.
-- **`writeBinaryFile` / `writeBlobFile`** (`sketch-app/src/worker/Utility.ts:233-264`):
-  Uses the Worker-exclusive `FileSystemFileHandle.createSyncAccessHandle()` when available, falling back to `createWritable()`.
+- **`writeBinaryFile` / `writeBlobFile` / `readBinaryFile` / `readBlobFile`** (`sketch-app/src/worker/Utility.ts:257-336`):
+  Writes via a `.tmp` file + atomic `move()` (falling back to direct overwrite if unsupported or locked), preferring Worker-only `createSyncAccessHandle()` with fallback to `createWritable()`. `writeBlobFile` delegates to `writeBinaryFile` via `blob.arrayBuffer()` for Safari/iPadOS OPFS compatibility.
 
 ---
 
@@ -60,15 +62,28 @@ sequenceDiagram
 - **`exportAsPSD`** (`sketch-app/src/worker/DataFile.ts:73-124`):
   Generates a Clip Studio Paint-compatible two-layer PSD (`Paper` `#f8f7f3` + `Sketch`) using `ag-psd`'s `writePsd()`.
 
-### 2. OPFS Project Format (`saveData`)
-`saveData()` (`sketch-app/src/worker/DataFile.ts:152-215`) serializes `thumb.webp` (max side `320px`) and `data.bin` under OPFS `simple-sketch/<name>/` (not yet wired to `BrushEngine`).
+### 2. OPFS Autosave, Restore & Multi-Project Persistence
+`DataFile.ts` and `BrushEngine.ts` implement full OPFS persistence under `simple-sketch/`:
+
+```text
+OPFS root/
+└── simple-sketch/
+    ├── state.json             # { "lastOpenedProjectId": "<projectId>" }
+    └── <projectId>/
+        ├── data.bin           # SKCH v1 header + AutosaveMetadata JSON + RLE32 RGBA pixels
+        └── thumb.webp         # Lightweight WebP thumbnail (max side 160px, quality 0.75)
+```
+
+- **Autosave & Throttled Thumbnails**: `BrushEngine` debounces saves (`1500ms` idle) after strokes, Undo/Redo, Clear, and tool/paper changes, and flushes immediately on `saveNow` (`visibilitychange` / `pagehide`). Thumbnails are regenerated every **15 saves** (plus first save, project switch, and before creating a new canvas).
+- **Startup Restore (`restoreLastOpenedProject`)**: Reads `lastOpenedProjectId` from `state.json`, validates header/metadata/RLE payload in `loadData()`, blits RGBA onto `layerTarget` via a temporary `DataTexture` (with WebGL Y-flip compensation), and posts `{ type: "restored" }` to sync the UI.
+- **Project Lifecycle**: Supports `newProject` (skipping blank projects to avoid empty entries), `listProjects`, `loadProject`, and `deleteProject` (auto-creating a fresh blank project when the active project is deleted).
 
 ```text
 data.bin Binary Layout (Little Endian):
 +0x00 (4B) : Magic = 0x48434B53 ("SKCH")
 +0x04 (4B) : Format Version = 1
 +0x08 (4B) : Metadata JSON byte length (N)
-+0x0C (N B padded to 4B) : UTF-8 JSON (AutosaveMetadata)
++0x0C (N B padded to 4B) : UTF-8 JSON (AutosaveMetadata: includes paperType & pencilGrade)
 +...       : RLE32-compressed RGBA pixel data via compressRgbaRle()
 ```
 

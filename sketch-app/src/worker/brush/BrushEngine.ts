@@ -1,12 +1,27 @@
 import * as THREE from "three/webgpu";
-import { exportAsPNG, exportAsPSD } from "../DataFile";
+import { texture, uv } from "three/tsl";
+import {
+    deleteProject as deleteOpfsProject,
+    exportAsPNG,
+    exportAsPSD,
+    listProjects as listOpfsProjects,
+    loadData,
+    loadLastOpenedProjectId,
+    saveData,
+    saveLastOpenedProjectId,
+    type AutosaveMetadata,
+} from "../DataFile";
 import Material from "../materials/Material";
 import { StrokeQueue } from "./strokeQueue";
 import {
+    DEFAULT_ERASER_SIZE,
+    DEFAULT_PENCIL_SIZE,
     MAX_STAMPS_PER_FRAME,
     PENCIL_GRADE_LIST,
     POINTER_STRIDE,
     type PaperType,
+    type PencilGrade,
+    type RestoredAppState,
     type ToolType,
     type WorkerOutMessage,
 } from "./types";
@@ -31,6 +46,26 @@ const formatDateTime = (date = new Date()): string => {
     const ss = String(date.getSeconds()).padStart(2, "0");
 
     return `${yyyy}${MM}${dd}_${hh}${mm}${ss}`;
+};
+
+/**
+ * Formats a Date into a human-readable project title (e.g. "Sketch 2026-12-06 17:05").
+ */
+const formatProjectTitle = (date = new Date()): string => {
+    const yyyy = date.getFullYear();
+    const MM = String(date.getMonth() + 1).padStart(2, "0");
+    const dd = String(date.getDate()).padStart(2, "0");
+    const hh = String(date.getHours()).padStart(2, "0");
+    const mm = String(date.getMinutes()).padStart(2, "0");
+    return `Sketch ${yyyy}-${MM}-${dd} ${hh}:${mm}`;
+};
+
+/**
+ * Generates a unique OPFS-safe project directory identifier.
+ */
+const createProjectId = (): string => {
+    const suffix = Math.random().toString(36).slice(2, 8);
+    return `proj_${Date.now()}_${suffix}`;
 };
 
 /**
@@ -59,6 +94,19 @@ export class BrushEngine {
     private isDisplayDirty = true;
     private gpuQueue: Promise<void> = Promise.resolve();
     private pendingGpuTasks = 0;
+
+    private currentProjectId = createProjectId();
+    private currentProjectTitle = formatProjectTitle();
+    private hasSavedOrDrawn = false;
+    private isSaveDirty = false;
+    private saveTimerId: ReturnType<typeof setTimeout> | null = null;
+    private saveCountSinceThumbnail = 0;
+    private brushColor = 0x222226;
+    private paperType: PaperType = "plain";
+    private pencilGrade: PencilGrade = "HB";
+
+    private static readonly AUTOSAVE_DEBOUNCE_MS = 1500;
+    private static readonly THUMBNAIL_SAVE_INTERVAL = 15;
 
     private readonly strokeQueue = new StrokeQueue();
     readonly viewTransform: ViewTransformController;
@@ -204,6 +252,7 @@ export class BrushEngine {
             docWidth,
             docHeight,
         );
+        await this.restoreLastOpenedProject();
         this.isInitialized = true;
         this.postHistoryChanged();
         this.renderer.setAnimationLoop(this.tick);
@@ -233,7 +282,10 @@ export class BrushEngine {
                 this.layerTarget,
                 DEFAULT_LAYER_ID,
                 () => this.flushStampsAsync(),
-                () => this.postHistoryChanged(),
+                () => {
+                    this.postHistoryChanged();
+                    this.markProjectDirty();
+                },
             );
         });
     }
@@ -262,36 +314,54 @@ export class BrushEngine {
      */
     setColor(hexColor: number): void {
         if (!this.isInitialized) return;
+        this.brushColor = hexColor;
         this.enqueueGpuTask(async () => {
             await this.flushStampsAsync();
-            if (this._currentMaterial) {
-                this._currentMaterial.colorUniform = hexColor;
+            const brushMat = this._materialMap.get("brush");
+            if (brushMat) {
+                brushMat.colorUniform = hexColor;
+            }
+            if (this.hasSavedOrDrawn) {
+                this.scheduleAutosave();
             }
         });
     }
 
     /**
-     * Sets the active material size after flushing any pending stamps.
+     * Sets the tool size for the target (or active) material after flushing any pending stamps.
      */
-    setToolSize(size: number): void {
+    setToolSize(size: number, tool?: ToolType): void {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
             await this.flushStampsAsync();
-            if (this._currentMaterial) {
-                this._currentMaterial.toolSize = size;
+            const targetMaterial = tool
+                ? this._materialMap.get(tool)
+                : this._currentMaterial;
+            if (targetMaterial) {
+                targetMaterial.toolSize = size;
+            }
+            if (this.hasSavedOrDrawn) {
+                this.scheduleAutosave();
             }
         });
     }
 
     /**
-     * Sets pencil grade
+     * Sets pencil grade.
      */
     setPencilGrade(idx: number): void {
         if (!this.isInitialized) return;
+        const nextGrade = PENCIL_GRADE_LIST[idx] ?? "HB";
+        this.pencilGrade = nextGrade;
         this.enqueueGpuTask(async () => {
             await this.flushStampsAsync();
-            if (this._currentMaterial)
-                this._currentMaterial.grade = PENCIL_GRADE_LIST[idx] ?? "HB";
+            const brushMat = this._materialMap.get("brush");
+            if (brushMat instanceof PencilMaterial) {
+                brushMat.grade = nextGrade;
+            }
+            if (this.hasSavedOrDrawn) {
+                this.scheduleAutosave();
+            }
         });
     }
 
@@ -300,8 +370,12 @@ export class BrushEngine {
      */
     setPaperType(paperType: PaperType): void {
         if (!this.isInitialized || !this.paperMaterial) return;
+        this.paperType = paperType;
         this.paperMaterial.setType(paperType);
         this.isDisplayDirty = true;
+        if (this.hasSavedOrDrawn) {
+            this.scheduleAutosave();
+        }
     }
 
     /**
@@ -320,6 +394,7 @@ export class BrushEngine {
             if (changed) {
                 this.isDisplayDirty = true;
                 this.postHistoryChanged();
+                this.markProjectDirty();
             }
         });
     }
@@ -340,6 +415,7 @@ export class BrushEngine {
             if (changed) {
                 this.isDisplayDirty = true;
                 this.postHistoryChanged();
+                this.markProjectDirty();
             }
         });
     }
@@ -367,16 +443,132 @@ export class BrushEngine {
      */
     clearLayer(): void {
         if (!this.isInitialized) return;
-        this.enqueueGpuTask(() => {
+        this.enqueueGpuTask(async () => {
             const history = this.strokeQueue.tileHistoryManager;
             if (history?.isStrokeActive) {
                 history.cancelStroke();
             }
+            await history?.flush();
             this.clearLayerImmediate();
             if (history && !history.isStrokeActive) {
                 history.clearHistory();
                 this.postHistoryChanged();
             }
+            if (this.hasSavedOrDrawn) {
+                this.scheduleAutosave();
+            }
+        });
+    }
+
+    /**
+     * Immediately flushes any pending autosave changes to OPFS.
+     */
+    saveNow(forceThumbnail = false): void {
+        if (!this.isInitialized) return;
+        this.clearAutosaveTimer();
+        this.enqueueGpuTask(async () => {
+            await this.performSave(forceThumbnail, true);
+        });
+    }
+
+    /**
+     * Saves the active project (if non-empty) and switches to a fresh blank canvas project.
+     */
+    newProject(): void {
+        if (!this.isInitialized) return;
+        this.clearAutosaveTimer();
+        this.enqueueGpuTask(async () => {
+            if (!this.hasSavedOrDrawn) {
+                return;
+            }
+            await this.performSave(true, false);
+            this.resetToNewBlankProject();
+            await saveLastOpenedProjectId(null);
+            this.postRestoredState();
+        });
+    }
+
+    /**
+     * Saves pending edits if needed and returns all OPFS projects sorted by recency.
+     */
+    listProjects(): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            if (
+                this.hasSavedOrDrawn &&
+                (this.isSaveDirty || this.saveCountSinceThumbnail === 0)
+            ) {
+                this.clearAutosaveTimer();
+                await this.performSave(true, false);
+            }
+            const projects = await listOpfsProjects();
+            this.postMessage({ type: "projectsListed", projects });
+        });
+    }
+
+    /**
+     * Saves the current project (if modified) and loads the specified project from OPFS.
+     */
+    loadProject(projectId: string): void {
+        if (!this.isInitialized) return;
+        this.clearAutosaveTimer();
+        this.enqueueGpuTask(async () => {
+            if (projectId === this.currentProjectId && this.hasSavedOrDrawn) {
+                return;
+            }
+            if (
+                this.hasSavedOrDrawn &&
+                (this.isSaveDirty || this.saveCountSinceThumbnail === 0)
+            ) {
+                await this.performSave(true, false);
+            }
+            const loaded = await loadData(projectId);
+            if (!loaded) return;
+            if (
+                loaded.metadata.docWidth !== this.docWidth ||
+                loaded.metadata.docHeight !== this.docHeight
+            ) {
+                console.warn("[OPFS] Document dimensions mismatch:", projectId);
+                return;
+            }
+
+            const history = this.strokeQueue.tileHistoryManager;
+            if (history?.isStrokeActive) {
+                history.cancelStroke();
+            }
+            this.clearLayerImmediate();
+            this.restoreRgbaToLayer(loaded.rgba);
+            this.applyRestoredMetadata(loaded.metadata);
+            if (history && !history.isStrokeActive) {
+                history.clearHistory();
+                this.postHistoryChanged();
+            }
+            await saveLastOpenedProjectId(projectId);
+            this.postRestoredState();
+        });
+    }
+
+    /**
+     * Deletes a saved project from OPFS. If the active project is deleted,
+     * automatically creates and displays a new blank project.
+     */
+    deleteProject(projectId: string): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            if (projectId === this.currentProjectId) {
+                this.clearAutosaveTimer();
+            }
+            await deleteOpfsProject(projectId);
+
+            if (projectId === this.currentProjectId) {
+                this.resetToNewBlankProject();
+                await saveLastOpenedProjectId(null);
+                this.postRestoredState();
+            }
+
+            this.postMessage({ type: "projectDeleted", projectId });
+            const projects = await listOpfsProjects();
+            this.postMessage({ type: "projectsListed", projects });
         });
     }
 
@@ -467,6 +659,7 @@ export class BrushEngine {
      */
     dispose(): void {
         this.isInitialized = false;
+        this.clearAutosaveTimer();
         if (this.renderer) {
             this.renderer.setAnimationLoop(null);
             this.renderer.dispose();
@@ -499,6 +692,263 @@ export class BrushEngine {
             .finally(() => {
                 this.pendingGpuTasks--;
             });
+    }
+
+    /**
+     * Marks the active project as containing content and schedules a debounced autosave.
+     */
+    private markProjectDirty(): void {
+        this.hasSavedOrDrawn = true;
+        this.scheduleAutosave();
+    }
+
+    /**
+     * Schedules a debounced OPFS autosave after idle delay.
+     */
+    private scheduleAutosave(): void {
+        this.isSaveDirty = true;
+        this.clearAutosaveTimer();
+        this.saveTimerId = setTimeout(() => {
+            this.saveTimerId = null;
+            this.enqueueGpuTask(async () => {
+                await this.performSave(false, true);
+            });
+        }, BrushEngine.AUTOSAVE_DEBOUNCE_MS);
+    }
+
+    /**
+     * Cancels any pending autosave debounce timer.
+     */
+    private clearAutosaveTimer(): void {
+        if (this.saveTimerId !== null) {
+            clearTimeout(this.saveTimerId);
+            this.saveTimerId = null;
+        }
+    }
+
+    /**
+     * Executes an OPFS save on the serialized GPU queue with throttled thumbnail updates.
+     */
+    private async performSave(
+        forceThumbnail: boolean,
+        notifyToast: boolean,
+    ): Promise<void> {
+        if (!this.renderer || !this.layerTarget) return;
+        if (!this.hasSavedOrDrawn) return;
+        if (!this.isSaveDirty && !forceThumbnail) return;
+
+        const history = this.strokeQueue.tileHistoryManager;
+        if (history?.isStrokeActive) {
+            this.scheduleAutosave();
+            return;
+        }
+
+        await this.flushStampsAsync();
+        await history?.flush();
+
+        const shouldIncludeThumb =
+            forceThumbnail ||
+            this.saveCountSinceThumbnail === 0 ||
+            this.saveCountSinceThumbnail >= BrushEngine.THUMBNAIL_SAVE_INTERVAL;
+
+        const brushSize =
+            this._materialMap.get("brush")?.toolSize ?? DEFAULT_PENCIL_SIZE;
+        const eraserSize =
+            this._materialMap.get("eraser")?.toolSize ?? DEFAULT_ERASER_SIZE;
+        const savedAt = Date.now();
+
+        const metadata: AutosaveMetadata = {
+            projectId: this.currentProjectId,
+            title: this.currentProjectTitle,
+            docWidth: this.docWidth,
+            docHeight: this.docHeight,
+            brushColor: this.brushColor,
+            brushSize,
+            eraserSize,
+            paperType: this.paperType,
+            pencilGrade: this.pencilGrade,
+            savedAt,
+        };
+
+        const ok = await saveData(
+            this.currentProjectId,
+            this.renderer,
+            this.layerTarget,
+            metadata,
+            shouldIncludeThumb,
+        );
+
+        if (ok) {
+            this.isSaveDirty = false;
+            this.saveCountSinceThumbnail = shouldIncludeThumb
+                ? 1
+                : this.saveCountSinceThumbnail + 1;
+            await saveLastOpenedProjectId(this.currentProjectId);
+            if (notifyToast) {
+                this.postMessage({
+                    type: "saveStatus",
+                    status: "saved",
+                    savedAt,
+                });
+            }
+        } else if (notifyToast) {
+            this.postMessage({ type: "saveStatus", status: "error" });
+        }
+    }
+
+    /**
+     * Restores the last opened project from OPFS during engine initialization, if available.
+     */
+    private async restoreLastOpenedProject(): Promise<void> {
+        const lastId = await loadLastOpenedProjectId();
+        if (!lastId) {
+            this.postRestoredState();
+            return;
+        }
+
+        const loaded = await loadData(lastId);
+        if (
+            !loaded ||
+            loaded.metadata.docWidth !== this.docWidth ||
+            loaded.metadata.docHeight !== this.docHeight
+        ) {
+            this.postRestoredState();
+            return;
+        }
+
+        this.restoreRgbaToLayer(loaded.rgba);
+        this.applyRestoredMetadata(loaded.metadata);
+        this.postRestoredState();
+    }
+
+    /**
+     * Applies restored project metadata to internal tool and paper materials.
+     */
+    private applyRestoredMetadata(metadata: AutosaveMetadata): void {
+        this.currentProjectId = metadata.projectId;
+        this.currentProjectTitle = metadata.title;
+        this.hasSavedOrDrawn = true;
+        this.isSaveDirty = false;
+        this.saveCountSinceThumbnail = 1;
+
+        this.brushColor = metadata.brushColor;
+        this.paperType = metadata.paperType ?? "plain";
+        this.pencilGrade = metadata.pencilGrade ?? "HB";
+
+        const brushMat = this._materialMap.get("brush");
+        if (brushMat) {
+            brushMat.colorUniform = this.brushColor;
+            brushMat.toolSize = metadata.brushSize;
+            if (brushMat instanceof PencilMaterial) {
+                brushMat.grade = this.pencilGrade;
+            }
+        }
+
+        const eraserMat = this._materialMap.get("eraser");
+        if (eraserMat) {
+            eraserMat.toolSize = metadata.eraserSize;
+        }
+
+        this.paperMaterial?.setType(this.paperType);
+        this.isDisplayDirty = true;
+    }
+
+    /**
+     * Resets engine state and layer contents to a new unsaved blank project.
+     */
+    private resetToNewBlankProject(): void {
+        const history = this.strokeQueue.tileHistoryManager;
+        if (history?.isStrokeActive) {
+            history.cancelStroke();
+        }
+        this.clearLayerImmediate();
+        if (history && !history.isStrokeActive) {
+            history.clearHistory();
+            this.postHistoryChanged();
+        }
+
+        this.currentProjectId = createProjectId();
+        this.currentProjectTitle = formatProjectTitle();
+        this.hasSavedOrDrawn = false;
+        this.isSaveDirty = false;
+        this.saveCountSinceThumbnail = 0;
+    }
+
+    /**
+     * Uploads an upright RGBA pixel buffer onto layerTarget using a temporary DataTexture.
+     */
+    private restoreRgbaToLayer(rgba: Uint8Array): void {
+        if (!this.renderer || !this.layerTarget || !this.bakeCamera) return;
+
+        const isWebGLBackend =
+            "isWebGLBackend" in this.renderer.backend &&
+            Boolean(this.renderer.backend.isWebGLBackend);
+
+        const dataTex = new THREE.DataTexture(
+            rgba,
+            this.docWidth,
+            this.docHeight,
+            THREE.RGBAFormat,
+            THREE.UnsignedByteType,
+        );
+        dataTex.minFilter = THREE.NearestFilter;
+        dataTex.magFilter = THREE.NearestFilter;
+        dataTex.generateMipmaps = false;
+        dataTex.needsUpdate = true;
+
+        const geo = new THREE.PlaneGeometry(1, 1);
+        const mat = new THREE.MeshBasicNodeMaterial({
+            transparent: false,
+            depthTest: false,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            blending: THREE.NoBlending,
+        });
+        mat.colorNode = texture(dataTex, uv());
+
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(this.docWidth * 0.5, this.docHeight * 0.5, 0);
+        mesh.scale.set(
+            this.docWidth,
+            isWebGLBackend ? -this.docHeight : this.docHeight,
+            1,
+        );
+
+        const scene = new THREE.Scene();
+        scene.add(mesh);
+
+        try {
+            this.renderer.setRenderTarget(this.layerTarget);
+            this.renderer.autoClear = false;
+            this.renderer.render(scene, this.bakeCamera);
+            this.renderer.setRenderTarget(null);
+            this.isDisplayDirty = true;
+        } finally {
+            dataTex.dispose();
+            geo.dispose();
+            mat.dispose();
+        }
+    }
+
+    /**
+     * Posts the current project ID and tool/paper settings to synchronize the UI.
+     */
+    private postRestoredState(): void {
+        const state: RestoredAppState = {
+            brushColor: this.brushColor,
+            brushSize:
+                this._materialMap.get("brush")?.toolSize ?? DEFAULT_PENCIL_SIZE,
+            eraserSize:
+                this._materialMap.get("eraser")?.toolSize ??
+                DEFAULT_ERASER_SIZE,
+            paperType: this.paperType,
+            pencilGrade: this.pencilGrade,
+        };
+        this.postMessage({
+            type: "restored",
+            projectId: this.currentProjectId,
+            state,
+        });
     }
 
     /**

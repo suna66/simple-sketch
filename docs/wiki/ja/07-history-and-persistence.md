@@ -38,6 +38,8 @@ sequenceDiagram
    ストロークのバウンディングボックスを `256×256` タイル境界にスナップし、`shadowTarget`（before）と `layerTarget`（after）から該当領域を一括リードバックします。`isRgbaEqual()` で未変更タイルをスキップし、変更タイルのみ `encodeRgba()` で圧縮して `PixelPatchCommand` を作成します。
 3. **復元 (`undo` / `redo` / `applyTilePatches`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts:360-446`, `785-851`)
    `decodeRgba()` で展開したタイルピクセルを一時 `THREE.DataTexture` に流し込み、`blitMat`（`NoBlending`）で対象タイルの位置のみへ上書き描画した後、即座に `tileTexture.dispose()` します。
+4. **ストローク取消 (`revertStroke`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts:307-335`)
+   2 本指ジェスチャー割り込み等の `cancelStroke` 受信時に呼ばれ、`strokeReady` 完了後に `copyFullTarget()` で `shadowTarget` から `activeLayerTarget` へ即時復元し、Undo 履歴を積まずにストローク状態を解除します。
 
 ---
 
@@ -49,8 +51,8 @@ sequenceDiagram
   RGBA バッファを `Uint32Array` として扱い、`[runLength, value, ...]` 形式の 32bit ランレングス圧縮を行います。圧縮後サイズが元のバイト数未満の場合のみ `rle32` を採用し、そうでなければ `raw` を選択します。
 - **`isRgbaEqual`** (`sketch-app/src/worker/Utility.ts:154-195`):
   4バイトアライメント時は `Uint32Array` 単位で高速比較します。
-- **`writeBinaryFile` / `writeBlobFile`** (`sketch-app/src/worker/Utility.ts:233-264`):
-  Worker 専用 API である `FileSystemFileHandle.createSyncAccessHandle()` が利用可能な場合は同期アクセスハンドルで高速書き込みし、非対応環境では `createWritable()` にフォールバックします。
+- **`writeBinaryFile` / `writeBlobFile` / `readBinaryFile` / `readBlobFile`** (`sketch-app/src/worker/Utility.ts:257-336`):
+  `.tmp` ファイル経由＋`move()` によるアトミック置換（非対応・ロック時は直接書き込みへフォールバック）を行い、Worker 専用 `createSyncAccessHandle()` を優先しつつ `createWritable()` へフォールバックします。`writeBlobFile` も `blob.arrayBuffer()` 経由で `writeBinaryFile` に統一し、Safari / iPadOS の OPFS でも動作するようにしています。
 
 ---
 
@@ -62,15 +64,28 @@ sequenceDiagram
 - **`exportAsPSD`** (`sketch-app/src/worker/DataFile.ts:73-124`):
   `ag-psd` の `writePsd()` を用い、`Paper` レイヤー（`#f8f7f3`）と `Sketch` レイヤー（描画内容）の 2 レイヤー構成で Clip Studio Paint 互換の PSD バイナリを生成します。
 
-### 2. OPFS プロジェクト保存形式 (`saveData`)
-`saveData()`（`sketch-app/src/worker/DataFile.ts:152-215`）は OPFS の `simple-sketch/<name>/` 配下に `thumb.webp`（最大辺 `320px`）と独自のバイナリファイル `data.bin` を保存する実装を備えています（現時点では `BrushEngine` からの呼び出しは未接続）。
+### 2. OPFS 自動保存・自動復元・マルチプロジェクト永続化
+`DataFile.ts` と `BrushEngine.ts` により、`simple-sketch/` 配下でマルチプロジェクト対応の自動保存・復元を実現しています。
+
+```text
+OPFS root/
+└── simple-sketch/
+    ├── state.json             # { "lastOpenedProjectId": "<projectId>" }
+    └── <projectId>/
+        ├── data.bin           # SKCH v1 ヘッダー + AutosaveMetadata JSON + RLE32 RGBA ピクセル
+        └── thumb.webp         # 軽量 WebP サムネイル（長辺最大 160px / quality 0.75）
+```
+
+- **自動保存とサムネイル間引き**: ストローク確定・Undo/Redo・Clear・ツール/用紙設定変更から `1500ms` アイドル後にデバウンス保存し、`saveNow`（`visibilitychange` / `pagehide`）で即時フラッシュします。サムネイルは **15 回の保存につき 1 回**（および初回保存・プロジェクト切替・新規作成前）に間引き生成します。
+- **起動時復元 (`restoreLastOpenedProject`)**: `state.json` から最終プロジェクト ID を読み込み、`loadData()` でヘッダー・メタデータ・RLE データを検証して一時 `DataTexture` 経由で `layerTarget` へ blit 復元（WebGL Y 軸補正込み）し、`{ type: "restored" }` で UI を同期します。
+- **プロジェクト管理**: `newProject`（未描画の白紙プロジェクトは空作成を抑止）、`listProjects`、`loadProject`、`deleteProject`（アクティブプロジェクト削除時は自動で新規白紙プロジェクトを作成）に対応しています。
 
 ```text
 data.bin バイナリレイアウト (Little Endian):
 +0x00 (4B) : Magic = 0x48434B53 ("SKCH")
 +0x04 (4B) : Format Version = 1
 +0x08 (4B) : Metadata JSON byte length (N)
-+0x0C (N B padded to 4B) : UTF-8 JSON (AutosaveMetadata)
++0x0C (N B padded to 4B) : UTF-8 JSON (AutosaveMetadata: paperType / pencilGrade を含む)
 +...       : compressRgbaRle() による RLE32 圧縮済み RGBA データ
 ```
 

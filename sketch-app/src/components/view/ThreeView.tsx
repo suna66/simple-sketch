@@ -2,9 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import Worker from "../../worker/brush.worker?worker";
 import type {
     PaperType,
+    ProjectSummary,
+    RestoredAppState,
+    SaveStatus,
     ToolType,
     ViewTransformState,
 } from "../../worker/brush.worker";
+import { PENCIL_GRADE_LIST } from "../../worker/brush/types";
 import { BrushCursor } from "../cursor/BrushCursor";
 import Zoom from "../navi/Zoom";
 import Flip from "../navi/Flip";
@@ -14,7 +18,8 @@ import Paper from "../navi/Paper";
 import ViewMenu from "../navi/ViewMenu";
 import Export from "../navi/Export";
 import Help from "../navi/Help";
-import Reload from "../navi/Reload";
+import Projects from "../navi/Projects";
+import Toast from "../navi/Toast";
 import BrushCtrl from "../navi/BrushCtrl";
 import BrushEvent from "../cursor/BrushEvent";
 
@@ -22,11 +27,22 @@ type WorkerOutMessage =
     | { type: "viewChanged"; state: ViewTransformState }
     | { type: "historyChanged"; canUndo: boolean; canRedo: boolean }
     | { type: "exportedPng"; blob: Blob; filename: string }
-    | { type: "exportedPsd"; blob: Blob; filename: string };
+    | { type: "exportedPsd"; blob: Blob; filename: string }
+    | { type: "restored"; projectId: string; state: RestoredAppState }
+    | { type: "saveStatus"; status: SaveStatus; savedAt?: number }
+    | { type: "projectsListed"; projects: ProjectSummary[] }
+    | { type: "projectDeleted"; projectId: string };
 
 const DEG_15 = Math.PI / 12;
 const DocWidth = 1200;
 const DocHeight = 1697;
+const TOAST_DISPLAY_MS = 1800;
+
+/**
+ * Converts a 24-bit integer color value to a CSS hex string (e.g. 0x222226 -> "#222226").
+ */
+const hexNumberToCss = (hex: number): string =>
+    `#${(hex & 0xffffff).toString(16).padStart(6, "0")}`;
 
 /**
  * Main canvas host component managing OffscreenCanvas initialization, Web Worker lifecycle,
@@ -43,6 +59,13 @@ export default function ThreeView() {
 
     const [activeTool, setActiveTool] = useState<ToolType>("brush");
     const [paperType, setPaperType] = useState<PaperType>("plain");
+    const [brushColor, setBrushColor] = useState<string>("#222226");
+    const [pencilGradeIndex, setPencilGradeIndex] = useState<number>(0);
+    const [currentProjectId, setCurrentProjectId] = useState<string>("");
+    const [projects, setProjects] = useState<ProjectSummary[]>([]);
+    const [toastStatus, setToastStatus] = useState<SaveStatus | null>(null);
+    const [toastVisible, setToastVisible] = useState<boolean>(false);
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [viewState, setViewState] = useState<ViewTransformState>({
         zoom: 1.0,
         rotation: 0.0,
@@ -94,6 +117,7 @@ export default function ThreeView() {
      * Sends the selected pencil hardness grade index to the worker.
      */
     const handlePencilGrade = (idx: number): void => {
+        setPencilGradeIndex(idx);
         workerRef.current?.postMessage({ type: "setGrade", grade: idx });
     };
 
@@ -101,6 +125,7 @@ export default function ThreeView() {
      * Updates the brush color in the worker and switches the active tool back to brush.
      */
     const handleColorChange = (hexNumber: number): void => {
+        setBrushColor(hexNumberToCss(hexNumber));
         workerRef.current?.postMessage({ type: "setColor", color: hexNumber });
         setActiveTool("brush");
         workerRef.current?.postMessage({ type: "setTool", tool: "brush" });
@@ -207,6 +232,30 @@ export default function ThreeView() {
                 a.download = e.data.filename;
                 a.click();
                 URL.revokeObjectURL(url);
+            } else if (e.data.type === "restored") {
+                const { projectId, state } = e.data;
+                setCurrentProjectId(projectId);
+                setBrushColor(hexNumberToCss(state.brushColor));
+                setPaperType(state.paperType);
+                const gradeIdx = PENCIL_GRADE_LIST.indexOf(state.pencilGrade);
+                setPencilGradeIndex(gradeIdx >= 0 ? gradeIdx : 0);
+                setToolSizes((prev) => ({
+                    ...prev,
+                    brush: Math.round(state.brushSize),
+                    eraser: Math.round(state.eraserSize),
+                }));
+            } else if (e.data.type === "saveStatus") {
+                setToastStatus(e.data.status);
+                setToastVisible(true);
+                if (toastTimerRef.current !== null) {
+                    clearTimeout(toastTimerRef.current);
+                }
+                toastTimerRef.current = setTimeout(() => {
+                    setToastVisible(false);
+                    toastTimerRef.current = null;
+                }, TOAST_DISPLAY_MS);
+            } else if (e.data.type === "projectsListed") {
+                setProjects(e.data.projects);
             }
         };
 
@@ -344,15 +393,42 @@ export default function ThreeView() {
             e.preventDefault();
         };
 
+        /**
+         * Flushes any pending autosave when the tab becomes hidden.
+         */
+        const onVisibilityChange = (): void => {
+            if (document.visibilityState === "hidden") {
+                workerRef.current?.postMessage({ type: "saveNow" });
+            }
+        };
+
+        /**
+         * Flushes any pending autosave when the page is being unloaded or hidden.
+         */
+        const onPageHide = (): void => {
+            workerRef.current?.postMessage({ type: "saveNow" });
+        };
+
         window.addEventListener("keydown", onKeyDown);
         window.addEventListener("keyup", onKeyUp);
+        window.addEventListener("pagehide", onPageHide);
+        document.addEventListener("visibilitychange", onVisibilityChange);
         document.addEventListener("contextmenu", onDisableContextMenu);
 
         return () => {
+            if (toastTimerRef.current !== null) {
+                clearTimeout(toastTimerRef.current);
+                toastTimerRef.current = null;
+            }
             resizeObserver.disconnect();
             brushEvent.dispose();
             window.removeEventListener("keydown", onKeyDown);
             window.removeEventListener("keyup", onKeyUp);
+            window.removeEventListener("pagehide", onPageHide);
+            document.removeEventListener(
+                "visibilitychange",
+                onVisibilityChange,
+            );
             worker.postMessage({ type: "dispose" });
             worker.terminate();
             workerRef.current = null;
@@ -367,6 +443,28 @@ export default function ThreeView() {
             ref={frameRef}
         >
             <div className="absolute left-1/2 -translate-x-1/2 w-max z-10 flex flex-wrap md:flex-nowrap items-center justify-center gap-2 lg:gap-2.5 px-3 lg:px-4 py-1.5 rounded bg-neutral-950/80 text-white text-sm lg:text-base font-mono border border-white/10">
+                <Projects
+                    currentProjectId={currentProjectId}
+                    projects={projects}
+                    onOpen={() =>
+                        workerRef.current?.postMessage({ type: "listProjects" })
+                    }
+                    onNewProject={() =>
+                        workerRef.current?.postMessage({ type: "newProject" })
+                    }
+                    onLoadProject={(projectId) =>
+                        workerRef.current?.postMessage({
+                            type: "loadProject",
+                            projectId,
+                        })
+                    }
+                    onDeleteProject={(projectId) =>
+                        workerRef.current?.postMessage({
+                            type: "deleteProject",
+                            projectId,
+                        })
+                    }
+                />
                 <ViewMenu
                     zoom={viewState.zoom}
                     rotationDeg={rotationDeg}
@@ -390,11 +488,6 @@ export default function ThreeView() {
                     <ZoomReset onClick={handleResetView} />
                 </div>
                 <Paper value={paperType} onChange={handlePaperTypeChange} />
-                <Reload
-                    onClick={() =>
-                        workerRef.current?.postMessage({ type: "clear" })
-                    }
-                />
                 <Export
                     onClick={(type) => {
                         if (type === "png") {
@@ -414,6 +507,8 @@ export default function ThreeView() {
             <BrushCtrl
                 size={toolSizes[activeTool]}
                 activeTool={activeTool}
+                color={brushColor}
+                gradeIndex={pencilGradeIndex}
                 onToolChange={handleToolChange}
                 onColorChange={handleColorInput}
                 onSizeChange={updateToolSize}
@@ -422,7 +517,11 @@ export default function ThreeView() {
                 canRedo={canRedo}
                 onUndo={() => workerRef.current?.postMessage({ type: "undo" })}
                 onRedo={() => workerRef.current?.postMessage({ type: "redo" })}
+                onClear={() =>
+                    workerRef.current?.postMessage({ type: "clear" })
+                }
             />
+            <Toast status={toastStatus} visible={toastVisible} />
             <BrushCursor ref={brushCursorRef} size={toolSizes[activeTool]} />
         </div>
     );

@@ -14,7 +14,8 @@
         "esbuild",
         "workerd",
         "daisyui",
-        "accum"
+        "accum",
+        "OPFS"
     ],
     "ignorePaths": [
         "node_modules/**",

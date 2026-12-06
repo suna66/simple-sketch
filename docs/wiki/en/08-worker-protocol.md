@@ -50,7 +50,13 @@ Defined in `sketch-app/src/worker/brush/types.ts:27-53` and dispatched in `sketc
 | `exportPng` | `includePaper: boolean` | — | Export canvas as PNG |
 | `exportPsd` | — | — | Export canvas as multi-layer PSD |
 | `undo` / `redo` | — | — | Undo or redo one stroke from tile history |
+| `cancelStroke` | — | — | Abort active stroke, clear queued stamps, and revert `layerTarget` from `shadowTarget` |
 | `clear` | — | — | Clear layer and reset history |
+| `saveNow` | — | — | Immediately flush pending OPFS autosave |
+| `newProject` | — | — | Save active non-empty project and switch to a fresh blank canvas |
+| `listProjects` | — | — | Flush pending edits if needed and return all OPFS projects |
+| `loadProject` | `projectId: string` | — | Save current project if modified and load the specified OPFS project |
+| `deleteProject` | `projectId: string` | — | Delete OPFS project (auto-creates a blank project if active) |
 | `dispose` | — | — | Stop animation loop and dispose GPU resources |
 
 ---
@@ -81,6 +87,10 @@ Defined in `sketch-app/src/worker/brush/types.ts:55-59` (and mirrored in `ThreeV
 | `historyChanged` | `canUndo: boolean, canRedo: boolean` | Notifies updated undo/redo availability |
 | `exportedPng` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.png` download Blob |
 | `exportedPsd` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.psd` download Blob |
+| `restored` | `projectId: string, state: RestoredAppState` | Synchronizes UI tool/color/size/grade/paper state on restore, switch, or new project |
+| `saveStatus` | `status: "saved" \| "error", savedAt?: number` | Triggers top-right English save status toast |
+| `projectsListed` | `projects: ProjectSummary[]` | Delivers sorted OPFS project metadata and thumbnail Blobs for the `Projects` modal |
+| `projectDeleted` | `projectId: string` | Confirms deletion of an OPFS project |
 
 ---
 

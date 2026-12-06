@@ -52,13 +52,39 @@ export type WorkerInMessage =
     | { type: "redo" }
     | { type: "cancelStroke" }
     | { type: "clear" }
+    | { type: "saveNow" }
+    | { type: "newProject" }
+    | { type: "listProjects" }
+    | { type: "loadProject"; projectId: string }
+    | { type: "deleteProject"; projectId: string }
     | { type: "dispose" };
+
+export interface RestoredAppState {
+    brushColor: number;
+    brushSize: number;
+    eraserSize: number;
+    paperType: PaperType;
+    pencilGrade: PencilGrade;
+}
+
+export type SaveStatus = "saved" | "error";
+
+export interface ProjectSummary {
+    projectId: string;
+    title: string;
+    savedAt: number;
+    thumbnailBlob: Blob | null;
+}
 
 export type WorkerOutMessage =
     | { type: "viewChanged"; state: ViewTransformState }
     | { type: "historyChanged"; canUndo: boolean; canRedo: boolean }
     | { type: "exportedPng"; blob: Blob; filename: string }
-    | { type: "exportedPsd"; blob: Blob; filename: string };
+    | { type: "exportedPsd"; blob: Blob; filename: string }
+    | { type: "restored"; projectId: string; state: RestoredAppState }
+    | { type: "saveStatus"; status: SaveStatus; savedAt?: number }
+    | { type: "projectsListed"; projects: ProjectSummary[] }
+    | { type: "projectDeleted"; projectId: string };
 
 // Definition of Pencil Hardness
 export type PencilGrade = "2H" | "H" | "HB" | "B" | "2B" | "4B";

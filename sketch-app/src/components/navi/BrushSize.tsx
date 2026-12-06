@@ -7,12 +7,12 @@ export interface BrushSizeProps {
 }
 
 /**
- * Compact tool-size selector button with a wide slider and preset popover.
+ * Vertical tool-size slider displayed inside the dockable BrushCtrl side panel.
  */
 export default function BrushSize(prop: BrushSizeProps) {
     return (
         <>
-            <div className="flex pt-5 pb-5 flex-col items-center justify-center">
+            <div className="flex pt-3 pb-3 flex-col items-center justify-center">
                 <input
                     type="range"
                     min={1}
@@ -21,10 +21,10 @@ export default function BrushSize(prop: BrushSizeProps) {
                     onChange={(e) =>
                         prop.onChange(Number(e.target.value), prop.activeTool)
                     }
-                    className="range range-vertical w-12 shrink-0 accent-sky-500 cursor-pointer h-40 text-white [--range-bg:#252525] [--range-fill:1]"
+                    className="range range-vertical w-12 shrink-0 accent-sky-500 cursor-pointer h-32 text-white [--range-bg:#252525] [--range-fill:1]"
                 />
             </div>
-            <div className="pb-5 font-bold text-center text-white tabular-nums">
+            <div className="pb-3 font-bold text-center text-sm text-white tabular-nums">
                 {prop.size}px
             </div>
         </>

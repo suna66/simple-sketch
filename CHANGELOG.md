@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- 2026-12-06: Update README and bilingual wiki for OPFS autosave/projects, BrushEvent gestures, cancelStroke, and Playwright E2E suite (README.md, docs/wiki)
+- 2026-12-06: Harden OPFS file writes (Safari sync handle compatibility, move fallback) and flush history before clearLayer (src/worker)
+- 2026-12-06: Use reload/rotate icon for Clear Canvas button in BrushCtrl (src/components/navi/BrushCtrl.tsx)
+- 2026-12-06: Move Projects button to the leftmost position in the top toolbar (src/components/view/ThreeView.tsx)
+- 2026-12-06: Implement OPFS autosave/restore, Projects modal, top-right Toast, and BrushCtrl Clear button (sketch-app/src, test/)
+- 2026-12-06: Ignore untracked local spec drafts under docs/.spec/ (.gitignore)
 - 2026-12-06: Add Playwright feature-based E2E test suite and documentation (test/)
 - 2026-12-06: Add missing English JSDoc comments across UI components and worker modules (sketch-app/src)
 - 2026-12-06: Add cancelStroke worker event to revert active strokes on multi-touch gestures (src/worker/brush)
