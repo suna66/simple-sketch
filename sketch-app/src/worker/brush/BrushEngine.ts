@@ -344,6 +344,24 @@ export class BrushEngine {
     }
 
     /**
+     * Cancels the active stroke, discards queued stamps, and restores the layer
+     * to its pre-stroke state without modifying undo/redo history.
+     */
+    cancelStroke(): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            this.strokeQueue.clear();
+            const history = this.strokeQueue.tileHistoryManager;
+            if (history?.isStrokeActive && this.layerTarget) {
+                const reverted = await history.revertStroke(this.layerTarget);
+                if (reverted) {
+                    this.isDisplayDirty = true;
+                }
+            }
+        });
+    }
+
+    /**
      * Clears the drawing layer and resets the undo/redo history.
      */
     clearLayer(): void {

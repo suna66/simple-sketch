@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- 2026-12-06: Add cancelStroke worker event to revert active strokes on multi-touch gestures (src/worker/brush)
 - 2026-12-05: Update README with pencil grades, paper backgrounds, dockable BrushCtrl, and wiki links (README.md)
 - 2026-12-05: Update bilingual wiki documentation for BrushCtrl, pencil hardness grades, touch pressure, and startup auto-zoom (docs/wiki)
 - 2026-11-30: Generate bilingual (en/ja) architecture and module design wiki documentation (docs/wiki)

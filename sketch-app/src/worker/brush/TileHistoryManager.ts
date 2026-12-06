@@ -305,6 +305,35 @@ export class TileHistoryManager {
     }
 
     /**
+     * Cancels the active stroke and restores the active layer from the pre-stroke
+     * shadow snapshot without recording a history entry.
+     * @returns True if an active stroke was reverted.
+     */
+    public async revertStroke(
+        activeLayerTarget: THREE.RenderTarget,
+    ): Promise<boolean> {
+        this.assertNotDisposed();
+
+        if (!this.strokeActive) {
+            return false;
+        }
+
+        const ready = this.strokeReady;
+        this.currentBounds = createEmptyBounds();
+        this.strokeActive = false;
+        this.strokeReady = Promise.resolve();
+
+        await ready;
+
+        if (this.disposed) {
+            return false;
+        }
+
+        this.copyFullTarget(this.shadowTarget, activeLayerTarget);
+        return true;
+    }
+
+    /**
      * Finalizes the active stroke and enqueues diff-based tile patch generation.
      * All queued stamps must be flushed before calling this method.
      */

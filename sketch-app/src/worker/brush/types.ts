@@ -49,6 +49,7 @@ export type WorkerInMessage =
     | { type: "exportPsd" }
     | { type: "undo" }
     | { type: "redo" }
+    | { type: "cancelStroke" }
     | { type: "clear" }
     | { type: "dispose" };
 

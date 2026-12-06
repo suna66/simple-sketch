@@ -16,6 +16,7 @@ import Export from "../navi/Export";
 import Help from "../navi/Help";
 import Reload from "../navi/Reload";
 import BrushCtrl from "../navi/BrushCtrl";
+import BrushEvent from "../cursor/BrushEvent";
 
 type WorkerOutMessage =
     | { type: "viewChanged"; state: ViewTransformState }
@@ -54,9 +55,6 @@ export default function ThreeView() {
 
     const activeToolRef = useRef<ToolType>(activeTool);
     const toolSizesRef = useRef<Record<ToolType, number>>(toolSizes);
-
-    const activePointerMapRef = useRef<Set<number>>(new Set());
-    const activePointerIdRef = useRef<number>(0);
 
     const updateToolSize = (
         nextSize: number,
@@ -206,120 +204,15 @@ export default function ThreeView() {
         });
         resizeObserver.observe(canvas);
 
-        let isSpacePressed = false;
-        let isPanning = false;
-        let lastPanX = 0;
-        let lastPanY = 0;
+        const brushEvent = new BrushEvent(
+            canvas,
+            brushCursorRef.current!,
+            (message: any, transfer?: Transferable[]) => {
+                workerRef.current?.postMessage(message, { transfer });
+            },
+        );
 
-        const sendEvents = (e: PointerEvent, phase: 0 | 1 | 2): void => {
-            if (cachedRect.width === 0 || cachedRect.height === 0) return;
-
-            const events =
-                phase === 1 && e.getCoalescedEvents
-                    ? e.getCoalescedEvents()
-                    : [e];
-            const buffer = new Float32Array(events.length * 6);
-
-            events.forEach((pt, idx) => {
-                const offset = idx * 6;
-                buffer[offset] = phase;
-                buffer[offset + 1] = pt.clientX - cachedRect.left;
-                buffer[offset + 2] = pt.clientY - cachedRect.top;
-                buffer[offset + 3] =
-                    e.pointerType !== "touch" ? pt.pressure : 1.0;
-                buffer[offset + 4] = pt.tiltX;
-                buffer[offset + 5] = pt.tiltY;
-            });
-
-            workerRef.current?.postMessage({ type: "pointer", data: buffer }, [
-                buffer.buffer,
-            ]);
-        };
-
-        const onPointerDown = (e: PointerEvent): void => {
-            if (
-                document.activeElement instanceof HTMLElement &&
-                document.activeElement !== document.body &&
-                document.activeElement !== canvas
-            ) {
-                document.activeElement.blur();
-            }
-
-            activePointerMapRef.current.add(e.pointerId);
-            if (activePointerMapRef.current.size >= 2) return;
-
-            cachedRect = canvas.getBoundingClientRect();
-            canvas.setPointerCapture(e.pointerId);
-
-            if (e.button === 1 || isSpacePressed) {
-                isPanning = true;
-                lastPanX = e.clientX;
-                lastPanY = e.clientY;
-                return;
-            }
-
-            if (e.button === 0) {
-                activePointerIdRef.current = e.pointerId;
-                sendEvents(e, 0);
-            }
-        };
-
-        const onPointerMove = (e: PointerEvent): void => {
-            const x = e.clientX - cachedRect.left;
-            const y = e.clientY - cachedRect.top;
-
-            const cursor = brushCursorRef.current;
-            if (cursor) {
-                cursor.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
-            }
-
-            if (isPanning) {
-                const deltaX = e.clientX - lastPanX;
-                const deltaY = e.clientY - lastPanY;
-                lastPanX = e.clientX;
-                lastPanY = e.clientY;
-
-                workerRef.current?.postMessage({
-                    type: "panBy",
-                    deltaX,
-                    deltaY,
-                });
-                return;
-            }
-
-            if (activePointerIdRef.current !== e.pointerId) return;
-
-            sendEvents(e, 1);
-        };
-
-        const onPointerUp = (e: PointerEvent): void => {
-            activePointerMapRef.current.delete(e.pointerId);
-            if (activePointerMapRef.current.size >= 2) return;
-
-            if (isPanning) {
-                isPanning = false;
-                return;
-            }
-            if (activePointerIdRef.current !== e.pointerId) return;
-            activePointerIdRef.current = 0;
-            sendEvents(e, 2);
-        };
-
-        const onWheel = (e: WheelEvent): void => {
-            e.preventDefault();
-            if (cachedRect.width === 0 || cachedRect.height === 0) return;
-
-            const screenX = e.clientX - cachedRect.left;
-            const screenY = e.clientY - cachedRect.top;
-            const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-
-            workerRef.current?.postMessage({
-                type: "zoomAt",
-                factor,
-                screenX,
-                screenY,
-            });
-        };
+        brushEvent.init();
 
         const onKeyDown = (e: KeyboardEvent): void => {
             const target = e.target as HTMLElement | null;
@@ -332,7 +225,8 @@ export default function ThreeView() {
 
             if (e.code === "Space") {
                 e.preventDefault();
-                isSpacePressed = true;
+                // isSpacePressed = true;
+                brushEvent.isSpacePressed = true;
                 canvas.style.cursor = "grab";
                 return;
             }
@@ -396,7 +290,8 @@ export default function ThreeView() {
                 ) {
                     e.preventDefault();
                 }
-                isSpacePressed = false;
+                // isSpacePressed = false;
+                brushEvent.isSpacePressed = false;
                 canvas.style.cursor = "none";
             }
         };
@@ -405,22 +300,13 @@ export default function ThreeView() {
             e.preventDefault();
         };
 
-        canvas.addEventListener("pointerdown", onPointerDown);
-        canvas.addEventListener("pointermove", onPointerMove);
-        canvas.addEventListener("pointerup", onPointerUp);
-        canvas.addEventListener("pointercancel", onPointerUp);
-        canvas.addEventListener("wheel", onWheel, { passive: false });
         window.addEventListener("keydown", onKeyDown);
         window.addEventListener("keyup", onKeyUp);
         document.addEventListener("contextmenu", onDisableContextMenu);
 
         return () => {
             resizeObserver.disconnect();
-            canvas.removeEventListener("pointerdown", onPointerDown);
-            canvas.removeEventListener("pointermove", onPointerMove);
-            canvas.removeEventListener("pointerup", onPointerUp);
-            canvas.removeEventListener("pointercancel", onPointerUp);
-            canvas.removeEventListener("wheel", onWheel);
+            brushEvent.dispose();
             window.removeEventListener("keydown", onKeyDown);
             window.removeEventListener("keyup", onKeyUp);
             worker.postMessage({ type: "dispose" });

@@ -68,6 +68,9 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
         case "redo":
             engine.redo();
             break;
+        case "cancelStroke":
+            engine.cancelStroke();
+            break;
         case "clear":
             engine.clearLayer();
             break;

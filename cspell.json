@@ -12,7 +12,8 @@
         "Navi",
         "fract",
         "esbuild",
-        "workerd"
+        "workerd",
+        "daisyui"
     ],
     "ignorePaths": [
         "node_modules/**",
