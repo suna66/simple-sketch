@@ -1,0 +1,71 @@
+# End-to-End (E2E) Functional Tests
+
+This directory contains Playwright-based end-to-end functional verification tests for **Simple Sketch Book App** (`../sketch-app`).
+Each spec exercises real browser interactions (pointer drawing, touch gestures, toolbar controls, keyboard shortcuts, downloads, and responsive viewports) against the running application.
+
+## Prerequisites
+
+- Node.js (LTS)
+- `pnpm`
+- Application dependencies installed in `../sketch-app` (`pnpm --dir sketch-app install`)
+
+## Setup
+
+Run the following commands from the repository root:
+
+```bash
+# Install Playwright test dependencies
+pnpm --dir test install
+
+# Install Chromium browser binaries for Playwright
+pnpm --dir test exec playwright install chromium
+```
+
+## Running Tests
+
+`playwright.config.ts` automatically starts the Vite dev server for `sketch-app` on `http://localhost:5179` before running the suite and stops it afterward.
+
+```bash
+# Run all E2E specs in headless mode
+pnpm --dir test test
+
+# Run tests with a visible browser window
+pnpm --dir test test:headed
+
+# Open Playwright interactive UI mode
+pnpm --dir test test:ui
+
+# Run a single feature spec
+pnpm --dir test exec playwright test specs/01-drawing-and-history.spec.ts
+
+# Open the HTML test report from the last run
+pnpm --dir test report
+```
+
+To run against a locally installed Google Chrome instead of bundled Chromium:
+
+```bash
+PW_CHANNEL=chrome pnpm --dir test test
+```
+
+## Test Structure
+
+```text
+test/
+├── README.md                                 # This guide
+├── package.json                              # Test scripts and Playwright dependencies
+├── playwright.config.ts                      # Playwright & webServer configuration
+├── helpers/
+│   └── canvas.ts                             # Shared app boot and pointer drawing helpers
+└── specs/
+    ├── 01-drawing-and-history.spec.ts        # Stroke drawing, Undo/Redo, Clear, multi-touch cancelStroke
+    ├── 02-brush-controls.spec.ts             # Pencil/Eraser toggle, hardness grades, size, color, left/right docking
+    ├── 03-view-controls.spec.ts              # Startup auto-zoom, zoom, rotate, flip, reset, wheel & keyboard shortcuts
+    ├── 04-paper-and-export.spec.ts           # Paper background menu (Plain/Grid/Ruled), PNG & PSD export validation
+    └── 05-responsive-and-help.spec.ts        # Keyboard shortcuts modal, tablet single-row toolbar, narrow ViewMenu popover
+```
+
+## Notes
+
+- **WebGPU / WebGL2 in Headless Mode**: Chromium is launched with ANGLE SwiftShader flags (`--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`) so Three.js `WebGPURenderer` (WebGL2 fallback) and `OffscreenCanvas` work reliably in headless and CI environments.
+- **Error Checks**: Every spec listens for uncaught `pageerror` events and asserts that none occur during interaction.
