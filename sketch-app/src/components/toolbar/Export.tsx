@@ -1,6 +1,6 @@
 import { BsFiletypePng, BsFiletypePsd } from "react-icons/bs";
 import { LuChevronDown, LuDownload } from "react-icons/lu";
-import { useDropdown } from "./useDropdown";
+import { useDropdown } from "../../hooks/useDropdown";
 
 export interface ExportProp {
     onClick: (type: string) => void;

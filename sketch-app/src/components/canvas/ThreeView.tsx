@@ -1,0 +1,292 @@
+import { useRef, useState } from "react";
+import type {
+    PaperType,
+    ProjectSummary,
+    RestoredAppState,
+    ToolType,
+    ViewTransformState,
+} from "../../worker/brush.worker";
+import { PENCIL_GRADE_LIST } from "../../worker/brush/types";
+import { BrushCursor } from "./BrushCursor";
+import Zoom from "../toolbar/Zoom";
+import Flip from "../toolbar/Flip";
+import Rotate from "../toolbar/Rotate";
+import ZoomReset from "../toolbar/ZoomReset";
+import Paper from "../toolbar/Paper";
+import ViewMenu from "../toolbar/ViewMenu";
+import Export from "../toolbar/Export";
+import Help from "../toolbar/Help";
+import Projects from "../toolbar/Projects";
+import Toast from "../common/Toast";
+import BrushCtrl from "../brush-panel/BrushCtrl";
+import { useSaveToast } from "../../hooks/useSaveToast";
+import { useSketchWorker } from "../../hooks/useSketchWorker";
+import { useKeyboardShortcuts } from "../../hooks/useKeyboardShortcuts";
+
+const DEG_15 = Math.PI / 12;
+const DocWidth = 1200;
+const DocHeight = 1697;
+
+/**
+ * Converts a 24-bit integer color value to a CSS hex string (e.g. 0x222226 -> "#222226").
+ */
+const hexNumberToCss = (hex: number): string =>
+    `#${(hex & 0xffffff).toString(16).padStart(6, "0")}`;
+
+/**
+ * Main canvas host component wiring UI state, toolbar/panel overlays,
+ * Web Worker lifecycle, keyboard shortcuts, and autosave toast notifications.
+ */
+export default function ThreeView() {
+    const frameRef = useRef<HTMLDivElement | null>(null);
+    const brushCursorRef = useRef<HTMLDivElement>(null);
+
+    const [activeTool, setActiveTool] = useState<ToolType>("brush");
+    const [paperType, setPaperType] = useState<PaperType>("plain");
+    const [brushColor, setBrushColor] = useState<string>("#222226");
+    const [pencilGradeIndex, setPencilGradeIndex] = useState<number>(0);
+    const [currentProjectId, setCurrentProjectId] = useState<string>("");
+    const [projects, setProjects] = useState<ProjectSummary[]>([]);
+    const [viewState, setViewState] = useState<ViewTransformState>({
+        zoom: 1.0,
+        rotation: 0.0,
+        flipX: false,
+        panX: 0.0,
+        panY: 0.0,
+    });
+    const [toolSizes, setToolSizes] = useState<Record<ToolType, number>>({
+        brush: 4,
+        tattoo: 8,
+        eraser: 24,
+    });
+    const [canUndo, setCanUndo] = useState(false);
+    const [canRedo, setCanRedo] = useState(false);
+
+    const { toastStatus, toastVisible, showToast } = useSaveToast();
+
+    /**
+     * Synchronizes UI tool and paper state with metadata restored by the worker.
+     */
+    const handleRestored = (
+        projectId: string,
+        state: RestoredAppState,
+    ): void => {
+        setCurrentProjectId(projectId);
+        setBrushColor(hexNumberToCss(state.brushColor));
+        setPaperType(state.paperType);
+        const gradeIdx = PENCIL_GRADE_LIST.indexOf(state.pencilGrade);
+        setPencilGradeIndex(gradeIdx >= 0 ? gradeIdx : 0);
+        setToolSizes((prev) => ({
+            ...prev,
+            brush: Math.round(state.brushSize),
+            eraser: Math.round(state.eraserSize),
+        }));
+    };
+
+    const { postMessage, canvasSizeRef, setSpacePressed } = useSketchWorker({
+        frameRef,
+        brushCursorRef,
+        docWidth: DocWidth,
+        docHeight: DocHeight,
+        callbacks: {
+            onViewChanged: setViewState,
+            onHistoryChanged: (nextCanUndo, nextCanRedo) => {
+                setCanUndo(nextCanUndo);
+                setCanRedo(nextCanRedo);
+            },
+            onRestored: handleRestored,
+            onSaveStatus: showToast,
+            onProjectsListed: setProjects,
+        },
+    });
+
+    /**
+     * Clamps and updates the size for the specified tool, notifying the worker.
+     */
+    const updateToolSize = (
+        nextSize: number,
+        targetTool: ToolType = activeTool,
+    ): void => {
+        const clamped = Math.min(200, Math.max(1, Math.round(nextSize)));
+        setToolSizes((prev) => ({ ...prev, [targetTool]: clamped }));
+        postMessage({
+            type: "setSize",
+            size: clamped,
+            tool: targetTool,
+        });
+    };
+
+    /**
+     * Selects a specific drawing tool and notifies the worker.
+     */
+    const selectTool = (nextTool: ToolType): void => {
+        setActiveTool(nextTool);
+        postMessage({ type: "setTool", tool: nextTool });
+    };
+
+    /**
+     * Toggles the active tool between brush and eraser and notifies the worker.
+     */
+    const handleToolChange = (currentTool: ToolType): void => {
+        selectTool(currentTool === "brush" ? "eraser" : "brush");
+    };
+
+    /**
+     * Sends the selected pencil hardness grade index to the worker.
+     */
+    const handlePencilGrade = (idx: number): void => {
+        setPencilGradeIndex(idx);
+        postMessage({ type: "setGrade", grade: idx });
+    };
+
+    /**
+     * Updates the brush color in the worker and switches the active tool back to brush.
+     */
+    const handleColorChange = (hexNumber: number): void => {
+        setBrushColor(hexNumberToCss(hexNumber));
+        postMessage({ type: "setColor", color: hexNumber });
+        selectTool("brush");
+    };
+
+    /**
+     * Parses a hex color input change event and applies the color.
+     */
+    const handleColorInput = (e: React.ChangeEvent<HTMLInputElement>): void => {
+        const hexNumber = Number.parseInt(e.target.value.slice(1), 16);
+        handleColorChange(hexNumber);
+    };
+
+    /**
+     * Zooms the canvas around the center of the current viewport.
+     */
+    const handleZoomCenter = (factor: number): void => {
+        const { width, height } = canvasSizeRef.current;
+        postMessage({
+            type: "zoomAt",
+            factor,
+            screenX: width * 0.5,
+            screenY: height * 0.5,
+        });
+    };
+
+    /**
+     * Updates the background paper pattern state and notifies the worker.
+     */
+    const handlePaperTypeChange = (nextPaperType: PaperType): void => {
+        setPaperType(nextPaperType);
+        postMessage({
+            type: "setPaperType",
+            paperType: nextPaperType,
+        });
+    };
+
+    /**
+     * Toggles horizontal mirroring of the canvas in the worker.
+     */
+    const handleToggleFlipX = (): void => {
+        postMessage({ type: "toggleFlipX" });
+    };
+
+    /**
+     * Rotates the canvas by the specified angle in radians.
+     */
+    const handleRotateBy = (deltaRad: number): void => {
+        postMessage({ type: "rotateBy", deltaRad });
+    };
+
+    /**
+     * Resets the canvas view transform to its default state.
+     */
+    const handleResetView = (): void => {
+        postMessage({ type: "resetView" });
+    };
+
+    useKeyboardShortcuts({
+        onSpaceChange: setSpacePressed,
+        onUndo: () => postMessage({ type: "undo" }),
+        onRedo: () => postMessage({ type: "redo" }),
+        onAdjustToolSize: (delta) =>
+            updateToolSize(toolSizes[activeTool] + delta, activeTool),
+        onSelectTool: selectTool,
+        onToggleFlipX: handleToggleFlipX,
+        onRotateBy: handleRotateBy,
+        onResetView: handleResetView,
+        onZoomCenter: handleZoomCenter,
+    });
+
+    const rotationDeg = Math.round((viewState.rotation * 180) / Math.PI) % 360;
+
+    return (
+        <div
+            className="relative h-screen bg-neutral-900 select-none scroll-none "
+            ref={frameRef}
+        >
+            <div className="absolute left-1/2 -translate-x-1/2 w-max z-10 flex flex-wrap md:flex-nowrap items-center justify-center gap-2 lg:gap-2.5 px-3 lg:px-4 py-1.5 rounded bg-neutral-950/80 text-white text-sm lg:text-base font-mono border border-white/10">
+                <Projects
+                    currentProjectId={currentProjectId}
+                    projects={projects}
+                    onOpen={() => postMessage({ type: "listProjects" })}
+                    onNewProject={() => postMessage({ type: "newProject" })}
+                    onLoadProject={(projectId) =>
+                        postMessage({ type: "loadProject", projectId })
+                    }
+                    onDeleteProject={(projectId) =>
+                        postMessage({ type: "deleteProject", projectId })
+                    }
+                />
+                <ViewMenu
+                    zoom={viewState.zoom}
+                    rotationDeg={rotationDeg}
+                    flipX={viewState.flipX}
+                    onZoomChange={handleZoomCenter}
+                    onToggleFlipX={handleToggleFlipX}
+                    onRotateLeft={() => handleRotateBy(-DEG_15)}
+                    onRotateRight={() => handleRotateBy(DEG_15)}
+                    onResetView={handleResetView}
+                />
+
+                <div className="hidden md:flex items-center gap-2 pl-3 border-l border-white/15">
+                    <Zoom size={viewState.zoom} onChange={handleZoomCenter} />
+                    <Flip state={viewState.flipX} onClick={handleToggleFlipX} />
+                    <Rotate
+                        value={rotationDeg}
+                        onLeftClick={() => handleRotateBy(-DEG_15)}
+                        onRightClick={() => handleRotateBy(DEG_15)}
+                    />
+                    <ZoomReset onClick={handleResetView} />
+                </div>
+                <Paper value={paperType} onChange={handlePaperTypeChange} />
+                <Export
+                    onClick={(type) => {
+                        if (type === "png") {
+                            postMessage({
+                                type: "exportPng",
+                                includePaper: true,
+                            });
+                        } else {
+                            postMessage({ type: "exportPsd" });
+                        }
+                    }}
+                />
+                <Help />
+            </div>
+            <BrushCtrl
+                size={toolSizes[activeTool]}
+                activeTool={activeTool}
+                color={brushColor}
+                gradeIndex={pencilGradeIndex}
+                onToolChange={handleToolChange}
+                onColorChange={handleColorInput}
+                onSizeChange={updateToolSize}
+                onGradeChange={handlePencilGrade}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                onUndo={() => postMessage({ type: "undo" })}
+                onRedo={() => postMessage({ type: "redo" })}
+                onClear={() => postMessage({ type: "clear" })}
+            />
+            <Toast status={toastStatus} visible={toastVisible} />
+            <BrushCursor ref={brushCursorRef} size={toolSizes[activeTool]} />
+        </div>
+    );
+}

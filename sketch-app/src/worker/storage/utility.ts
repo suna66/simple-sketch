@@ -73,8 +73,11 @@ const compressRgbaRle = (rgba: Uint8Array): Uint32Array => {
         return new Uint32Array();
     }
 
-    // Worst case requires 2 elements (runLength, value) per pixel
-    const temporary = new Uint32Array(source.length * 2);
+    // Start with a compact buffer (64 KiB max) and grow on demand rather than
+    // eagerly allocating source.length * 2 (~16 MB for full A4 canvas).
+    const maxCapacity = source.length * 2;
+    let capacity = Math.min(maxCapacity, 16384);
+    let temporary = new Uint32Array(capacity);
 
     let sourceIndex = 0;
     let outputIndex = 0;
@@ -92,13 +95,20 @@ const compressRgbaRle = (rgba: Uint8Array): Uint32Array => {
             runLength++;
         }
 
+        if (outputIndex + 2 > capacity) {
+            capacity = Math.min(maxCapacity, capacity * 2);
+            const grown = new Uint32Array(capacity);
+            grown.set(temporary.subarray(0, outputIndex));
+            temporary = grown;
+        }
+
         temporary[outputIndex++] = runLength;
         temporary[outputIndex++] = value;
 
         sourceIndex += runLength;
     }
 
-    // Copy only the used slice to avoid retaining the larger temporary ArrayBuffer
+    // Copy only the used slice to avoid retaining excess capacity
     return temporary.slice(0, outputIndex);
 };
 

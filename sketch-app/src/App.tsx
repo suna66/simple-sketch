@@ -1,4 +1,4 @@
-import ThreeView from "./components/view/ThreeView"
+import ThreeView from "./components/canvas/ThreeView"
 
 /**
  * Root application component that renders the full-screen canvas view.

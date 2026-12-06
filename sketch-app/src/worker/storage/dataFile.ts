@@ -5,7 +5,7 @@ import {
     type PaperType,
     type PencilGrade,
     type ProjectSummary,
-} from "./brush/types";
+} from "../brush/types";
 import {
     compressRgbaRle,
     decodeRgba,
@@ -13,7 +13,7 @@ import {
     readBlobFile,
     writeBinaryFile,
     writeBlobFile,
-} from "./Utility";
+} from "./utility";
 
 const MAGIC = 0x48434b53; // "SKCH"
 const FORMAT_VERSION = 1;
@@ -177,17 +177,40 @@ export async function createThumbnailBlob(
     const thumbW = Math.max(1, Math.round(docWidth * scale));
     const thumbH = Math.max(1, Math.round(docHeight * scale));
 
-    const fullCanvas = new OffscreenCanvas(docWidth, docHeight);
-    const fullCtx = fullCanvas.getContext("2d")!;
-    const imgData = fullCtx.createImageData(docWidth, docHeight);
-    imgData.data.set(rgba);
-    fullCtx.putImageData(imgData, 0, 0);
-
     const thumbCanvas = new OffscreenCanvas(thumbW, thumbH);
     const thumbCtx = thumbCanvas.getContext("2d")!;
     thumbCtx.fillStyle = "#f8f7f3";
     thumbCtx.fillRect(0, 0, thumbW, thumbH);
-    thumbCtx.drawImage(fullCanvas, 0, 0, thumbW, thumbH);
+
+    // Avoid allocating a full-size intermediate OffscreenCanvas when createImageBitmap is available.
+    const clamped = new Uint8ClampedArray(
+        rgba.buffer,
+        rgba.byteOffset,
+        docWidth * docHeight * 4,
+    );
+    const imageData = new ImageData(
+        new Uint8ClampedArray(clamped),
+        docWidth,
+        docHeight,
+    );
+
+    if (typeof createImageBitmap === "function") {
+        const bitmap = await createImageBitmap(imageData, {
+            resizeWidth: thumbW,
+            resizeHeight: thumbH,
+            resizeQuality: "medium",
+        });
+        try {
+            thumbCtx.drawImage(bitmap, 0, 0, thumbW, thumbH);
+        } finally {
+            bitmap.close();
+        }
+    } else {
+        const fullCanvas = new OffscreenCanvas(docWidth, docHeight);
+        const fullCtx = fullCanvas.getContext("2d")!;
+        fullCtx.putImageData(imageData, 0, 0);
+        thumbCtx.drawImage(fullCanvas, 0, 0, thumbW, thumbH);
+    }
 
     return thumbCanvas.convertToBlob({ type: "image/webp", quality });
 }
@@ -410,6 +433,46 @@ export async function loadData(
 }
 
 /**
+ * Reads only the fixed header and metadata JSON slice from data.bin without
+ * loading the compressed pixel payload into memory.
+ */
+async function readProjectMetadataOnly(
+    projDir: FileSystemDirectoryHandle,
+): Promise<AutosaveMetadata | null> {
+    let file: File;
+    try {
+        const handle = await projDir.getFileHandle(DATA_FILE);
+        file = await handle.getFile();
+    } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === "NotFoundError") {
+            return null;
+        }
+        throw err;
+    }
+
+    if (file.size < HEADER_SIZE) return null;
+
+    const headerBuf = await file.slice(0, HEADER_SIZE).arrayBuffer();
+    const view = new DataView(headerBuf);
+    const magic = view.getUint32(0, true);
+    const version = view.getUint32(4, true);
+    const metaLen = view.getUint32(8, true);
+
+    if (magic !== MAGIC || version !== FORMAT_VERSION) return null;
+    if (HEADER_SIZE + metaLen > file.size) return null;
+
+    try {
+        const metaBuf = await file
+            .slice(HEADER_SIZE, HEADER_SIZE + metaLen)
+            .arrayBuffer();
+        const parsed: unknown = JSON.parse(new TextDecoder().decode(metaBuf));
+        return isValidAutosaveMetadata(parsed) ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
  * Lists all valid saved projects in OPFS sorted by most recently saved first.
  */
 export async function listProjects(): Promise<ProjectSummary[]> {
@@ -423,17 +486,14 @@ export async function listProjects(): Promise<ProjectSummary[]> {
             if (handle.kind !== "directory") continue;
             try {
                 const projDir = await projectsDir.getDirectoryHandle(entryName);
-                const buffer = await readBinaryFile(projDir, DATA_FILE);
-                if (!buffer) continue;
-
-                const header = parseDataHeader(buffer);
-                if (!header) continue;
+                const metadata = await readProjectMetadataOnly(projDir);
+                if (!metadata) continue;
 
                 const thumbnailBlob = await readBlobFile(projDir, THUMB_FILE);
                 summaries.push({
-                    projectId: header.metadata.projectId,
-                    title: header.metadata.title,
-                    savedAt: header.metadata.savedAt,
+                    projectId: metadata.projectId,
+                    title: metadata.title,
+                    savedAt: metadata.savedAt,
                     thumbnailBlob,
                 });
             } catch (err: unknown) {

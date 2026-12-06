@@ -1,0 +1,232 @@
+import { useCallback, useEffect, useRef, type RefObject } from "react";
+import Worker from "../worker/brush.worker?worker";
+import type {
+    ProjectSummary,
+    RestoredAppState,
+    SaveStatus,
+    ViewTransformState,
+    WorkerInMessage,
+    WorkerOutMessage,
+} from "../worker/brush.worker";
+import BrushEvent from "../components/canvas/BrushEvent";
+
+export interface SketchWorkerCallbacks {
+    onViewChanged: (state: ViewTransformState) => void;
+    onHistoryChanged: (canUndo: boolean, canRedo: boolean) => void;
+    onRestored: (projectId: string, state: RestoredAppState) => void;
+    onSaveStatus: (status: SaveStatus) => void;
+    onProjectsListed: (projects: ProjectSummary[]) => void;
+}
+
+export interface UseSketchWorkerOptions {
+    frameRef: RefObject<HTMLDivElement | null>;
+    brushCursorRef: RefObject<HTMLDivElement | null>;
+    docWidth: number;
+    docHeight: number;
+    callbacks: SketchWorkerCallbacks;
+}
+
+export interface UseSketchWorkerResult {
+    postMessage: (msg: WorkerInMessage, transfer?: Transferable[]) => void;
+    canvasSizeRef: RefObject<{ width: number; height: number }>;
+    setSpacePressed: (pressed: boolean) => void;
+}
+
+/**
+ * Triggers a browser file download for an exported Blob and revokes the object URL.
+ */
+function downloadBlob(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+/**
+ * Manages the OffscreenCanvas element, Web Worker lifecycle, ResizeObserver,
+ * BrushEvent pointer/gesture controller, context menu suppression, and
+ * visibilitychange/pagehide autosave flushing.
+ */
+export function useSketchWorker({
+    frameRef,
+    brushCursorRef,
+    docWidth,
+    docHeight,
+    callbacks,
+}: UseSketchWorkerOptions): UseSketchWorkerResult {
+    const workerRef = useRef<Worker | null>(null);
+    const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const brushEventRef = useRef<BrushEvent | null>(null);
+    const canvasSizeRef = useRef<{ width: number; height: number }>({
+        width: 1024,
+        height: 1024,
+    });
+    const callbacksRef = useRef<SketchWorkerCallbacks>(callbacks);
+
+    useEffect(() => {
+        callbacksRef.current = callbacks;
+    }, [callbacks]);
+
+    /**
+     * Posts a typed command message to the active brush Web Worker.
+     */
+    const postMessage = useCallback(
+        (msg: WorkerInMessage, transfer?: Transferable[]): void => {
+            if (transfer) {
+                workerRef.current?.postMessage(msg, { transfer });
+            } else {
+                workerRef.current?.postMessage(msg);
+            }
+        },
+        [],
+    );
+
+    /**
+     * Updates Space-key panning state on BrushEvent and toggles the canvas grab cursor.
+     */
+    const setSpacePressed = useCallback((pressed: boolean): void => {
+        if (brushEventRef.current) {
+            brushEventRef.current.isSpacePressed = pressed;
+        }
+        if (canvasRef.current) {
+            canvasRef.current.style.cursor = pressed ? "grab" : "none";
+        }
+    }, []);
+
+    useEffect(() => {
+        const container = frameRef.current;
+        if (!container) return;
+
+        const canvas = document.createElement("canvas");
+        canvas.id = "screen";
+        canvas.className = "w-full h-full block touch-none cursor-none";
+        container.appendChild(canvas);
+        canvasRef.current = canvas;
+
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+        canvas.width = width;
+        canvas.height = height;
+        canvasSizeRef.current = { width, height };
+
+        const worker = new Worker();
+        workerRef.current = worker;
+
+        worker.onmessage = (e: MessageEvent<WorkerOutMessage>) => {
+            const msg = e.data;
+            switch (msg.type) {
+                case "viewChanged":
+                    callbacksRef.current.onViewChanged(msg.state);
+                    break;
+                case "historyChanged":
+                    callbacksRef.current.onHistoryChanged(
+                        msg.canUndo,
+                        msg.canRedo,
+                    );
+                    break;
+                case "exportedPng":
+                case "exportedPsd":
+                    downloadBlob(msg.blob, msg.filename);
+                    break;
+                case "restored":
+                    callbacksRef.current.onRestored(msg.projectId, msg.state);
+                    break;
+                case "saveStatus":
+                    callbacksRef.current.onSaveStatus(msg.status);
+                    break;
+                case "projectsListed":
+                    callbacksRef.current.onProjectsListed(msg.projects);
+                    break;
+                case "projectDeleted":
+                    break;
+            }
+        };
+
+        const offscreenCanvas = canvas.transferControlToOffscreen();
+        worker.postMessage(
+            {
+                type: "init",
+                canvas: offscreenCanvas,
+                width,
+                height,
+                docWidth,
+                docHeight,
+            },
+            [offscreenCanvas],
+        );
+
+        let cachedRect = canvas.getBoundingClientRect();
+        const resizeObserver = new ResizeObserver(() => {
+            cachedRect = canvas.getBoundingClientRect();
+            const nextW = Math.round(cachedRect.width);
+            const nextH = Math.round(cachedRect.height);
+            if (nextW > 0 && nextH > 0) {
+                canvasSizeRef.current = { width: nextW, height: nextH };
+                workerRef.current?.postMessage({
+                    type: "resize",
+                    width: nextW,
+                    height: nextH,
+                });
+            }
+        });
+        resizeObserver.observe(canvas);
+
+        const brushEvent = new BrushEvent(
+            canvas,
+            brushCursorRef.current!,
+            (message: object, transfer?: Transferable[]) => {
+                workerRef.current?.postMessage(message, { transfer });
+            },
+        );
+        brushEvent.init();
+        brushEventRef.current = brushEvent;
+
+        /**
+         * Suppresses the browser context menu on right-click.
+         */
+        const onDisableContextMenu = (e: MouseEvent): void => {
+            e.preventDefault();
+        };
+
+        /**
+         * Flushes any pending autosave when the tab becomes hidden.
+         */
+        const onVisibilityChange = (): void => {
+            if (document.visibilityState === "hidden") {
+                workerRef.current?.postMessage({ type: "saveNow" });
+            }
+        };
+
+        /**
+         * Flushes any pending autosave when the page is being unloaded or hidden.
+         */
+        const onPageHide = (): void => {
+            workerRef.current?.postMessage({ type: "saveNow" });
+        };
+
+        window.addEventListener("pagehide", onPageHide);
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        document.addEventListener("contextmenu", onDisableContextMenu);
+
+        return () => {
+            resizeObserver.disconnect();
+            brushEvent.dispose();
+            brushEventRef.current = null;
+            window.removeEventListener("pagehide", onPageHide);
+            document.removeEventListener(
+                "visibilitychange",
+                onVisibilityChange,
+            );
+            document.removeEventListener("contextmenu", onDisableContextMenu);
+            worker.postMessage({ type: "dispose" });
+            worker.terminate();
+            workerRef.current = null;
+            canvas.remove();
+            canvasRef.current = null;
+        };
+    }, [frameRef, brushCursorRef, docWidth, docHeight]);
+
+    return { postMessage, canvasSizeRef, setSpacePressed };
+}

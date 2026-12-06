@@ -169,6 +169,10 @@ export class StrokeQueue {
 
             this._material.applyStamp(d, dist, p1, p2, materialStamp);
 
+            if (materialStamp.size <= 0 || materialStamp.pressure <= 0) {
+                continue;
+            }
+
             const offset = this.queuedCount * STAMP_STRIDE;
             this.queue[offset] = materialStamp.stampX;
             this.queue[offset + 1] = materialStamp.stampY;

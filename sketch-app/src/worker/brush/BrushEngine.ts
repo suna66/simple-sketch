@@ -10,9 +10,9 @@ import {
     saveData,
     saveLastOpenedProjectId,
     type AutosaveMetadata,
-} from "../DataFile";
+} from "../storage/dataFile";
 import Material from "../materials/Material";
-import { StrokeQueue } from "./strokeQueue";
+import { StrokeQueue } from "./StrokeQueue";
 import {
     DEFAULT_ERASER_SIZE,
     DEFAULT_PENCIL_SIZE,
@@ -25,7 +25,7 @@ import {
     type ToolType,
     type WorkerOutMessage,
 } from "./types";
-import { ViewTransformController } from "./viewTransform";
+import { ViewTransformController } from "./ViewTransformController";
 import { TileHistoryManager } from "./TileHistoryManager";
 import { PaperMaterial } from "../papers/PaperMaterial";
 import PencilMaterial from "../materials/PencilMaterial";
@@ -82,6 +82,9 @@ export class BrushEngine {
     private stampMesh: THREE.InstancedMesh | null = null;
     private pressureAttr: THREE.InstancedBufferAttribute | null = null;
     private paperMaterial: PaperMaterial | null = null;
+    private paperPlaneGeo: THREE.PlaneGeometry | null = null;
+    private layerPlaneGeo: THREE.PlaneGeometry | null = null;
+    private layerDisplayMat: THREE.MeshBasicNodeMaterial | null = null;
 
     private _materialMap = new Map<ToolType, Material>();
     private _currentMaterial: Material | null | undefined = null;
@@ -153,6 +156,8 @@ export class BrushEngine {
             magFilter: THREE.LinearFilter,
             format: THREE.RGBAFormat,
             type: THREE.UnsignedByteType,
+            depthBuffer: false,
+            stencilBuffer: false,
         });
 
         this.displayCamera = new THREE.OrthographicCamera(
@@ -181,11 +186,9 @@ export class BrushEngine {
         stampGeo.setAttribute("aPressure", this.pressureAttr);
 
         const pencil = new PencilMaterial(0x222226);
-        const tattoo = new TattooDotMaterial(0x222226);
         const eraser = new EraserMaterial(0);
         this._materialMap.set("brush", pencil);
         this._materialMap.set("eraser", eraser);
-        this._materialMap.set("tattoo", tattoo);
         this._currentMaterial = pencil;
         this.strokeQueue.material = this._currentMaterial;
 
@@ -211,22 +214,24 @@ export class BrushEngine {
         this.paperMaterial = new PaperMaterial({
             type: "plain",
         });
+        this.paperPlaneGeo = new THREE.PlaneGeometry(docWidth, docHeight);
         const paperPlane = new THREE.Mesh(
-            new THREE.PlaneGeometry(docWidth, docHeight),
+            this.paperPlaneGeo,
             this.paperMaterial.material,
         );
         paperPlane.position.set(0, 0, -0.1);
         this.canvasGroup.add(paperPlane);
 
         // 2. Drawing layer plane
-        const layerMat = new THREE.MeshBasicNodeMaterial({
+        this.layerDisplayMat = new THREE.MeshBasicNodeMaterial({
             map: this.layerTarget.texture,
             transparent: true,
             side: THREE.DoubleSide,
         });
+        this.layerPlaneGeo = new THREE.PlaneGeometry(docWidth, docHeight);
         const layerPlane = new THREE.Mesh(
-            new THREE.PlaneGeometry(docWidth, docHeight),
-            layerMat,
+            this.layerPlaneGeo,
+            this.layerDisplayMat,
         );
         if (
             "isWebGLBackend" in this.renderer.backend &&
@@ -291,12 +296,27 @@ export class BrushEngine {
     }
 
     /**
+     * Returns an existing tool material or lazily constructs optional materials on first use.
+     */
+    private getOrCreateMaterial(tool: ToolType): Material | undefined {
+        const existing = this._materialMap.get(tool);
+        if (existing) return existing;
+        if (tool === "tattoo") {
+            const tattoo = new TattooDotMaterial(this.brushColor);
+            tattoo.grade = this.pencilGrade;
+            this._materialMap.set("tattoo", tattoo);
+            return tattoo;
+        }
+        return undefined;
+    }
+
+    /**
      * Switches the active drawing tool after flushing any pending stamps.
      */
     setTool(tool: ToolType): void {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
-            const nextMaterial = this._materialMap.get(tool);
+            const nextMaterial = this.getOrCreateMaterial(tool);
             if (!nextMaterial) return;
             if (this._currentMaterial == nextMaterial) return;
 
@@ -660,20 +680,31 @@ export class BrushEngine {
     dispose(): void {
         this.isInitialized = false;
         this.clearAutosaveTimer();
-        if (this.renderer) {
-            this.renderer.setAnimationLoop(null);
-            this.renderer.dispose();
-            this.renderer = null;
-        }
         this.layerTarget?.dispose();
+        this.layerTarget = null;
         this.stampMesh?.geometry.dispose();
+        this.stampMesh?.dispose();
+        this.stampMesh = null;
+        this.paperPlaneGeo?.dispose();
+        this.paperPlaneGeo = null;
+        this.layerPlaneGeo?.dispose();
+        this.layerPlaneGeo = null;
+        this.layerDisplayMat?.dispose();
+        this.layerDisplayMat = null;
 
         void this.strokeQueue.tileHistoryManager?.dispose();
         for (const material of this._materialMap.values()) {
             material.dispose();
         }
-        this.paperMaterial?.material.dispose();
+        this._materialMap.clear();
+        this.paperMaterial?.dispose();
         this.paperMaterial = null;
+
+        if (this.renderer) {
+            this.renderer.setAnimationLoop(null);
+            this.renderer.dispose();
+            this.renderer = null;
+        }
     }
 
     /**

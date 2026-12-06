@@ -7,7 +7,7 @@ import {
     LuSquare,
 } from "react-icons/lu";
 import type { PaperType } from "../../worker/brush.worker";
-import { useDropdown } from "./useDropdown";
+import { useDropdown } from "../../hooks/useDropdown";
 
 interface PaperOption {
     readonly type: PaperType;

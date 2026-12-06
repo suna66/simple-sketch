@@ -9,6 +9,8 @@ export type {
     SaveStatus,
     ToolType,
     ViewTransformState,
+    WorkerInMessage,
+    WorkerOutMessage,
 } from "./brush/types";
 
 const engine = new BrushEngine((msg) => self.postMessage(msg));

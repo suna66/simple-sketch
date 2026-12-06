@@ -3,7 +3,7 @@ import Flip from "./Flip";
 import Rotate from "./Rotate";
 import Zoom from "./Zoom";
 import ZoomReset from "./ZoomReset";
-import { useDropdown } from "./useDropdown";
+import { useDropdown } from "../../hooks/useDropdown";
 
 export interface ViewMenuProps {
     zoom: number;

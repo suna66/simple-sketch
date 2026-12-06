@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- 2026-12-06: Fix GPU texture/geometry disposal leaks and reduce memory usage in RLE compression, project listing, thumbnails, and layerTarget (src/worker)
+- 2026-12-06: Remove unused assets/Reload.tsx, unify file casing, and reorganize src into hooks, canvas, toolbar, brush-panel, common, and worker/storage (sketch-app/src)
+- 2026-12-06: Refactor ThreeView useEffect into useSketchWorker, useKeyboardShortcuts, and useSaveToast hooks (src/components/view)
 - 2026-12-06: Update README and bilingual wiki for OPFS autosave/projects, BrushEvent gestures, cancelStroke, and Playwright E2E suite (README.md, docs/wiki)
 - 2026-12-06: Harden OPFS file writes (Safari sync handle compatibility, move fallback) and flush history before clearLayer (src/worker)
 - 2026-12-06: Use reload/rotate icon for Clear Canvas button in BrushCtrl (src/components/navi/BrushCtrl.tsx)

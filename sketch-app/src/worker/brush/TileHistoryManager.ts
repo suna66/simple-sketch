@@ -6,7 +6,7 @@ import {
     encodeRgba,
     type EncodedRgba,
     decodeRgba,
-} from "../Utility";
+} from "../storage/utility";
 
 const TILE_SIZE = 256;
 const DEFAULT_MAX_HISTORY = 50;

@@ -18,6 +18,7 @@ export interface MaterialStamp {
 export default abstract class Material {
     protected _material: THREE.Material;
     protected _colorUniform: THREE.UniformNode<"color", THREE.Color>;
+    private _textures: THREE.Texture[];
     private _toolSize: number = 0;
     protected _grade: PencilGrade = "HB";
 
@@ -25,8 +26,17 @@ export default abstract class Material {
      * Initializes the material with an initial hex color.
      */
     constructor(initialColor = 0x222226) {
+        this._textures = [];
         this._colorUniform = uniform(new THREE.Color(initialColor));
         this._material = this.createMaterial();
+    }
+
+    /**
+     * Tracks a GPU texture owned by this material so it is disposed with the material.
+     */
+    protected registerTexture<T extends THREE.Texture>(tex: T): T {
+        this._textures.push(tex);
+        return tex;
     }
 
     /**
@@ -89,11 +99,15 @@ export default abstract class Material {
     ): void;
 
     /**
-     * Disposes GPU resources owned by this material.
+     * Disposes GPU resources owned by this material, including registered textures.
      */
     public dispose(): void {
         if (this._material) {
             this._material.dispose();
         }
+        for (const tex of this._textures) {
+            tex.dispose();
+        }
+        this._textures.length = 0;
     }
 }

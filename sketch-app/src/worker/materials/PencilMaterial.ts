@@ -27,7 +27,7 @@ export default class PencilMaterial extends Material {
      */
     protected createMaterial(): THREE.Material {
         const vPressure = attribute("aPressure", "float");
-        const grainTex = this.createPencilGrainTexture(64);
+        const grainTex = this.registerTexture(this.createPencilGrainTexture(64));
 
         const grain = texture(grainTex, uv()).r;
         const paperCell = floor(positionWorld.xy.mul(1.2));

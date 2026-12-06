@@ -10,7 +10,9 @@ export default class TattooDotMaterial extends Material {
 
     protected createMaterial(): THREE.Material {
         const vPressure = attribute("aPressure", "float");
-        const needleTex = this.createFourNeedleTexture(128);
+        const needleTex = this.registerTexture(
+            this.createFourNeedleTexture(128),
+        );
 
         const needleMask = texture(needleTex, uv()).r;
 

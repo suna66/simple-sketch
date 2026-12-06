@@ -8,7 +8,7 @@ export interface FlipProps {
 /**
  * Toolbar button that toggles horizontal mirroring of the canvas view.
  */
-export default function Zoom(prop: FlipProps) {
+export default function Flip(prop: FlipProps) {
     return (
         <>
             <button
