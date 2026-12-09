@@ -41,9 +41,11 @@ graph TD
     ThreeView --> Canvas["components/canvas/* (BrushCursor, BrushEvent)"]
     ThreeView --> Toolbar["components/toolbar/* (9 files)"]
     ThreeView --> BrushPanel["components/brush-panel/* (4 files)"]
+    ThreeView --> LayerPanel["components/layer-panel/LayerPanel.tsx (Planned)"]
     ThreeView --> Common["components/common/Toast.tsx"]
     Hooks -. "Web Worker" .-> Worker["worker/brush.worker.ts"]
     Worker --> Engine["worker/brush/BrushEngine.ts"]
+    Engine --> LM["worker/brush/LayerManager.ts (Planned)"]
     Engine --> SQ["worker/brush/StrokeQueue.ts"]
     Engine --> VT["worker/brush/ViewTransformController.ts"]
     Engine --> THM["worker/brush/TileHistoryManager.ts"]
@@ -71,6 +73,7 @@ graph TD
 | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` | Controlled Pencil/Eraser toggle, pencil hardness grade cycle (`HB`–`2H`), and color picker |
 | `sketch-app/src/components/brush-panel/BrushSize.tsx` | Vertical brush-size range slider (`1–100px`) inside `BrushCtrl` |
 | `sketch-app/src/components/brush-panel/Undo.tsx` | Undo / Redo buttons |
+| `sketch-app/src/components/layer-panel/LayerPanel.tsx` *(Planned / Not Yet Implemented)* | Layer management panel (add, select, delete, `↑`/`↓` reorder, visibility toggle, opacity slider; docks opposite `BrushCtrl`) |
 | `sketch-app/src/components/toolbar/Projects.tsx` | Leftmost toolbar button & modal for listing thumbnails, creating a new canvas, switching, and two-step deleting OPFS projects |
 | `sketch-app/src/components/toolbar/ViewMenu.tsx` | Compact view-controls popover for narrow viewports (`< md`) |
 | `sketch-app/src/components/toolbar/Zoom.tsx` | Zoom in/out buttons and percentage readout |
@@ -89,6 +92,7 @@ graph TD
 | `sketch-app/src/worker/brush.worker.ts` | Worker message dispatcher & shared type re-exports |
 | `sketch-app/src/worker/brush/types.ts` | Tool types, pencil hardness presets (`PencilGrade`, `PENCIL_CONFIGS`), constants, and Worker message type definitions |
 | `sketch-app/src/worker/brush/BrushEngine.ts` | Engine coordinator (WebGPURenderer, scenes, GPU task queue, autosave/project lifecycle, animation loop) |
+| `sketch-app/src/worker/brush/LayerManager.ts` *(Planned / Not Yet Implemented)* | Manages multi-layer `RenderTarget` and `displayMesh` lifecycle, ordering, and disposal (up to 16 layers) |
 | `sketch-app/src/worker/brush/StrokeQueue.ts` | Stroke interpolation and fixed-length stamp queue (`InstancedMesh` upload, skips zero-size stamps) |
 | `sketch-app/src/worker/brush/ViewTransformController.ts` | Zoom, pan, rotation, flip, and screen-to-canvas coordinate transforms |
 | `sketch-app/src/worker/brush/TileHistoryManager.ts` | `256×256` tile-diff Undo / Redo manager & `revertStroke()` |

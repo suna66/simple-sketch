@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import Worker from "../worker/brush.worker?worker";
 import type {
+    LayerMeta,
     ProjectSummary,
     RestoredAppState,
     SaveStatus,
@@ -13,6 +14,7 @@ import BrushEvent from "../components/canvas/BrushEvent";
 export interface SketchWorkerCallbacks {
     onViewChanged: (state: ViewTransformState) => void;
     onHistoryChanged: (canUndo: boolean, canRedo: boolean) => void;
+    onLayersChanged: (layers: LayerMeta[], activeLayerId: string) => void;
     onRestored: (projectId: string, state: RestoredAppState) => void;
     onSaveStatus: (status: SaveStatus) => void;
     onProjectsListed: (projects: ProjectSummary[]) => void;
@@ -140,6 +142,12 @@ export function useSketchWorker({
                     callbacksRef.current.onProjectsListed(msg.projects);
                     break;
                 case "projectDeleted":
+                    break;
+                case "layersChanged":
+                    callbacksRef.current.onLayersChanged(
+                        msg.layers,
+                        msg.activeLayerId,
+                    );
                     break;
             }
         };

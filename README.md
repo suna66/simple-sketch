@@ -70,7 +70,7 @@ simple-sketch/
 ├── LICENSE                   # MIT License
 ├── README.md                 # Project overview (this file)
 ├── docs/                     # Specifications and design documentation
-│   └── wiki/                 # Bilingual (en/ja) architecture & module wiki
+│   └── design/              # Bilingual (en/ja) architecture & module wiki
 ├── test/                     # Playwright feature-based E2E test suite
 │   ├── README.md             # E2E setup & execution guide
 │   └── specs/                # Functional E2E specs (drawing, controls, view, export, OPFS)
@@ -99,7 +99,7 @@ simple-sketch/
 
 Detailed architecture, shader, history, and Worker protocol documentation is available in the bilingual Wiki:
 
-- [Wiki Index](docs/wiki/README.md) ([English](docs/wiki/en/README.md) / [日本語](docs/wiki/ja/README.md))
+- [Design Index](docs/design/README.md) ([English](docs/design/en/README.md) / [日本語](docs/design/ja/README.md))
 
 ## Getting Started & Commands
 

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type {
+    LayerMeta,
     PaperType,
     ProjectSummary,
     RestoredAppState,
@@ -11,7 +12,6 @@ import { BrushCursor } from "./BrushCursor";
 import Zoom from "../toolbar/Zoom";
 import Flip from "../toolbar/Flip";
 import Rotate from "../toolbar/Rotate";
-import ZoomReset from "../toolbar/ZoomReset";
 import Paper from "../toolbar/Paper";
 import ViewMenu from "../toolbar/ViewMenu";
 import Export from "../toolbar/Export";
@@ -19,6 +19,7 @@ import Help from "../toolbar/Help";
 import Projects from "../toolbar/Projects";
 import Toast from "../common/Toast";
 import BrushCtrl from "../brush-panel/BrushCtrl";
+import LayerPanel from "../layer-panel/LayerPanel";
 import { useSaveToast } from "../../hooks/useSaveToast";
 import { useSketchWorker } from "../../hooks/useSketchWorker";
 import { useKeyboardShortcuts } from "../../hooks/useKeyboardShortcuts";
@@ -61,6 +62,10 @@ export default function ThreeView() {
     });
     const [canUndo, setCanUndo] = useState(false);
     const [canRedo, setCanRedo] = useState(false);
+    const [layers, setLayers] = useState<LayerMeta[]>([
+        { id: "layer_1", name: "Layer 1", opacity: 1.0, visible: true },
+    ]);
+    const [activeLayerId, setActiveLayerId] = useState<string>("layer_1");
 
     const { toastStatus, toastVisible, showToast } = useSaveToast();
 
@@ -93,6 +98,10 @@ export default function ThreeView() {
             onHistoryChanged: (nextCanUndo, nextCanRedo) => {
                 setCanUndo(nextCanUndo);
                 setCanRedo(nextCanRedo);
+            },
+            onLayersChanged: (nextLayers, nextActiveLayerId) => {
+                setLayers(nextLayers);
+                setActiveLayerId(nextActiveLayerId);
             },
             onRestored: handleRestored,
             onSaveStatus: showToast,
@@ -242,7 +251,6 @@ export default function ThreeView() {
                     onToggleFlipX={handleToggleFlipX}
                     onRotateLeft={() => handleRotateBy(-DEG_15)}
                     onRotateRight={() => handleRotateBy(DEG_15)}
-                    onResetView={handleResetView}
                 />
 
                 <div className="hidden md:flex items-center gap-2 pl-3 border-l border-white/15">
@@ -253,7 +261,6 @@ export default function ThreeView() {
                         onLeftClick={() => handleRotateBy(-DEG_15)}
                         onRightClick={() => handleRotateBy(DEG_15)}
                     />
-                    <ZoomReset onClick={handleResetView} />
                 </div>
                 <Paper value={paperType} onChange={handlePaperTypeChange} />
                 <Export
@@ -284,6 +291,26 @@ export default function ThreeView() {
                 onUndo={() => postMessage({ type: "undo" })}
                 onRedo={() => postMessage({ type: "redo" })}
                 onClear={() => postMessage({ type: "clear" })}
+            />
+            <LayerPanel
+                layers={layers}
+                activeLayerId={activeLayerId}
+                onAddLayer={() => postMessage({ type: "addLayer" })}
+                onDeleteLayer={(layerId) =>
+                    postMessage({ type: "deleteLayer", layerId })
+                }
+                onSelectLayer={(layerId) =>
+                    postMessage({ type: "selectLayer", layerId })
+                }
+                onReorderLayer={(layerId, toIndex) =>
+                    postMessage({ type: "reorderLayer", layerId, toIndex })
+                }
+                onSetLayerOpacity={(layerId, opacity) =>
+                    postMessage({ type: "setLayerOpacity", layerId, opacity })
+                }
+                onSetLayerVisible={(layerId, visible) =>
+                    postMessage({ type: "setLayerVisible", layerId, visible })
+                }
             />
             <Toast status={toastStatus} visible={toastVisible} />
             <BrushCursor ref={brushCursorRef} size={toolSizes[activeTool]} />

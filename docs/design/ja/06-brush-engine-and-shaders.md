@@ -19,6 +19,19 @@ Web Worker 内の描画処理は、`BrushEngine`、`StrokeQueue`、`ViewTransfor
 
 ---
 
+## 🗂️ LayerManager *(設計中・未実装)* (`docs/.spec/layer-support.md`)
+
+> **注記**: 現行実装は単一レイヤー（`DEFAULT_LAYER_ID = "main"`）です。以下はマルチレイヤー対応時の設計仕様を示します。
+
+- **レイヤー管理 (`LayerEntry[]`, 上限 `MAX_LAYERS = 16`)**:
+  各レイヤーに専用の `RenderTarget`・`displayMaterial`（`opacityNode = uniform(meta.opacity)`）・`displayMesh`（`PlaneGeometry` は共有）を保持し、`layers[0]` を最背面（`renderOrder = 1`）、`layers[length - 1]` を最前面として描画します。
+- **GPU タスク直列化とフラッシュ**:
+  `selectLayer` / `addLayer` / `deleteLayer` / `reorderLayer` の各操作は必ず `gpuQueue` 内で `await this.flushStampsAsync()` を実行した後に切り替え、前レイヤーの未焼き込みスタンプが他レイヤーへ混入するのを防ぎます。
+- **クリアと破棄**:
+  `clearLayer` はアクティブレイヤーのみを透明クリアします。`deleteLayer` 時は対象レイヤーの `renderTarget` と `displayMaterial` を即座に `.dispose()` し、`canvasGroup` から除外します。
+
+---
+
 ## 〰️ StrokeQueue (`sketch-app/src/worker/brush/StrokeQueue.ts`)
 
 `StrokeQueue` はゼロアロケーションの固定長バッファを用いて、ポインター入力からスタンプ生成・バッチ描画までを行います。

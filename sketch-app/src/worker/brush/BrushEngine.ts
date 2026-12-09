@@ -27,12 +27,11 @@ import {
 } from "./types";
 import { ViewTransformController } from "./ViewTransformController";
 import { TileHistoryManager } from "./TileHistoryManager";
+import { LayerManager } from "./LayerManager";
 import { PaperMaterial } from "../papers/PaperMaterial";
 import PencilMaterial from "../materials/PencilMaterial";
 import EraserMaterial from "../materials/EraserMaterial";
 import TattooDotMaterial from "../materials/TattooDotMaterial";
-
-const DEFAULT_LAYER_ID = "main";
 
 /**
  * Formats a Date into a YYYYMMDD_HHmmss timestamp string for export filenames.
@@ -73,7 +72,7 @@ const createProjectId = (): string => {
  */
 export class BrushEngine {
     private renderer: THREE.WebGPURenderer | null = null;
-    private layerTarget: THREE.RenderTarget | null = null;
+    private layerManager: LayerManager | null = null;
     private displayCamera: THREE.OrthographicCamera | null = null;
     private bakeCamera: THREE.OrthographicCamera | null = null;
     private bakeScene: THREE.Scene | null = null;
@@ -83,8 +82,6 @@ export class BrushEngine {
     private pressureAttr: THREE.InstancedBufferAttribute | null = null;
     private paperMaterial: PaperMaterial | null = null;
     private paperPlaneGeo: THREE.PlaneGeometry | null = null;
-    private layerPlaneGeo: THREE.PlaneGeometry | null = null;
-    private layerDisplayMat: THREE.MeshBasicNodeMaterial | null = null;
 
     private _materialMap = new Map<ToolType, Material>();
     private _currentMaterial: Material | null | undefined = null;
@@ -150,16 +147,6 @@ export class BrushEngine {
         this.renderer.setSize(width, height, false);
         await this.renderer.init();
 
-        // Offscreen render target accumulating strokes on the transparent layer
-        this.layerTarget = new THREE.RenderTarget(docWidth, docHeight, {
-            minFilter: THREE.LinearFilter,
-            magFilter: THREE.LinearFilter,
-            format: THREE.RGBAFormat,
-            type: THREE.UnsignedByteType,
-            depthBuffer: false,
-            stencilBuffer: false,
-        });
-
         this.displayCamera = new THREE.OrthographicCamera(
             0,
             width,
@@ -220,26 +207,17 @@ export class BrushEngine {
             this.paperMaterial.material,
         );
         paperPlane.position.set(0, 0, -0.1);
+        paperPlane.renderOrder = 0;
         this.canvasGroup.add(paperPlane);
 
-        // 2. Drawing layer plane
-        this.layerDisplayMat = new THREE.MeshBasicNodeMaterial({
-            map: this.layerTarget.texture,
-            transparent: true,
-            side: THREE.DoubleSide,
-        });
-        this.layerPlaneGeo = new THREE.PlaneGeometry(docWidth, docHeight);
-        const layerPlane = new THREE.Mesh(
-            this.layerPlaneGeo,
-            this.layerDisplayMat,
+        // 2. Drawing layers
+        this.layerManager = new LayerManager(
+            this.renderer,
+            this.canvasGroup,
+            docWidth,
+            docHeight,
         );
-        if (
-            "isWebGLBackend" in this.renderer.backend &&
-            this.renderer.backend.isWebGLBackend
-        ) {
-            layerPlane.scale.y = -1;
-        }
-        this.canvasGroup.add(layerPlane);
+        this.layerManager.initDefaultLayer();
 
         this.displayScene.add(this.canvasGroup);
         this.viewTransform.attachGroup(this.canvasGroup);
@@ -251,7 +229,6 @@ export class BrushEngine {
         this.displayCamera.bottom = this.viewHeight;
         this.displayCamera.updateProjectionMatrix();
 
-        this.clearLayerImmediate();
         this.strokeQueue.tileHistoryManager = new TileHistoryManager(
             this.renderer,
             docWidth,
@@ -260,6 +237,7 @@ export class BrushEngine {
         await this.restoreLastOpenedProject();
         this.isInitialized = true;
         this.postHistoryChanged();
+        this.postLayersChanged();
         this.renderer.setAnimationLoop(this.tick);
     }
 
@@ -281,11 +259,12 @@ export class BrushEngine {
         }
 
         this.enqueueGpuTask(async () => {
-            if (!this.layerTarget) return;
+            const activeLayer = this.layerManager?.getActiveLayer();
+            if (!activeLayer) return;
             await this.strokeQueue.processCanvasPointerBuffer(
                 buffer,
-                this.layerTarget,
-                DEFAULT_LAYER_ID,
+                activeLayer.renderTarget,
+                activeLayer.meta.id,
                 () => this.flushStampsAsync(),
                 () => {
                     this.postHistoryChanged();
@@ -406,10 +385,8 @@ export class BrushEngine {
         this.enqueueGpuTask(async () => {
             const history = this.strokeQueue.tileHistoryManager;
             if (!history) return;
-            const changed = await history.undo((layerId) =>
-                layerId === DEFAULT_LAYER_ID && this.layerTarget
-                    ? this.layerTarget
-                    : undefined,
+            const changed = await history.undo(
+                (layerId) => this.layerManager?.getLayer(layerId)?.renderTarget,
             );
             if (changed) {
                 this.isDisplayDirty = true;
@@ -427,10 +404,8 @@ export class BrushEngine {
         this.enqueueGpuTask(async () => {
             const history = this.strokeQueue.tileHistoryManager;
             if (!history) return;
-            const changed = await history.redo((layerId) =>
-                layerId === DEFAULT_LAYER_ID && this.layerTarget
-                    ? this.layerTarget
-                    : undefined,
+            const changed = await history.redo(
+                (layerId) => this.layerManager?.getLayer(layerId)?.renderTarget,
             );
             if (changed) {
                 this.isDisplayDirty = true;
@@ -449,8 +424,11 @@ export class BrushEngine {
         this.enqueueGpuTask(async () => {
             this.strokeQueue.clear();
             const history = this.strokeQueue.tileHistoryManager;
-            if (history?.isStrokeActive && this.layerTarget) {
-                const reverted = await history.revertStroke(this.layerTarget);
+            const activeLayer = this.layerManager?.getActiveLayer();
+            if (history?.isStrokeActive && activeLayer) {
+                const reverted = await history.revertStroke(
+                    activeLayer.renderTarget,
+                );
                 if (reverted) {
                     this.isDisplayDirty = true;
                 }
@@ -459,7 +437,7 @@ export class BrushEngine {
     }
 
     /**
-     * Clears the drawing layer and resets the undo/redo history.
+     * Clears only the active drawing layer and removes its undo/redo history.
      */
     clearLayer(): void {
         if (!this.isInitialized) return;
@@ -469,13 +447,129 @@ export class BrushEngine {
                 history.cancelStroke();
             }
             await history?.flush();
-            this.clearLayerImmediate();
-            if (history && !history.isStrokeActive) {
-                history.clearHistory();
-                this.postHistoryChanged();
+            this.strokeQueue.clear();
+            const activeLayer = this.layerManager?.getActiveLayer();
+            if (activeLayer) {
+                this.layerManager?.clearLayerTarget(activeLayer.renderTarget);
+                this.isDisplayDirty = true;
+                if (history && !history.isStrokeActive) {
+                    history.removeLayerHistory(activeLayer.meta.id);
+                    this.postHistoryChanged();
+                }
             }
             if (this.hasSavedOrDrawn) {
                 this.scheduleAutosave();
+            }
+        });
+    }
+
+    /**
+     * Inserts a new transparent layer above the active layer and selects it.
+     */
+    addLayer(): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            if (!this.layerManager) return;
+            await this.flushStampsAsync();
+            const added = this.layerManager.addLayer();
+            if (added) {
+                this.isDisplayDirty = true;
+                this.postLayersChanged();
+                if (this.hasSavedOrDrawn) {
+                    this.scheduleAutosave();
+                }
+            }
+        });
+    }
+
+    /**
+     * Deletes the specified layer, disposes its GPU resources, and purges its history.
+     */
+    deleteLayer(layerId: string): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            if (!this.layerManager) return;
+            await this.flushStampsAsync();
+            const history = this.strokeQueue.tileHistoryManager;
+            await history?.flush();
+            const deleted = this.layerManager.deleteLayer(layerId);
+            if (deleted) {
+                history?.removeLayerHistory(layerId);
+                this.isDisplayDirty = true;
+                this.postLayersChanged();
+                this.postHistoryChanged();
+                if (this.hasSavedOrDrawn) {
+                    this.scheduleAutosave();
+                }
+            }
+        });
+    }
+
+    /**
+     * Switches the active drawing layer.
+     */
+    selectLayer(layerId: string): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            if (!this.layerManager) return;
+            await this.flushStampsAsync();
+            if (this.layerManager.selectLayer(layerId)) {
+                this.postLayersChanged();
+                if (this.hasSavedOrDrawn) {
+                    this.scheduleAutosave();
+                }
+            }
+        });
+    }
+
+    /**
+     * Changes the stack order of the specified layer.
+     */
+    reorderLayer(layerId: string, toIndex: number): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            if (!this.layerManager) return;
+            await this.flushStampsAsync();
+            if (this.layerManager.reorderLayer(layerId, toIndex)) {
+                this.isDisplayDirty = true;
+                this.postLayersChanged();
+                if (this.hasSavedOrDrawn) {
+                    this.scheduleAutosave();
+                }
+            }
+        });
+    }
+
+    /**
+     * Updates the opacity of the specified layer.
+     */
+    setLayerOpacity(layerId: string, opacity: number): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(() => {
+            if (!this.layerManager) return;
+            if (this.layerManager.setLayerOpacity(layerId, opacity)) {
+                this.isDisplayDirty = true;
+                this.postLayersChanged();
+                if (this.hasSavedOrDrawn) {
+                    this.scheduleAutosave();
+                }
+            }
+        });
+    }
+
+    /**
+     * Updates the visibility of the specified layer.
+     */
+    setLayerVisible(layerId: string, visible: boolean): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(() => {
+            if (!this.layerManager) return;
+            if (this.layerManager.setLayerVisible(layerId, visible)) {
+                this.isDisplayDirty = true;
+                this.postLayersChanged();
+                if (this.hasSavedOrDrawn) {
+                    this.scheduleAutosave();
+                }
             }
         });
     }
@@ -556,8 +650,13 @@ export class BrushEngine {
             if (history?.isStrokeActive) {
                 history.cancelStroke();
             }
-            this.clearLayerImmediate();
-            this.restoreRgbaToLayer(loaded.rgba);
+            this.strokeQueue.clear();
+            this.layerManager?.restoreLayers(
+                loaded.layers,
+                loaded.metadata.activeLayerId,
+                (target, rgba) => this.restoreRgbaToTarget(target, rgba),
+            );
+            this.isDisplayDirty = true;
             this.applyRestoredMetadata(loaded.metadata);
             if (history && !history.isStrokeActive) {
                 history.clearHistory();
@@ -565,6 +664,7 @@ export class BrushEngine {
             }
             await saveLastOpenedProjectId(projectId);
             this.postRestoredState();
+            this.postLayersChanged();
         });
     }
 
@@ -584,26 +684,13 @@ export class BrushEngine {
                 this.resetToNewBlankProject();
                 await saveLastOpenedProjectId(null);
                 this.postRestoredState();
+                this.postLayersChanged();
             }
 
             this.postMessage({ type: "projectDeleted", projectId });
             const projects = await listOpfsProjects();
             this.postMessage({ type: "projectsListed", projects });
         });
-    }
-
-    /**
-     * Immediately clears the layer render target without touching history.
-     */
-    private clearLayerImmediate(): void {
-        if (!this.renderer || !this.layerTarget) return;
-        this.strokeQueue.clear();
-        this.renderer.setRenderTarget(this.layerTarget);
-        this.renderer.autoClear = true;
-        this.renderer.setClearColor(0x000000, 0.0);
-        this.renderer.clear();
-        this.renderer.setRenderTarget(null);
-        this.isDisplayDirty = true;
     }
 
     /**
@@ -635,12 +722,12 @@ export class BrushEngine {
     async exportPng(includePaper: boolean): Promise<void> {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
-            if (!this.renderer || !this.layerTarget) return;
+            if (!this.renderer || !this.layerManager) return;
             await this.flushStampsAsync();
             await this.strokeQueue.tileHistoryManager?.flush();
             const blob = await exportAsPNG(
                 this.renderer,
-                this.layerTarget,
+                this.layerManager.getLayers(),
                 this.docWidth,
                 this.docHeight,
                 includePaper,
@@ -658,12 +745,12 @@ export class BrushEngine {
     async exportAsPSD(): Promise<void> {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
-            if (!this.renderer || !this.layerTarget) return;
+            if (!this.renderer || !this.layerManager) return;
             await this.flushStampsAsync();
             await this.strokeQueue.tileHistoryManager?.flush();
             const blob = await exportAsPSD(
                 this.renderer,
-                this.layerTarget,
+                this.layerManager.getLayers(),
                 this.docWidth,
                 this.docHeight,
             );
@@ -680,17 +767,13 @@ export class BrushEngine {
     dispose(): void {
         this.isInitialized = false;
         this.clearAutosaveTimer();
-        this.layerTarget?.dispose();
-        this.layerTarget = null;
+        this.layerManager?.dispose();
+        this.layerManager = null;
         this.stampMesh?.geometry.dispose();
         this.stampMesh?.dispose();
         this.stampMesh = null;
         this.paperPlaneGeo?.dispose();
         this.paperPlaneGeo = null;
-        this.layerPlaneGeo?.dispose();
-        this.layerPlaneGeo = null;
-        this.layerDisplayMat?.dispose();
-        this.layerDisplayMat = null;
 
         void this.strokeQueue.tileHistoryManager?.dispose();
         for (const material of this._materialMap.values()) {
@@ -764,7 +847,7 @@ export class BrushEngine {
         forceThumbnail: boolean,
         notifyToast: boolean,
     ): Promise<void> {
-        if (!this.renderer || !this.layerTarget) return;
+        if (!this.renderer || !this.layerManager) return;
         if (!this.hasSavedOrDrawn) return;
         if (!this.isSaveDirty && !forceThumbnail) return;
 
@@ -798,13 +881,15 @@ export class BrushEngine {
             eraserSize,
             paperType: this.paperType,
             pencilGrade: this.pencilGrade,
+            layers: this.layerManager.getLayerMetas(),
+            activeLayerId: this.layerManager.getActiveLayerId(),
             savedAt,
         };
 
         const ok = await saveData(
             this.currentProjectId,
             this.renderer,
-            this.layerTarget,
+            this.layerManager.getLayers(),
             metadata,
             shouldIncludeThumb,
         );
@@ -847,7 +932,12 @@ export class BrushEngine {
             return;
         }
 
-        this.restoreRgbaToLayer(loaded.rgba);
+        this.layerManager?.restoreLayers(
+            loaded.layers,
+            loaded.metadata.activeLayerId,
+            (target, rgba) => this.restoreRgbaToTarget(target, rgba),
+        );
+        this.isDisplayDirty = true;
         this.applyRestoredMetadata(loaded.metadata);
         this.postRestoredState();
     }
@@ -892,7 +982,9 @@ export class BrushEngine {
         if (history?.isStrokeActive) {
             history.cancelStroke();
         }
-        this.clearLayerImmediate();
+        this.strokeQueue.clear();
+        this.layerManager?.initDefaultLayer();
+        this.isDisplayDirty = true;
         if (history && !history.isStrokeActive) {
             history.clearHistory();
             this.postHistoryChanged();
@@ -906,10 +998,13 @@ export class BrushEngine {
     }
 
     /**
-     * Uploads an upright RGBA pixel buffer onto layerTarget using a temporary DataTexture.
+     * Uploads an upright RGBA pixel buffer onto a target RenderTarget using a temporary DataTexture.
      */
-    private restoreRgbaToLayer(rgba: Uint8Array): void {
-        if (!this.renderer || !this.layerTarget || !this.bakeCamera) return;
+    private restoreRgbaToTarget(
+        target: THREE.RenderTarget,
+        rgba: Uint8Array,
+    ): void {
+        if (!this.renderer || !this.bakeCamera) return;
 
         const isWebGLBackend =
             "isWebGLBackend" in this.renderer.backend &&
@@ -949,7 +1044,7 @@ export class BrushEngine {
         scene.add(mesh);
 
         try {
-            this.renderer.setRenderTarget(this.layerTarget);
+            this.renderer.setRenderTarget(target);
             this.renderer.autoClear = false;
             this.renderer.render(scene, this.bakeCamera);
             this.renderer.setRenderTarget(null);
@@ -995,6 +1090,18 @@ export class BrushEngine {
     }
 
     /**
+     * Notifies the main thread of updated layer metadata and active layer ID.
+     */
+    private postLayersChanged(): void {
+        if (!this.layerManager) return;
+        this.postMessage({
+            type: "layersChanged",
+            layers: this.layerManager.getLayerMetas(),
+            activeLayerId: this.layerManager.getActiveLayerId(),
+        });
+    }
+
+    /**
      * Waits until the active stroke backup is ready, then flushes queued stamps.
      */
     private async flushStampsAsync(): Promise<void> {
@@ -1007,12 +1114,13 @@ export class BrushEngine {
     }
 
     /**
-     * Synchronously renders queued stamps onto the drawing layer target.
+     * Synchronously renders queued stamps onto the active drawing layer target.
      */
     private flushStamps(): void {
+        const activeLayer = this.layerManager?.getActiveLayer();
         if (
             !this.renderer ||
-            !this.layerTarget ||
+            !activeLayer ||
             !this.bakeScene ||
             !this.bakeCamera ||
             !this.stampMesh ||
@@ -1022,7 +1130,7 @@ export class BrushEngine {
         }
         const flushed = this.strokeQueue.flushToLayer(
             this.renderer,
-            this.layerTarget,
+            activeLayer.renderTarget,
             this.bakeScene,
             this.bakeCamera,
             this.stampMesh,

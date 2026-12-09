@@ -28,19 +28,21 @@ flowchart TB
     subgraph WorkerThread ["Web Worker スレッド (brush.worker.ts)"]
         Dispatch["onmessage ディスパッチャ"]
         Engine["BrushEngine"]
+        LM["LayerManager (Planned: layers[])"]
         GPUQ["gpuQueue (Promise 直列化キュー)"]
         VT["ViewTransformController"]
         SQ["StrokeQueue (最大8192スタンプ)"]
         THM["TileHistoryManager (256x256 差分)"]
         Renderer["WebGPURenderer (OffscreenCanvas)"]
-        LayerRT["layerTarget (RenderTarget 1200x1697)"]
+        LayerRT["layerTarget / 各レイヤー RenderTarget (1200x1697)"]
         ShadowRT["shadowTarget (Undo用スナップショット)"]
     end
 
     CanvasDOM -- "transferControlToOffscreen()" --> Renderer
     Input -- "postMessage (Transferable Float32Array)" --> Dispatch
-    UI -- "postMessage (setTool/setColor/zoomAt/undo 等)" --> Dispatch
+    UI -- "postMessage (setTool/setColor/zoomAt/undo/レイヤー操作 等)" --> Dispatch
     Dispatch --> Engine
+    Engine --> LM
     Engine --> GPUQ
     Engine --> VT
     GPUQ --> SQ
@@ -49,7 +51,7 @@ flowchart TB
     THM <--> ShadowRT
     THM <--> LayerRT
     Renderer -- "setAnimationLoop (isDisplayDirty 時のみ描画)" --> CanvasDOM
-    Engine -- "viewChanged / historyChanged / exportedBlob" --> UI
+    Engine -- "viewChanged / historyChanged / layersChanged / exportedBlob" --> UI
 ```
 
 ---
@@ -86,7 +88,8 @@ sequenceDiagram
 ### 2. Display パイプライン（ビューポート合成）
 - **ターゲット**: `null`（`OffscreenCanvas` 本体）
 - **カメラ**: `displayCamera`（`OrthographicCamera(0, viewWidth, 0, viewHeight, -1, 1)`）
-- **シーン構成**: `canvasGroup` 内に `paperPlane`（`z = -0.1`）と `layerPlane`（`z = 0`）を配置し、`ViewTransformController` が `canvasGroup` の位置・回転・スケールを更新します（`sketch-app/src/worker/brush/BrushEngine.ts:138-167`）。
+- **シーン構成**: `canvasGroup` 内に `paperPlane`（`z = -0.1`、`renderOrder = 0`）と描画レイヤー平面を配置し、`ViewTransformController` が `canvasGroup` の位置・回転・スケールを更新します（`sketch-app/src/worker/brush/BrushEngine.ts:138-167`）。
+  - *マルチレイヤー設計（未実装 / `docs/.spec/layer-support.md`）*: 単一 `layerPlane` を `LayerManager` が管理する複数 `displayMesh`（`renderOrder = index + 1`、`opacityNode = uniform(meta.opacity)`、`visible` 対応）に置き換え、背面から前面へ順にアルファブレンドします。
 - **省電力描画**: `isDisplayDirty` フラグが立っているフレームのみ `renderer.render(displayScene, displayCamera)` を実行します（`sketch-app/src/worker/brush/BrushEngine.ts:446-455`）。
 
 ---

@@ -41,9 +41,11 @@ graph TD
     ThreeView --> Canvas["components/canvas/* (BrushCursor, BrushEvent)"]
     ThreeView --> Toolbar["components/toolbar/* (9ファイル)"]
     ThreeView --> BrushPanel["components/brush-panel/* (4ファイル)"]
+    ThreeView --> LayerPanel["components/layer-panel/LayerPanel.tsx (Planned)"]
     ThreeView --> Common["components/common/Toast.tsx"]
     Hooks -. "Web Worker" .-> Worker["worker/brush.worker.ts"]
     Worker --> Engine["worker/brush/BrushEngine.ts"]
+    Engine --> LM["worker/brush/LayerManager.ts (Planned)"]
     Engine --> SQ["worker/brush/StrokeQueue.ts"]
     Engine --> VT["worker/brush/ViewTransformController.ts"]
     Engine --> THM["worker/brush/TileHistoryManager.ts"]
@@ -71,6 +73,7 @@ graph TD
 | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` | 制御化された鉛筆 / 消しゴム切り替え、鉛筆硬度（`HB`–`2H`）循環切替、カラーピッカー |
 | `sketch-app/src/components/brush-panel/BrushSize.tsx` | `BrushCtrl` 内の縦型ブラシサイズスライダー（`1–100px`） |
 | `sketch-app/src/components/brush-panel/Undo.tsx` | Undo / Redo ボタン |
+| `sketch-app/src/components/layer-panel/LayerPanel.tsx` *(設計中・未実装)* | レイヤー管理パネル（追加・選択・削除・`↑`/`↓` 順番入替・表示切替・透明度スライダー、`BrushCtrl` と反対側に配置） |
 | `sketch-app/src/components/toolbar/Projects.tsx` | 上部ツールバー左端のプロジェクト一覧ボタン＆モーダル（サムネイル一覧・新規作成・切替・2段階削除） |
 | `sketch-app/src/components/toolbar/ViewMenu.tsx` | 狭幅ビューポート（`md` 未満）用のビュー操作ポップオーバー |
 | `sketch-app/src/components/toolbar/Zoom.tsx` | ズームイン/アウトボタンと倍率表示 |
@@ -89,6 +92,7 @@ graph TD
 | `sketch-app/src/worker/brush.worker.ts` | Worker メッセージ受信ディスパッチャおよび共通型の re-export |
 | `sketch-app/src/worker/brush/types.ts` | ツール種別、鉛筆硬度プリセット（`PencilGrade` / `PENCIL_CONFIGS`）、定数、Worker メッセージ型定義 |
 | `sketch-app/src/worker/brush/BrushEngine.ts` | 描画エンジン統括（WebGPURenderer、シーン、GPU タスクキュー、自動保存・プロジェクト管理、アニメーションループ） |
+| `sketch-app/src/worker/brush/LayerManager.ts` *(設計中・未実装)* | 複数レイヤー（最大 16 枚）の `RenderTarget` / `displayMesh` 生成・並び替え・破棄管理 |
 | `sketch-app/src/worker/brush/StrokeQueue.ts` | ストローク補間と固定長スタンプキュー（`InstancedMesh` 転送、サイズ 0 スタンプをスキップ） |
 | `sketch-app/src/worker/brush/ViewTransformController.ts` | ズーム・パン・回転・反転とスクリーン⇔キャンバス座標変換 |
 | `sketch-app/src/worker/brush/TileHistoryManager.ts` | `256×256` タイル差分方式の Undo / Redo マネージャーおよび `revertStroke()` |

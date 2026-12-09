@@ -57,6 +57,12 @@ Defined in `sketch-app/src/worker/brush/types.ts:27-53` and dispatched in `sketc
 | `listProjects` | — | — | Flush pending edits if needed and return all OPFS projects |
 | `loadProject` | `projectId: string` | — | Save current project if modified and load the specified OPFS project |
 | `deleteProject` | `projectId: string` | — | Delete OPFS project (auto-creates a blank project if active) |
+| `addLayer` *(Planned)* | — | — | Insert a new transparent layer above the active layer and select it |
+| `deleteLayer` *(Planned)* | `layerId: string` | — | Delete the specified layer (ignored when only 1 layer remains) |
+| `selectLayer` *(Planned)* | `layerId: string` | — | Switch the active drawing layer |
+| `reorderLayer` *(Planned)* | `layerId: string, toIndex: number` | — | Move layer to target stack index (`0..length-1`) |
+| `setLayerOpacity` *(Planned)* | `layerId: string, opacity: number` | — | Set layer opacity (`0.0–1.0`) |
+| `setLayerVisible` *(Planned)* | `layerId: string, visible: boolean` | — | Toggle layer visibility |
 | `dispose` | — | — | Stop animation loop and dispose GPU resources |
 
 ---
@@ -91,6 +97,7 @@ Defined in `sketch-app/src/worker/brush/types.ts:55-59` (and mirrored in `ThreeV
 | `saveStatus` | `status: "saved" \| "error", savedAt?: number` | Triggers top-right English save status toast |
 | `projectsListed` | `projects: ProjectSummary[]` | Delivers sorted OPFS project metadata and thumbnail Blobs for the `Projects` modal |
 | `projectDeleted` | `projectId: string` | Confirms deletion of an OPFS project |
+| `layersChanged` *(Planned)* | `layers: LayerMeta[], activeLayerId: string` | Notifies updated layer stack, order, visibility, opacity, and active layer ID |
 
 ---
 

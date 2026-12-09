@@ -575,6 +575,35 @@ export class TileHistoryManager {
     }
 
     /**
+     * Removes all undo and redo history entries associated with a deleted layer
+     * and recalculates total stored history bytes.
+     */
+    public removeLayerHistory(layerId: string): void {
+        this.assertNotDisposed();
+
+        const keep = (cmd: PixelPatchCommand): boolean =>
+            cmd.layerId !== layerId;
+
+        const nextUndo = this.undoStack.filter(keep);
+        const nextRedo = this.redoStack.filter(keep);
+
+        this.undoStack.length = 0;
+        this.undoStack.push(...nextUndo);
+
+        this.redoStack.length = 0;
+        this.redoStack.push(...nextRedo);
+
+        let totalBytes = 0;
+        for (const cmd of this.undoStack) {
+            totalBytes += cmd.byteLength;
+        }
+        for (const cmd of this.redoStack) {
+            totalBytes += cmd.byteLength;
+        }
+        this.historyBytes = totalBytes;
+    }
+
+    /**
      * Disposes GPU resources and clears all stored history.
      */
     public async dispose(): Promise<void> {

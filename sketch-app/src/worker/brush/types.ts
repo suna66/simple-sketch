@@ -24,6 +24,14 @@ export interface PointerPoint {
 export const POINTER_STRIDE = 6; // [phase, screenX, screenY, pressure, tiltX, tiltY]
 export const STAMP_STRIDE = 5; // [x, y, size, rotation, pressure]
 export const MAX_STAMPS_PER_FRAME = 8192;
+export const MAX_LAYERS = 16;
+
+export interface LayerMeta {
+    id: string;
+    name: string;
+    opacity: number;
+    visible: boolean;
+}
 
 export type WorkerInMessage =
     | {
@@ -57,6 +65,12 @@ export type WorkerInMessage =
     | { type: "listProjects" }
     | { type: "loadProject"; projectId: string }
     | { type: "deleteProject"; projectId: string }
+    | { type: "addLayer" }
+    | { type: "deleteLayer"; layerId: string }
+    | { type: "selectLayer"; layerId: string }
+    | { type: "reorderLayer"; layerId: string; toIndex: number }
+    | { type: "setLayerOpacity"; layerId: string; opacity: number }
+    | { type: "setLayerVisible"; layerId: string; visible: boolean }
     | { type: "dispose" };
 
 export interface RestoredAppState {
@@ -84,7 +98,8 @@ export type WorkerOutMessage =
     | { type: "restored"; projectId: string; state: RestoredAppState }
     | { type: "saveStatus"; status: SaveStatus; savedAt?: number }
     | { type: "projectsListed"; projects: ProjectSummary[] }
-    | { type: "projectDeleted"; projectId: string };
+    | { type: "projectDeleted"; projectId: string }
+    | { type: "layersChanged"; layers: LayerMeta[]; activeLayerId: string };
 
 // Definition of Pencil Hardness
 export type PencilGrade = "2H" | "H" | "HB" | "B" | "2B" | "4B";

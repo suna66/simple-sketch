@@ -54,7 +54,7 @@ test.describe("Brush Controls (Tool, Grade, Color, Size, Panel Dock)", () => {
     }) => {
         const pageErrors = await openSketchApp(page);
 
-        const sizeSlider = page.locator('input[type="range"]');
+        const sizeSlider = page.locator('input[type="range"]').first();
         const sizeLabel = page.getByText(/^\d+px$/);
 
         // Default pencil size is 4px.

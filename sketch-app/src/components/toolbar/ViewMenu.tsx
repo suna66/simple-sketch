@@ -2,7 +2,6 @@ import { LuChevronDown, LuSlidersHorizontal } from "react-icons/lu";
 import Flip from "./Flip";
 import Rotate from "./Rotate";
 import Zoom from "./Zoom";
-import ZoomReset from "./ZoomReset";
 import { useDropdown } from "../../hooks/useDropdown";
 
 export interface ViewMenuProps {
@@ -13,7 +12,6 @@ export interface ViewMenuProps {
     onToggleFlipX: () => void;
     onRotateLeft: () => void;
     onRotateRight: () => void;
-    onResetView: () => void;
 }
 
 /**
@@ -65,12 +63,11 @@ export default function ViewMenu(props: ViewMenuProps) {
                             onRightClick={props.onRotateRight}
                         />
                     </div>
-                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+                    <div className="flex items-center justify-center pt-1 border-t border-white/10">
                         <Flip
                             state={props.flipX}
                             onClick={props.onToggleFlipX}
                         />
-                        <ZoomReset onClick={props.onResetView} />
                     </div>
                 </div>
             )}

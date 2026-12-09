@@ -76,6 +76,7 @@ graph LR
     Floating --> Clear["Clear Canvas (IoReload)"]
 
     Overlay["Top-Right Overlay"] --> Toast["Toast (Saved / Failed to save)"]
+    LayerUI["LayerPanel (Planned: Right by default / Left if BrushCtrl is on Right)"] --> LayerList["Add(+) / Opacity / Reverse List (Visibility, ↑↓, Delete)"]
 ```
 
 | Component | Behavior & Notes | Source Reference |
@@ -83,6 +84,7 @@ graph LR
 | `Projects` | Leftmost toolbar button opening a modal with `New Canvas`, thumbnail project grid (`Current` badge), project switching, and two-step delete (`Delete?`); revokes Blob URLs on cleanup | `sketch-app/src/components/toolbar/Projects.tsx` |
 | `Toast` | Non-interactive top-right (`top-16 right-4`) English save status toast (`Saved` / `Failed to save`, `1.8s` fade) | `sketch-app/src/components/common/Toast.tsx` |
 | `BrushCtrl` | Floating side panel (`fixed top-1/2 -translate-y-1/2`, toggleable between `left-5` and `right-5`) housing `BrushMaterial`, `BrushSize`, `Undo`, and Clear Canvas (`IoReload`) | `sketch-app/src/components/brush-panel/BrushCtrl.tsx` |
+| `LayerPanel` *(Planned / Not Yet Implemented)* | Collapsible layer panel anchored on the right by default, automatically moving to the **left** side when `BrushCtrl` is docked on the right to avoid overlap. Provides add (`+`, max 16), active opacity slider (`0–100%`), and reverse-order list (select, eye visibility toggle, `↑`/`↓` reorder, delete keeping at least 1 layer) | `docs/.spec/layer-support.md` |
 | `BrushMaterial` | Controlled Pencil (`B`) / Eraser (`E`) toggle, pencil grade cycle (`HB` → `B` → `2B` → `4B` → `H` → `2H`), and color picker synchronized with OPFS restore | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` |
 | `BrushSize` | Vertical range slider (`range-vertical`, `1–100px` in UI; `[` / `]` shortcuts allow `1–200px`) inside `BrushCtrl` | `sketch-app/src/components/brush-panel/BrushSize.tsx` |
 | `ViewMenu` | Consolidates `Zoom`, `Rotate`, `Flip`, and `ZoomReset` into a popover below the `md` breakpoint (`md:hidden`) | `sketch-app/src/components/toolbar/ViewMenu.tsx` |

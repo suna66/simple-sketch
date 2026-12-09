@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- 2026-12-09: Convert LayerPanel into top-right round button popup and remove toolbar ZoomReset button (sketch-app/src/components, test/specs)
+- 2026-12-09: Implement multi-layer support, LayerPanel UI, multi-layer PNG/PSD export, and OPFS v2 persistence (sketch-app/src, test/specs/07-layers.spec.ts)
+- 2026-12-09: Add design change history and implementation handoff documents for multi-layer support (docs/design)
+- 2026-12-09: Update bilingual wiki design docs for planned multi-layer support (docs/wiki)
+- 2026-12-09: Add multi-layer support design specification (docs/.spec/layer-support.md)
 - 2026-12-06: Sync README and bilingual wiki paths with reorganized folders, hooks, and memory optimizations (README.md, docs/wiki)
 - 2026-12-06: Fix GPU texture/geometry disposal leaks and reduce memory usage in RLE compression, project listing, thumbnails, and layerTarget (src/worker)
 - 2026-12-06: Remove unused assets/Reload.tsx, unify file casing, and reorganize src into hooks, canvas, toolbar, brush-panel, common, and worker/storage (sketch-app/src)

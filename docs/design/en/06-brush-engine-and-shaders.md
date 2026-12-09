@@ -19,6 +19,19 @@ Rendering inside the Web Worker is orchestrated by `BrushEngine`, `StrokeQueue`,
 
 ---
 
+## 🗂️ LayerManager *(Planned / Not Yet Implemented)* (`docs/.spec/layer-support.md`)
+
+> **Note**: The current implementation uses a single layer (`DEFAULT_LAYER_ID = "main"`). The following describes the planned multi-layer architecture.
+
+- **Layer Lifecycle (`LayerEntry[]`, `MAX_LAYERS = 16`)**:
+  Maintains a dedicated `RenderTarget`, `displayMaterial` (`opacityNode = uniform(meta.opacity)`), and `displayMesh` (sharing one `PlaneGeometry`) per layer, ordered back-to-front (`layers[0]` at `renderOrder = 1`).
+- **GPU Serialization & Stamp Flushing**:
+  `selectLayer`, `addLayer`, `deleteLayer`, and `reorderLayer` run inside `gpuQueue` and call `await this.flushStampsAsync()` before mutating the active layer, preventing queued stamps from bleeding across layers.
+- **Clear & Disposal**:
+  `clearLayer` clears only the active layer's `RenderTarget`. `deleteLayer` removes `displayMesh` from `canvasGroup` and immediately disposes the deleted layer's `renderTarget` and `displayMaterial`.
+
+---
+
 ## 〰️ StrokeQueue (`sketch-app/src/worker/brush/StrokeQueue.ts`)
 
 `StrokeQueue` performs stroke interpolation and batched GPU rendering using a zero-allocation fixed-length buffer.

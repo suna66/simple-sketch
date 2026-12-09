@@ -12,6 +12,7 @@ export interface BrushCtrlProps {
     color: string;
     gradeIndex: number;
     position?: "left" | "right";
+    onPositionChange?: (nextPosition: "left" | "right") => void;
     onToolChange: (tool: ToolType) => void;
     onColorChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onSizeChange: (nextSize: number, targetTool: ToolType) => void;
@@ -27,14 +28,23 @@ export interface BrushCtrlProps {
  * Left/right dockable floating side panel containing brush material, size, undo/redo, and clear controls.
  */
 export default function BrushCtrl(prop: BrushCtrlProps) {
-    const [position, setPosition] = useState<string>(prop.position ?? "left");
+    const [internalPosition, setInternalPosition] = useState<"left" | "right">(
+        prop.position ?? "left",
+    );
+    const position = prop.onPositionChange
+        ? (prop.position ?? "left")
+        : internalPosition;
 
     /**
      * Toggles the panel docking side between left and right.
      */
-    const handleChangePosition = (currentPosition: string) => {
+    const handleChangePosition = (currentPosition: "left" | "right") => {
         const nextPosition = currentPosition === "left" ? "right" : "left";
-        setPosition(nextPosition);
+        if (prop.onPositionChange) {
+            prop.onPositionChange(nextPosition);
+        } else {
+            setInternalPosition(nextPosition);
+        }
     };
 
     return (

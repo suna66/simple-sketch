@@ -20,7 +20,7 @@ test.describe("OPFS Autosave, Restore, and Project Management", () => {
         await gradeButton.click();
         await expect(gradeButton).toHaveText("2B");
 
-        const sizeSlider = page.locator('input[type="range"]');
+        const sizeSlider = page.locator('input[type="range"]').first();
         await sizeSlider.fill("28");
         await sizeSlider.blur();
 

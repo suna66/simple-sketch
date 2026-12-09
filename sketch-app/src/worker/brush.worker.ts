@@ -2,6 +2,7 @@ import { BrushEngine } from "./brush/BrushEngine";
 import type { WorkerInMessage } from "./brush/types";
 
 export type {
+    LayerMeta,
     PaperType,
     PencilGrade,
     ProjectSummary,
@@ -98,6 +99,24 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
             break;
         case "deleteProject":
             engine.deleteProject(msg.projectId);
+            break;
+        case "addLayer":
+            engine.addLayer();
+            break;
+        case "deleteLayer":
+            engine.deleteLayer(msg.layerId);
+            break;
+        case "selectLayer":
+            engine.selectLayer(msg.layerId);
+            break;
+        case "reorderLayer":
+            engine.reorderLayer(msg.layerId, msg.toIndex);
+            break;
+        case "setLayerOpacity":
+            engine.setLayerOpacity(msg.layerId, msg.opacity);
+            break;
+        case "setLayerVisible":
+            engine.setLayerVisible(msg.layerId, msg.visible);
             break;
         case "dispose":
             engine.dispose();

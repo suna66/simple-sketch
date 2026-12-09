@@ -1,7 +1,9 @@
 import * as THREE from "three/webgpu";
 import { writePsd } from "ag-psd";
 import {
+    MAX_LAYERS,
     PENCIL_GRADE_LIST,
+    type LayerMeta,
     type PaperType,
     type PencilGrade,
     type ProjectSummary,
@@ -16,7 +18,8 @@ import {
 } from "./utility";
 
 const MAGIC = 0x48434b53; // "SKCH"
-const FORMAT_VERSION = 1;
+const FORMAT_VERSION_V1 = 1;
+const FORMAT_VERSION = 2;
 const HEADER_SIZE = 12;
 const PROJECTS_DIR = "simple-sketch";
 const STATE_FILE = "state.json";
@@ -35,103 +38,114 @@ export interface AutosaveMetadata {
     eraserSize: number;
     paperType?: PaperType;
     pencilGrade?: PencilGrade;
+    layers?: LayerMeta[];
+    activeLayerId?: string;
     savedAt: number;
+}
+
+export interface LayerPixelInput {
+    meta: LayerMeta;
+    renderTarget: THREE.RenderTarget;
+}
+
+export interface LoadedLayerData {
+    meta: LayerMeta;
+    rgba: Uint8Array;
 }
 
 export interface LoadedProjectData {
     metadata: AutosaveMetadata;
-    rgba: Uint8Array;
+    layers: LoadedLayerData[];
 }
 
 /**
- * Exports the drawing layer render target as a PNG Blob, optionally composited over paper.
+ * Reads an upright RGBA8 buffer from a RenderTarget, normalizing WebGL Y-flip.
+ */
+async function readRenderTargetRgba(
+    renderer: THREE.WebGPURenderer,
+    target: THREE.RenderTarget,
+    width: number,
+    height: number,
+): Promise<Uint8Array> {
+    const raw = await renderer.readRenderTargetPixelsAsync(
+        target,
+        0,
+        0,
+        width,
+        height,
+    );
+    const rgba = new Uint8Array(
+        raw.buffer,
+        raw.byteOffset,
+        width * height * 4,
+    ).slice();
+
+    if (
+        "isWebGLBackend" in renderer.backend &&
+        Boolean(renderer.backend.isWebGLBackend)
+    ) {
+        flipRowsInPlace(rgba, width, height);
+    }
+    return rgba;
+}
+
+/**
+ * Exports all visible layers composited as a PNG Blob, optionally over paper.
  */
 export async function exportAsPNG(
     renderer: THREE.WebGPURenderer,
-    layerTarget: THREE.RenderTarget,
+    layers: readonly LayerPixelInput[],
     canvasWidth: number,
     canvasHeight: number,
     includePaper: boolean,
 ): Promise<Blob | null> {
-    const rawPixels = await renderer.readRenderTargetPixelsAsync(
-        layerTarget,
-        0,
-        0,
-        canvasWidth,
-        canvasHeight,
-    );
-
     const exportCanvas = new OffscreenCanvas(canvasWidth, canvasHeight);
     const ctx = exportCanvas.getContext("2d");
     if (!ctx) return null;
 
-    const imageData = ctx.createImageData(canvasWidth, canvasHeight);
-    const srcPixels = new Uint8ClampedArray(
-        rawPixels.buffer,
-        rawPixels.byteOffset,
-        canvasWidth * canvasHeight * 4,
-    );
-    imageData.data.set(srcPixels);
-
-    if (
-        "isWebGLBackend" in renderer.backend &&
-        renderer.backend.isWebGLBackend
-    ) {
-        const rgba = imageData.data;
-        const rowBytes = canvasWidth * 4;
-        const tempRow = new Uint8ClampedArray(rowBytes);
-        for (let y = 0; y < Math.floor(canvasHeight / 2); y++) {
-            const topOffset = y * rowBytes;
-            const bottomOffset = (canvasHeight - 1 - y) * rowBytes;
-            tempRow.set(rgba.subarray(topOffset, topOffset + rowBytes));
-            rgba.copyWithin(topOffset, bottomOffset, bottomOffset + rowBytes);
-            rgba.set(tempRow, bottomOffset);
-        }
-    }
-
-    ctx.putImageData(imageData, 0, 0);
-
     if (includePaper) {
-        ctx.globalCompositeOperation = "destination-over";
         ctx.fillStyle = "#f8f7f3";
         ctx.fillRect(0, 0, canvasWidth, canvasHeight);
     }
 
-    const blob = await exportCanvas.convertToBlob({ type: "image/png" });
-    return blob;
+    const scratchCanvas = new OffscreenCanvas(canvasWidth, canvasHeight);
+    const scratchCtx = scratchCanvas.getContext("2d");
+    if (!scratchCtx) return null;
+
+    for (const layer of layers) {
+        if (!layer.meta.visible || layer.meta.opacity <= 0) {
+            continue;
+        }
+        const rgba = await readRenderTargetRgba(
+            renderer,
+            layer.renderTarget,
+            canvasWidth,
+            canvasHeight,
+        );
+        const imageData = scratchCtx.createImageData(canvasWidth, canvasHeight);
+        imageData.data.set(rgba);
+        scratchCtx.putImageData(imageData, 0, 0);
+
+        ctx.globalAlpha = layer.meta.opacity;
+        ctx.drawImage(scratchCanvas, 0, 0);
+    }
+    ctx.globalAlpha = 1.0;
+
+    return exportCanvas.convertToBlob({ type: "image/png" });
 }
 
 /**
- * Exports the drawing layer render target as a multi-layer PSD Blob (Paper + Sketch).
+ * Exports all layers as a multi-layer PSD Blob (Paper + each layer back-to-front).
  */
 export async function exportAsPSD(
     renderer: THREE.WebGPURenderer,
-    layerTarget: THREE.RenderTarget,
+    layers: readonly LayerPixelInput[],
     canvasWidth: number,
     canvasHeight: number,
 ): Promise<Blob | null> {
-    const rawPixels = await renderer.readRenderTargetPixelsAsync(
-        layerTarget,
-        0,
-        0,
-        canvasWidth,
-        canvasHeight,
-    );
-
-    const exportCanvas = new OffscreenCanvas(canvasWidth, canvasHeight);
-    const ctx = exportCanvas.getContext("2d");
-    if (!ctx) return null;
-
-    const imageData = ctx.createImageData(canvasWidth, canvasHeight);
-    const srcPixels = new Uint8ClampedArray(
-        rawPixels.buffer,
-        rawPixels.byteOffset,
-        canvasWidth * canvasHeight * 4,
-    );
-    imageData.data.set(srcPixels);
-
     const paperCanvas = new OffscreenCanvas(canvasWidth, canvasHeight);
-    const paperCtx = paperCanvas.getContext("2d")!;
+    const paperCtx = paperCanvas.getContext("2d");
+    if (!paperCtx) return null;
     paperCtx.fillStyle = "#f8f7f3";
     paperCtx.fillRect(0, 0, canvasWidth, canvasHeight);
     const paperImageData = paperCtx.getImageData(
@@ -141,33 +155,59 @@ export async function exportAsPSD(
         canvasHeight,
     );
 
+    const children: Array<{
+        name: string;
+        opacity?: number;
+        hidden?: boolean;
+        blendMode?: "normal";
+        imageData: ImageData;
+    }> = [
+        {
+            name: "Paper",
+            imageData: paperImageData,
+        },
+    ];
+
+    for (const layer of layers) {
+        const rgba = await readRenderTargetRgba(
+            renderer,
+            layer.renderTarget,
+            canvasWidth,
+            canvasHeight,
+        );
+        const imageData = new ImageData(
+            new Uint8ClampedArray(rgba),
+            canvasWidth,
+            canvasHeight,
+        );
+        children.push({
+            name: layer.meta.name,
+            opacity: layer.meta.opacity,
+            hidden: !layer.meta.visible,
+            blendMode: "normal",
+            imageData,
+        });
+    }
+
     // Generate a multi-layer PSD compatible with Clip Studio Paint
     const psdBuffer = writePsd({
         width: canvasWidth,
         height: canvasHeight,
-        children: [
-            {
-                name: "Paper",
-                imageData: paperImageData,
-            },
-            {
-                name: "Sketch",
-                opacity: 1,
-                blendMode: "normal",
-                imageData: imageData,
-            },
-        ],
+        children,
     });
 
-    const blob = new Blob([psdBuffer], { type: "application/octet-stream" });
-    return blob;
+    return new Blob([psdBuffer], { type: "application/octet-stream" });
 }
 
 /**
- * Generates a lightweight downscaled WebP thumbnail Blob composited over the default paper background.
+ * Generates a lightweight downscaled WebP thumbnail Blob compositing all visible layers over paper.
  */
 export async function createThumbnailBlob(
-    rgba: Uint8Array,
+    layers: ReadonlyArray<{
+        rgba: Uint8Array;
+        opacity: number;
+        visible: boolean;
+    }>,
     docWidth: number,
     docHeight: number,
     maxSide = THUMB_MAX_SIDE,
@@ -182,35 +222,36 @@ export async function createThumbnailBlob(
     thumbCtx.fillStyle = "#f8f7f3";
     thumbCtx.fillRect(0, 0, thumbW, thumbH);
 
-    // Avoid allocating a full-size intermediate OffscreenCanvas when createImageBitmap is available.
-    const clamped = new Uint8ClampedArray(
-        rgba.buffer,
-        rgba.byteOffset,
-        docWidth * docHeight * 4,
-    );
-    const imageData = new ImageData(
-        new Uint8ClampedArray(clamped),
-        docWidth,
-        docHeight,
-    );
-
-    if (typeof createImageBitmap === "function") {
-        const bitmap = await createImageBitmap(imageData, {
-            resizeWidth: thumbW,
-            resizeHeight: thumbH,
-            resizeQuality: "medium",
-        });
-        try {
-            thumbCtx.drawImage(bitmap, 0, 0, thumbW, thumbH);
-        } finally {
-            bitmap.close();
+    for (const layer of layers) {
+        if (!layer.visible || layer.opacity <= 0) {
+            continue;
         }
-    } else {
-        const fullCanvas = new OffscreenCanvas(docWidth, docHeight);
-        const fullCtx = fullCanvas.getContext("2d")!;
-        fullCtx.putImageData(imageData, 0, 0);
-        thumbCtx.drawImage(fullCanvas, 0, 0, thumbW, thumbH);
+        const imageData = new ImageData(
+            new Uint8ClampedArray(layer.rgba),
+            docWidth,
+            docHeight,
+        );
+        thumbCtx.globalAlpha = layer.opacity;
+
+        if (typeof createImageBitmap === "function") {
+            const bitmap = await createImageBitmap(imageData, {
+                resizeWidth: thumbW,
+                resizeHeight: thumbH,
+                resizeQuality: "medium",
+            });
+            try {
+                thumbCtx.drawImage(bitmap, 0, 0, thumbW, thumbH);
+            } finally {
+                bitmap.close();
+            }
+        } else {
+            const fullCanvas = new OffscreenCanvas(docWidth, docHeight);
+            const fullCtx = fullCanvas.getContext("2d")!;
+            fullCtx.putImageData(imageData, 0, 0);
+            thumbCtx.drawImage(fullCanvas, 0, 0, thumbW, thumbH);
+        }
     }
+    thumbCtx.globalAlpha = 1.0;
 
     return thumbCanvas.convertToBlob({ type: "image/webp", quality });
 }
@@ -237,6 +278,22 @@ async function getProjectsDirectory(
 }
 
 /**
+ * Validates that an unknown value is a valid LayerMeta entry.
+ */
+function isValidLayerMeta(value: unknown): value is LayerMeta {
+    if (typeof value !== "object" || value === null) return false;
+    const obj = value as Record<string, unknown>;
+    return (
+        typeof obj.id === "string" &&
+        obj.id.length > 0 &&
+        typeof obj.name === "string" &&
+        typeof obj.opacity === "number" &&
+        Number.isFinite(obj.opacity) &&
+        typeof obj.visible === "boolean"
+    );
+}
+
+/**
  * Validates that an unknown parsed JSON object conforms to AutosaveMetadata.
  */
 function isValidAutosaveMetadata(value: unknown): value is AutosaveMetadata {
@@ -251,6 +308,15 @@ function isValidAutosaveMetadata(value: unknown): value is AutosaveMetadata {
         obj.pencilGrade === undefined ||
         (typeof obj.pencilGrade === "string" &&
             (PENCIL_GRADE_LIST as readonly string[]).includes(obj.pencilGrade));
+    const validLayers =
+        obj.layers === undefined ||
+        (Array.isArray(obj.layers) &&
+            obj.layers.length > 0 &&
+            obj.layers.length <= MAX_LAYERS &&
+            obj.layers.every(isValidLayerMeta));
+    const validActiveLayerId =
+        obj.activeLayerId === undefined ||
+        typeof obj.activeLayerId === "string";
 
     return (
         typeof obj.projectId === "string" &&
@@ -264,16 +330,20 @@ function isValidAutosaveMetadata(value: unknown): value is AutosaveMetadata {
         typeof obj.eraserSize === "number" &&
         typeof obj.savedAt === "number" &&
         validPaper &&
-        validGrade
+        validGrade &&
+        validLayers &&
+        validActiveLayerId
     );
 }
 
 /**
  * Parses and validates the header and metadata JSON from a data.bin ArrayBuffer.
  */
-function parseDataHeader(
-    buffer: ArrayBuffer,
-): { metadata: AutosaveMetadata; pixelDataOffset: number } | null {
+function parseDataHeader(buffer: ArrayBuffer): {
+    version: number;
+    metadata: AutosaveMetadata;
+    pixelDataOffset: number;
+} | null {
     if (buffer.byteLength < HEADER_SIZE) return null;
 
     const view = new DataView(buffer);
@@ -281,7 +351,12 @@ function parseDataHeader(
     const version = view.getUint32(4, true);
     const metaLen = view.getUint32(8, true);
 
-    if (magic !== MAGIC || version !== FORMAT_VERSION) return null;
+    if (
+        magic !== MAGIC ||
+        (version !== FORMAT_VERSION_V1 && version !== FORMAT_VERSION)
+    ) {
+        return null;
+    }
 
     const paddedMetaLen = (metaLen + 3) & ~3;
     const pixelDataOffset = HEADER_SIZE + paddedMetaLen;
@@ -291,48 +366,51 @@ function parseDataHeader(
         const metaBytes = new Uint8Array(buffer, HEADER_SIZE, metaLen);
         const parsed: unknown = JSON.parse(new TextDecoder().decode(metaBytes));
         if (!isValidAutosaveMetadata(parsed)) return null;
-        return { metadata: parsed, pixelDataOffset };
+        return { version, metadata: parsed, pixelDataOffset };
     } catch {
         return null;
     }
 }
 
 /**
- * Serializes the active layer pixels, metadata, and optional thumbnail into OPFS under the project directory.
+ * Serializes all layers, metadata, and optional thumbnail into OPFS (FORMAT_VERSION = 2).
  * @returns True if the save succeeded, false otherwise.
  */
 export async function saveData(
     name: string,
     renderer: THREE.WebGPURenderer,
-    layerTarget: THREE.RenderTarget,
+    layers: readonly LayerPixelInput[],
     metadata: AutosaveMetadata,
     includeThumbnail = false,
 ): Promise<boolean> {
     try {
         const { docWidth, docHeight } = metadata;
 
-        const raw = await renderer.readRenderTargetPixelsAsync(
-            layerTarget,
-            0,
-            0,
-            docWidth,
-            docHeight,
-        );
-        const isWebGLBackend =
-            "isWebGLBackend" in renderer.backend &&
-            Boolean(renderer.backend.isWebGLBackend);
-        const rgba = new Uint8Array(
-            raw.buffer,
-            raw.byteOffset,
-            docWidth * docHeight * 4,
-        );
-        if (isWebGLBackend) {
-            flipRowsInPlace(rgba, docWidth, docHeight);
+        const layerInputs: Array<{
+            rgba: Uint8Array;
+            opacity: number;
+            visible: boolean;
+            rle: Uint32Array;
+        }> = [];
+        for (const layer of layers) {
+            const rgba = await readRenderTargetRgba(
+                renderer,
+                layer.renderTarget,
+                docWidth,
+                docHeight,
+            );
+            const rle = compressRgbaRle(rgba);
+            layerInputs.push({
+                rgba,
+                opacity: layer.meta.opacity,
+                visible: layer.meta.visible,
+                rle,
+            });
         }
 
         const thumbBlob = includeThumbnail
             ? await createThumbnailBlob(
-                  rgba,
+                  layerInputs,
                   docWidth,
                   docHeight,
                   THUMB_MAX_SIDE,
@@ -340,12 +418,15 @@ export async function saveData(
               )
             : null;
 
-        const rleData = compressRgbaRle(rgba);
         const metaBytes = new TextEncoder().encode(JSON.stringify(metadata));
-        // Pad to a 4-byte boundary to preserve Uint32Array alignment
         const paddedMetaLen = (metaBytes.byteLength + 3) & ~3;
-        const totalBytes = HEADER_SIZE + paddedMetaLen + rleData.byteLength;
 
+        let layersPayloadBytes = 4; // layerCount (Uint32)
+        for (const item of layerInputs) {
+            layersPayloadBytes += 4 + ((item.rle.byteLength + 3) & ~3);
+        }
+
+        const totalBytes = HEADER_SIZE + paddedMetaLen + layersPayloadBytes;
         const fileBuffer = new ArrayBuffer(totalBytes);
         const view = new DataView(fileBuffer);
         view.setUint32(0, MAGIC, true);
@@ -355,11 +436,24 @@ export async function saveData(
         new Uint8Array(fileBuffer, HEADER_SIZE, metaBytes.byteLength).set(
             metaBytes,
         );
-        new Uint8Array(
-            fileBuffer,
-            HEADER_SIZE + paddedMetaLen,
-            rleData.byteLength,
-        ).set(new Uint8Array(rleData.buffer));
+
+        let offset = HEADER_SIZE + paddedMetaLen;
+        view.setUint32(offset, layerInputs.length, true);
+        offset += 4;
+
+        for (const item of layerInputs) {
+            const rleByteLen = item.rle.byteLength;
+            view.setUint32(offset, rleByteLen, true);
+            offset += 4;
+            new Uint8Array(fileBuffer, offset, rleByteLen).set(
+                new Uint8Array(
+                    item.rle.buffer,
+                    item.rle.byteOffset,
+                    rleByteLen,
+                ),
+            );
+            offset += (rleByteLen + 3) & ~3;
+        }
 
         const projectsDir = await getProjectsDirectory(true);
         if (!projectsDir) return false;
@@ -380,8 +474,8 @@ export async function saveData(
 }
 
 /**
- * Loads and decodes a saved project (metadata and RGBA pixel buffer) from OPFS.
- * Returns null safely if the project does not exist or its binary data is corrupted.
+ * Loads and decodes a saved project (metadata and per-layer RGBA buffers) from OPFS.
+ * Supports both FORMAT_VERSION = 1 (single layer) and FORMAT_VERSION = 2 (multi-layer).
  */
 export async function loadData(
     name: string,
@@ -409,23 +503,88 @@ export async function loadData(
             return null;
         }
 
-        const { metadata, pixelDataOffset } = header;
-        const rleByteLength = buffer.byteLength - pixelDataOffset;
-        if ((rleByteLength & 3) !== 0) {
-            console.warn("[OPFS] Invalid RLE payload alignment:", name);
+        const { version, metadata, pixelDataOffset } = header;
+        const pixelCount = metadata.docWidth * metadata.docHeight;
+
+        if (version === FORMAT_VERSION_V1) {
+            const rleByteLength = buffer.byteLength - pixelDataOffset;
+            if ((rleByteLength & 3) !== 0) {
+                console.warn("[OPFS] Invalid RLE payload alignment:", name);
+                return null;
+            }
+            const rleData = new Uint32Array(
+                buffer,
+                pixelDataOffset,
+                rleByteLength >>> 2,
+            );
+            const rgba = decodeRgba(
+                { encoding: "rle32", data: rleData },
+                pixelCount,
+            );
+            return {
+                metadata,
+                layers: [
+                    {
+                        meta: {
+                            id: "layer_1",
+                            name: "Layer 1",
+                            opacity: 1.0,
+                            visible: true,
+                        },
+                        rgba,
+                    },
+                ],
+            };
+        }
+
+        // FORMAT_VERSION = 2
+        const view = new DataView(buffer);
+        let offset = pixelDataOffset;
+        if (offset + 4 > buffer.byteLength) return null;
+        const layerCount = view.getUint32(offset, true);
+        offset += 4;
+
+        if (
+            layerCount === 0 ||
+            layerCount > MAX_LAYERS ||
+            !metadata.layers ||
+            metadata.layers.length !== layerCount
+        ) {
+            console.warn("[OPFS] Invalid v2 layer count:", name);
             return null;
         }
 
-        const rleData = new Uint32Array(
-            buffer,
-            pixelDataOffset,
-            rleByteLength >>> 2,
-        );
-        const rgba = decodeRgba(
-            { encoding: "rle32", data: rleData },
-            metadata.docWidth * metadata.docHeight,
-        );
-        return { metadata, rgba };
+        const layers: LoadedLayerData[] = [];
+        for (let i = 0; i < layerCount; i++) {
+            if (offset + 4 > buffer.byteLength) return null;
+            const rleByteLength = view.getUint32(offset, true);
+            offset += 4;
+
+            if (
+                (rleByteLength & 3) !== 0 ||
+                offset + rleByteLength > buffer.byteLength
+            ) {
+                console.warn("[OPFS] Invalid v2 layer payload:", name);
+                return null;
+            }
+
+            const rleData = new Uint32Array(
+                buffer,
+                offset,
+                rleByteLength >>> 2,
+            );
+            const rgba = decodeRgba(
+                { encoding: "rle32", data: rleData },
+                pixelCount,
+            );
+            layers.push({
+                meta: metadata.layers[i],
+                rgba,
+            });
+            offset += (rleByteLength + 3) & ~3;
+        }
+
+        return { metadata, layers };
     } catch (err: unknown) {
         console.warn("[OPFS] Failed to load project:", name, err);
         return null;
@@ -458,7 +617,12 @@ async function readProjectMetadataOnly(
     const version = view.getUint32(4, true);
     const metaLen = view.getUint32(8, true);
 
-    if (magic !== MAGIC || version !== FORMAT_VERSION) return null;
+    if (
+        magic !== MAGIC ||
+        (version !== FORMAT_VERSION_V1 && version !== FORMAT_VERSION)
+    ) {
+        return null;
+    }
     if (HEADER_SIZE + metaLen > file.size) return null;
 
     try {

@@ -16,7 +16,6 @@ test.describe("Canvas View Controls (Zoom, Rotate, Flip, Reset, Wheel)", () => {
         const rotateRightButton = page.locator(
             'button[title="Rotate Right(R)"]',
         );
-        const resetButton = page.locator('button[title="Reset View (0)"]');
 
         const zoomReadout = page.locator("span", { hasText: /^\d+%$/ }).first();
         const angleReadout = page
@@ -54,9 +53,14 @@ test.describe("Canvas View Controls (Zoom, Rotate, Flip, Reset, Wheel)", () => {
         await flipButton.click();
         await expect(flipButton).toHaveClass(/\bbg-sky-600\b/);
 
-        // Reset restores zoom to 100%, rotation to 0°, and clears flip.
+        // Reset view button is removed from toolbar; keyboard shortcut '0' remains active.
+        await expect(
+            page.locator('button[title="Reset View (0)"]'),
+        ).toHaveCount(0);
+
+        // Rotate right, then reset via '0' shortcut.
         await rotateRightButton.click();
-        await resetButton.click();
+        await page.keyboard.press("0");
         await expect(zoomReadout).toHaveText("100%");
         await expect(angleReadout).toHaveText("0°");
         await expect(flipButton).not.toHaveClass(/\bbg-sky-600\b/);

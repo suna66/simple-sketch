@@ -28,19 +28,21 @@ flowchart TB
     subgraph WorkerThread ["Web Worker Thread (brush.worker.ts)"]
         Dispatch["onmessage Dispatcher"]
         Engine["BrushEngine"]
+        LM["LayerManager (Planned: layers[])"]
         GPUQ["gpuQueue (Serialized Promise Chain)"]
         VT["ViewTransformController"]
         SQ["StrokeQueue (Max 8192 Stamps)"]
         THM["TileHistoryManager (256x256 Diffs)"]
         Renderer["WebGPURenderer (OffscreenCanvas)"]
-        LayerRT["layerTarget (RenderTarget 1200x1697)"]
+        LayerRT["layerTarget / per-layer RenderTargets (1200x1697)"]
         ShadowRT["shadowTarget (Pre-stroke Snapshot)"]
     end
 
     CanvasDOM -- "transferControlToOffscreen()" --> Renderer
     Input -- "postMessage (Transferable Float32Array)" --> Dispatch
-    UI -- "postMessage (setTool/setColor/zoomAt/undo, etc.)" --> Dispatch
+    UI -- "postMessage (setTool/setColor/zoomAt/undo/layer ops, etc.)" --> Dispatch
     Dispatch --> Engine
+    Engine --> LM
     Engine --> GPUQ
     Engine --> VT
     GPUQ --> SQ
@@ -49,7 +51,7 @@ flowchart TB
     THM <--> ShadowRT
     THM <--> LayerRT
     Renderer -- "setAnimationLoop (renders when isDisplayDirty)" --> CanvasDOM
-    Engine -- "viewChanged / historyChanged / exportedBlob" --> UI
+    Engine -- "viewChanged / historyChanged / layersChanged / exportedBlob" --> UI
 ```
 
 ---
@@ -86,7 +88,8 @@ sequenceDiagram
 ### 2. Display Pipeline (Viewport Presentation)
 - **Target**: `null` (`OffscreenCanvas` surface)
 - **Camera**: `displayCamera` (`OrthographicCamera(0, viewWidth, 0, viewHeight, -1, 1)`)
-- **Scene Graph**: `canvasGroup` holds `paperPlane` (`z = -0.1`) and `layerPlane` (`z = 0`), transformed by `ViewTransformController` (`sketch-app/src/worker/brush/BrushEngine.ts:138-167`).
+- **Scene Graph**: `canvasGroup` holds `paperPlane` (`z = -0.1`, `renderOrder = 0`) and drawing layer planes, transformed by `ViewTransformController` (`sketch-app/src/worker/brush/BrushEngine.ts:138-167`).
+  - *Multi-Layer Design (Planned / `docs/.spec/layer-support.md`)*: Replaces the single `layerPlane` with per-layer `displayMesh` instances managed by `LayerManager` (`renderOrder = index + 1`, `opacityNode = uniform(meta.opacity)`, `visible` toggle), alpha-blended back-to-front.
 - **On-Demand Redraw**: `renderer.render(displayScene, displayCamera)` only executes when `isDisplayDirty` is `true` (`sketch-app/src/worker/brush/BrushEngine.ts:446-455`).
 
 ---

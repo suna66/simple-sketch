@@ -76,6 +76,7 @@ graph LR
     Floating --> Clear["Clear Canvas (IoReload)"]
 
     Overlay["右上オーバーレイ"] --> Toast["Toast (Saved / Failed to save)"]
+    LayerUI["LayerPanel (Planned: 原則右側 / BrushCtrl右配置時は左側)"] --> LayerList["追加(+) / 透明度 / 逆順リスト(表示・↑↓・削除)"]
 ```
 
 | コンポーネント | 機能・特記事項 | ソース参照 |
@@ -83,6 +84,7 @@ graph LR
 | `Projects` | 上部ツールバー最左端のボタンからモーダルを開き、`New Canvas`、サムネイル付き一覧（`Current` バッジ）、切替、2 段階削除確認（`Delete?`）を提供。Blob URL は確実に `revokeObjectURL` | `sketch-app/src/components/toolbar/Projects.tsx` |
 | `Toast` | 画面右上（`top-16 right-4`）の操作透過英語トースト（`Saved` / `Failed to save`、`1.8s` フェード表示） | `sketch-app/src/components/common/Toast.tsx` |
 | `BrushCtrl` | 画面左右端（`left-5` / `right-5`・垂直中央）に配置を切り替えられるフローティングパネル。`BrushMaterial` / `BrushSize` / `Undo` / Clear Canvas（`IoReload`）を集約 | `sketch-app/src/components/brush-panel/BrushCtrl.tsx` |
+| `LayerPanel` *(設計中・未実装)* | 原則右側に固定配置される折りたたみ可能なレイヤー管理パネル。`BrushCtrl` が右側へ移動した場合は自動で**左側**に配置し干渉を回避。追加 (`+`、上限 16)、アクティブ透明度スライダー (`0–100%`)、逆順リスト（選択・目アイコンによる表示/非表示切替・`↑`/`↓` 順番入替・削除、最低 1 枚維持）を提供 | `docs/.spec/layer-support.md` |
 | `BrushMaterial` | 制御化された鉛筆 (`B`) / 消しゴム (`E`) トグル、鉛筆硬度循環ボタン（`HB` → `B` → `2B` → `4B` → `H` → `2H`）、カラーピッカー（OPFS 復元値と同期） | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` |
 | `BrushSize` | `BrushCtrl` 内の縦型レンジスライダー（`range-vertical`、UI 上 `1–100px`、キーボード `[` / `]` では `1–200px` まで変更可能） | `sketch-app/src/components/brush-panel/BrushSize.tsx` |
 | `ViewMenu` | `md` 未満（`md:hidden`）の狭幅ビューポート向けに `Zoom` / `Rotate` / `Flip` / `ZoomReset` をポップオーバーへ集約 | `sketch-app/src/components/toolbar/ViewMenu.tsx` |

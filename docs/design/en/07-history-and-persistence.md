@@ -40,6 +40,8 @@ sequenceDiagram
    Decodes each tile with `decodeRgba()`, uploads it to a temporary `THREE.DataTexture`, blits it onto `target` with `NoBlending`, and immediately disposes the texture.
 4. **Stroke Cancellation (`revertStroke`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts:307-335`)
    Triggered by `cancelStroke` (e.g. when a 2-finger gesture interrupts drawing): awaits `strokeReady`, copies `shadowTarget` back onto `activeLayerTarget` via `copyFullTarget()`, and clears stroke state without recording an undo entry.
+5. **Multi-Layer Support *(Planned / Not Yet Implemented)*** (`docs/.spec/layer-support.md`)
+   Because `PixelPatchCommand` already stores `layerId`, resolving `getLayerTarget(layerId)` via `LayerManager` enables cross-layer Undo/Redo. When a layer is deleted, `removeLayerHistory(layerId)` purges its entries from both undo and redo stacks and recalculates `historyBytes`.
 
 ---
 
@@ -59,8 +61,10 @@ sequenceDiagram
 ### 1. PNG / PSD Export
 - **`exportAsPNG`** (`sketch-app/src/worker/storage/dataFile.ts`):
   Reads pixels via `renderer.readRenderTargetPixelsAsync()` (flipping rows on WebGL backends) and composites `#f8f7f3` paper via `destination-over` when `includePaper` is true.
+  - *Multi-Layer Design (Planned)*: Composites all `visible && opacity > 0` layers back-to-front using `globalAlpha = layer.opacity`.
 - **`exportAsPSD`** (`sketch-app/src/worker/storage/dataFile.ts`):
   Generates a Clip Studio Paint-compatible two-layer PSD (`Paper` `#f8f7f3` + `Sketch`) using `ag-psd`'s `writePsd()`.
+  - *Multi-Layer Design (Planned)*: Emits `Paper` followed by all layers back-to-front with `name`, `opacity`, `hidden: !visible`, and `imageData`.
 
 ### 2. OPFS Autosave, Restore & Multi-Project Persistence
 `dataFile.ts` and `BrushEngine.ts` implement full OPFS persistence under `simple-sketch/`:
@@ -81,11 +85,14 @@ OPFS root/
 ```text
 data.bin Binary Layout (Little Endian):
 +0x00 (4B) : Magic = 0x48434B53 ("SKCH")
-+0x04 (4B) : Format Version = 1
++0x04 (4B) : Format Version = 1 (Current) / 2 (Multi-Layer Planned)
 +0x08 (4B) : Metadata JSON byte length (N)
-+0x0C (N B padded to 4B) : UTF-8 JSON (AutosaveMetadata: includes paperType & pencilGrade)
-+...       : RLE32-compressed RGBA pixel data via compressRgbaRle()
++0x0C (N B padded to 4B) : UTF-8 JSON (AutosaveMetadata: includes paperType & pencilGrade; v2 adds layers[] & activeLayerId)
++...       : [v1] RLE32-compressed RGBA pixel data via compressRgbaRle()
+             [v2] Layer Count (Uint32) + per-layer RLE32 byte length (Uint32) + 4B-aligned RLE32 data
 ```
+
+> **Note (v1 → v2 Backward Compatibility)**: Once multi-layer is implemented, `version === 1` files are loaded as a single `"Layer 1"` (`opacity: 1.0`, `visible: true`), and thumbnails composite all visible layers with opacity back-to-front.
 
 ---
 
