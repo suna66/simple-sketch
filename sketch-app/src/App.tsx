@@ -5,7 +5,7 @@ import ThreeView from "./components/canvas/ThreeView"
  */
 function App() {
   return (
-    <div className="w-screen h-screen bg-black scroll-none">
+    <div className="w-screen h-screen bg-black overflow-hidden">
         <ThreeView />
     </div>
   )
