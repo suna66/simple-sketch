@@ -17,7 +17,7 @@ UI スレッドのブロッキングを防ぎ低遅延な描画を実現する�
 | **ビュー操作** | 起動時の画面高さフィット自動ズーム、カーソル中心ズーム、パン（`Space` + ドラッグ / 中ボタン / 2本指）、15°単位回転、水平反転、リセット | `sketch-app/src/worker/brush/ViewTransformController.ts:8-192` |
 | **履歴管理** | `256×256` タイル差分 + RLE 圧縮によるメモリ効率の高い Undo / Redo（最大50手 / 256MiB）と `revertStroke()` による即座のストローク取消 | `sketch-app/src/worker/brush/TileHistoryManager.ts:10-335` |
 | **OPFS 自動保存・プロジェクト** | 1.5秒デバウンス自動保存（`visibilitychange` / `pagehide` 即時保存）、起動時自動復元（`state.json`）、`160px` 間引きサムネイル、`Projects` モーダル、右上 `Saved` トースト | `sketch-app/src/worker/storage/dataFile.ts`, `sketch-app/src/components/toolbar/Projects.tsx` |
-| **マルチレイヤー *(設計仕様・未実装)*** | 最大 16 枚の透明レイヤー管理（追加・選択・削除・順番入替・表示/非表示切替・不透明度調整）、`LayerPanel`、OPFS v2 永続化 | `docs/.spec/layer-support.md` |
+| **マルチレイヤー *(設計仕様・未実装)*** | 最大 16 枚の透明レイヤー管理（追加・選択・削除・順番入替・表示/非表示切替・不透明度調整）、`LayerPanel`、OPFS v2 永続化 | — |
 | **エクスポート** | PNG（用紙・全可視レイヤー合成）およびマルチレイヤー PSD（`Paper` + 各レイヤー）書き出し | `sketch-app/src/worker/storage/dataFile.ts` |
 | **PWA・E2E テスト** | `vite-plugin-pwa` によるオフラインキャッシュと `test/` 配下の Playwright 機能別 E2E テスト | `sketch-app/vite.config.ts:10-42`, `test/specs/` |
 

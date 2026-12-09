@@ -40,7 +40,7 @@ sequenceDiagram
    Decodes each tile with `decodeRgba()`, uploads it to a temporary `THREE.DataTexture`, blits it onto `target` with `NoBlending`, and immediately disposes the texture.
 4. **Stroke Cancellation (`revertStroke`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts:307-335`)
    Triggered by `cancelStroke` (e.g. when a 2-finger gesture interrupts drawing): awaits `strokeReady`, copies `shadowTarget` back onto `activeLayerTarget` via `copyFullTarget()`, and clears stroke state without recording an undo entry.
-5. **Multi-Layer Support *(Planned / Not Yet Implemented)*** (`docs/.spec/layer-support.md`)
+5. **Multi-Layer Support *(Planned / Not Yet Implemented)***
    Because `PixelPatchCommand` already stores `layerId`, resolving `getLayerTarget(layerId)` via `LayerManager` enables cross-layer Undo/Redo. When a layer is deleted, `removeLayerHistory(layerId)` purges its entries from both undo and redo stacks and recalculates `historyBytes`.
 
 ---

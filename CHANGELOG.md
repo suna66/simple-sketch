@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- 2026-12-09: Remove internal .spec path references from bilingual design docs (docs/design/en, docs/design/ja)
 - 2026-12-09: Convert LayerPanel into top-right round button popup and remove toolbar ZoomReset button (sketch-app/src/components, test/specs)
 - 2026-12-09: Implement multi-layer support, LayerPanel UI, multi-layer PNG/PSD export, and OPFS v2 persistence (sketch-app/src, test/specs/07-layers.spec.ts)
 - 2026-12-09: Add design change history and implementation handoff documents for multi-layer support (docs/design)

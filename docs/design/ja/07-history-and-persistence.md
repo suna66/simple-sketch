@@ -40,7 +40,7 @@ sequenceDiagram
    `decodeRgba()` で展開したタイルピクセルを一時 `THREE.DataTexture` に流し込み、`blitMat`（`NoBlending`）で対象タイルの位置のみへ上書き描画した後、即座に `tileTexture.dispose()` します。
 4. **ストローク取消 (`revertStroke`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts:307-335`)
    Triggered / 2 本指ジェスチャー割り込み等の `cancelStroke` 受信時に呼ばれ、`strokeReady` 完了後に `copyFullTarget()` で `shadowTarget` から `activeLayerTarget` へ即時復元し、Undo 履歴を積まずにストローク状態を解除します。
-5. **マルチレイヤー対応 *(設計中・未実装)*** (`docs/.spec/layer-support.md`)
+5. **マルチレイヤー対応 *(設計中・未実装)***
    `PixelPatchCommand` はすでに `layerId` を保持しているため、`getLayerTarget(layerId)` が `LayerManager` から該当 `RenderTarget` を返すことで複数レイヤーを跨ぐ Undo/Redo に対応します。レイヤー削除時は `removeLayerHistory(layerId)` で対象レイヤーの履歴エントリを両スタックから除外し、`historyBytes` を再計算します。
 
 ---

@@ -19,7 +19,7 @@ Rendering inside the Web Worker is orchestrated by `BrushEngine`, `StrokeQueue`,
 
 ---
 
-## 🗂️ LayerManager *(Planned / Not Yet Implemented)* (`docs/.spec/layer-support.md`)
+## 🗂️ LayerManager *(Planned / Not Yet Implemented)*
 
 > **Note**: The current implementation uses a single layer (`DEFAULT_LAYER_ID = "main"`). The following describes the planned multi-layer architecture.
 

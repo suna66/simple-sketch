@@ -17,7 +17,7 @@ To prevent UI thread blocking and achieve low-latency drawing, **the entire Thre
 | **View Controls** | Startup fit-to-height auto-zoom, cursor-centered zoom, pan (`Space` + drag / middle-click / 2-finger), 15° incremental rotation, horizontal flip, and reset | `sketch-app/src/worker/brush/ViewTransformController.ts:8-192` |
 | **History** | Memory-efficient Undo / Redo using `256×256` dirty tile diffs + RLE compression (up to 50 steps / 256 MiB) and instant `revertStroke()` on cancel | `sketch-app/src/worker/brush/TileHistoryManager.ts:10-335` |
 | **OPFS Autosave & Projects** | Debounced OPFS autosave (`1.5s` idle + `visibilitychange` / `pagehide`), startup auto-restore (`state.json`), throttled `160px` WebP thumbnails, `Projects` modal, and top-right `Saved` toast | `sketch-app/src/worker/storage/dataFile.ts`, `sketch-app/src/components/toolbar/Projects.tsx` |
-| **Multi-Layer *(Planned / Spec)*** | Up to 16 transparent layers (add, select, delete, reorder, visibility toggle, opacity slider), `LayerPanel`, OPFS v2 persistence | `docs/.spec/layer-support.md` |
+| **Multi-Layer *(Planned / Spec)*** | Up to 16 transparent layers (add, select, delete, reorder, visibility toggle, opacity slider), `LayerPanel`, OPFS v2 persistence | — |
 | **Export** | PNG export (composited with paper & visible layers) and multi-layer PSD (`Paper` + layers) export | `sketch-app/src/worker/storage/dataFile.ts` |
 | **PWA & E2E Testing** | Offline asset caching via `vite-plugin-pwa` and Playwright feature-based E2E suite in `test/` | `sketch-app/vite.config.ts:10-42`, `test/specs/` |
 

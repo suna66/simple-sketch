@@ -89,7 +89,7 @@ sequenceDiagram
 - **Target**: `null` (`OffscreenCanvas` surface)
 - **Camera**: `displayCamera` (`OrthographicCamera(0, viewWidth, 0, viewHeight, -1, 1)`)
 - **Scene Graph**: `canvasGroup` holds `paperPlane` (`z = -0.1`, `renderOrder = 0`) and drawing layer planes, transformed by `ViewTransformController` (`sketch-app/src/worker/brush/BrushEngine.ts:138-167`).
-  - *Multi-Layer Design (Planned / `docs/.spec/layer-support.md`)*: Replaces the single `layerPlane` with per-layer `displayMesh` instances managed by `LayerManager` (`renderOrder = index + 1`, `opacityNode = uniform(meta.opacity)`, `visible` toggle), alpha-blended back-to-front.
+  - *Multi-Layer Design (Planned)*: Replaces the single `layerPlane` with per-layer `displayMesh` instances managed by `LayerManager` (`renderOrder = index + 1`, `opacityNode = uniform(meta.opacity)`, `visible` toggle), alpha-blended back-to-front.
 - **On-Demand Redraw**: `renderer.render(displayScene, displayCamera)` only executes when `isDisplayDirty` is `true` (`sketch-app/src/worker/brush/BrushEngine.ts:446-455`).
 
 ---

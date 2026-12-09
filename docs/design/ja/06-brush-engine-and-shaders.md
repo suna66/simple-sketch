@@ -19,7 +19,7 @@ Web Worker 内の描画処理は、`BrushEngine`、`StrokeQueue`、`ViewTransfor
 
 ---
 
-## 🗂️ LayerManager *(設計中・未実装)* (`docs/.spec/layer-support.md`)
+## 🗂️ LayerManager *(設計中・未実装)*
 
 > **注記**: 現行実装は単一レイヤー（`DEFAULT_LAYER_ID = "main"`）です。以下はマルチレイヤー対応時の設計仕様を示します。
 
