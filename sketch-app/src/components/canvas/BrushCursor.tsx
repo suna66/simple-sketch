@@ -8,10 +8,7 @@ export interface BrushCursorProps {
 /**
  * Non-interactive circular brush cursor overlay scaled to the active tool size.
  */
-export const BrushCursor = ({
-    size,
-    ref,
-}: BrushCursorProps) => {
+export const BrushCursor = ({ size, ref }: BrushCursorProps) => {
     return (
         <div
             ref={ref}
@@ -21,13 +18,14 @@ export const BrushCursor = ({
                 top: 0,
                 width: `${size}px`,
                 height: `${size}px`,
-                border: "1px solid rgba(0, 0, 0, 0.8)",
+                border: "1px solid white",
                 borderRadius: "50%",
                 boxSizing: "border-box",
                 pointerEvents: "none",
                 transform: "translate(-50%, -50%)",
                 willChange: "transform",
                 zIndex: 10,
+                mixBlendMode: "difference",
             }}
         />
     );
