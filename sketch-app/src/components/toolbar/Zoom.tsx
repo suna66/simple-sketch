@@ -1,6 +1,3 @@
-import { CiZoomIn } from "react-icons/ci";
-import { CiZoomOut } from "react-icons/ci";
-
 export interface ZoomProps {
     size: number;
     onChange: (size: number) => void;
@@ -11,26 +8,28 @@ export interface ZoomProps {
  */
 export default function Zoom(prop: ZoomProps) {
     return (
-        <>
-            <button
-                type="button"
-                onClick={() => prop.onChange(1 / 1.25)}
-                className="h-10 min-w-9 px-2.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer flex items-center justify-center"
-                title="Zoom out"
-            >
-                <CiZoomOut size={22} />
-            </button>
-            <span className="w-12 text-center text-sm tabular-nums">
+        <div className="input w-fit flex items-center gap-2 select-none">
+            <span className="w-10 text-right tabular-nums">
                 {Math.round(prop.size * 100)}%
             </span>
-            <button
-                type="button"
-                onClick={() => prop.onChange(1.25)}
-                className="h-10 min-w-9 px-2.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer flex items-center justify-center"
-                title="Zoom in"
-            >
-                <CiZoomIn size={22} />
-            </button>
-        </>
+            <div className="flex flex-col">
+                <button
+                    type="button"
+                    onClick={() => prop.onChange(1.25)}
+                    className="leading-none text-[10px] hover:opacity-70"
+                    aria-label="+"
+                >
+                    ▲
+                </button>
+                <button
+                    type="button"
+                    onClick={() => prop.onChange(1 / 1.25)}
+                    className="leading-none text-[10px] hover:opacity-70"
+                    aria-label="-"
+                >
+                    ▼
+                </button>
+            </div>
+        </div>
     );
 }
