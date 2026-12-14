@@ -29,9 +29,12 @@ import { ViewTransformController } from "./ViewTransformController";
 import { TileHistoryManager } from "./TileHistoryManager";
 import { LayerManager } from "./LayerManager";
 import { PaperMaterial } from "../papers/PaperMaterial";
-import PencilMaterial from "../materials/PencilMaterial";
-import EraserMaterial from "../materials/EraserMaterial";
-import TattooDotMaterial from "../materials/TattooDotMaterial";
+import PluginMaterial from "../materials/PluginMaterial";
+import { PluginRegistry } from "../plugins/PluginRegistry";
+import {
+    BUILTIN_BRUSH_PLUGIN_ID,
+    BUILTIN_ERASER_PLUGIN_ID,
+} from "../plugins/types";
 
 /**
  * Formats a Date into a YYYYMMDD_HHmmss timestamp string for export filenames.
@@ -83,8 +86,14 @@ export class BrushEngine {
     private paperMaterial: PaperMaterial | null = null;
     private paperPlaneGeo: THREE.PlaneGeometry | null = null;
 
-    private _materialMap = new Map<ToolType, Material>();
+    private readonly pluginRegistry = new PluginRegistry();
+    private _materialMap = new Map<string, Material>();
     private _currentMaterial: Material | null | undefined = null;
+    private activeBrushPluginId = BUILTIN_BRUSH_PLUGIN_ID;
+    private activeEraserPluginId = BUILTIN_ERASER_PLUGIN_ID;
+    private activePluginId = BUILTIN_BRUSH_PLUGIN_ID;
+    private brushSize = DEFAULT_PENCIL_SIZE;
+    private eraserSize = DEFAULT_ERASER_SIZE;
 
     private viewWidth = 1024;
     private viewHeight = 1024;
@@ -172,16 +181,20 @@ export class BrushEngine {
         this.pressureAttr.setUsage(THREE.DynamicDrawUsage);
         stampGeo.setAttribute("aPressure", this.pressureAttr);
 
-        const pencil = new PencilMaterial(0x222226);
-        const eraser = new EraserMaterial(0);
-        this._materialMap.set("brush", pencil);
-        this._materialMap.set("eraser", eraser);
-        this._currentMaterial = pencil;
+        await this.pluginRegistry.initialize();
+
+        const defaultBrush = await this.getOrCreatePluginMaterial(
+            this.activeBrushPluginId,
+        );
+        if (!defaultBrush) {
+            throw new Error("Built-in brush plugin failed to initialize");
+        }
+        this._currentMaterial = defaultBrush;
         this.strokeQueue.material = this._currentMaterial;
 
         this.stampMesh = new THREE.InstancedMesh(
             stampGeo,
-            pencil.material,
+            defaultBrush.material,
             MAX_STAMPS_PER_FRAME,
         );
         this.stampMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -238,6 +251,7 @@ export class BrushEngine {
         this.isInitialized = true;
         this.postHistoryChanged();
         this.postLayersChanged();
+        this.postPluginsUpdated();
         this.renderer.setAnimationLoop(this.tick);
     }
 
@@ -275,36 +289,157 @@ export class BrushEngine {
     }
 
     /**
-     * Returns an existing tool material or lazily constructs optional materials on first use.
+     * Returns an existing plugin material or lazily constructs one from the PluginRegistry.
      */
-    private getOrCreateMaterial(tool: ToolType): Material | undefined {
-        const existing = this._materialMap.get(tool);
+    private async getOrCreatePluginMaterial(
+        pluginId: string,
+    ): Promise<Material | undefined> {
+        const existing = this._materialMap.get(pluginId);
         if (existing) return existing;
-        if (tool === "tattoo") {
-            const tattoo = new TattooDotMaterial(this.brushColor);
-            tattoo.grade = this.pencilGrade;
-            this._materialMap.set("tattoo", tattoo);
-            return tattoo;
+
+        const record = this.pluginRegistry.getPlugin(pluginId);
+        if (!record) return undefined;
+
+        const initialColor =
+            record.manifest.category === "brush" ? this.brushColor : 0;
+        const mat = await PluginMaterial.create(
+            record.manifest,
+            record.stampPngBytes,
+            initialColor,
+        );
+        mat.grade = this.pencilGrade;
+        if (pluginId === BUILTIN_BRUSH_PLUGIN_ID) {
+            mat.toolSize = this.brushSize;
+        } else if (pluginId === BUILTIN_ERASER_PLUGIN_ID) {
+            mat.toolSize = this.eraserSize;
         }
-        return undefined;
+        this._materialMap.set(pluginId, mat);
+        return mat;
     }
 
     /**
-     * Switches the active drawing tool after flushing any pending stamps.
+     * Switches the active drawing tool category to its last-selected plugin.
      */
     setTool(tool: ToolType): void {
+        const targetPluginId =
+            tool === "eraser"
+                ? this.activeEraserPluginId
+                : this.activeBrushPluginId;
+        this.setPlugin(targetPluginId);
+    }
+
+    /**
+     * Switches the active drawing material to the specified plugin ID.
+     */
+    setPlugin(pluginId: string): void {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
-            const nextMaterial = this.getOrCreateMaterial(tool);
-            if (!nextMaterial) return;
-            if (this._currentMaterial == nextMaterial) return;
+            const record = this.pluginRegistry.getPlugin(pluginId);
+            if (!record) return;
 
-            await this.flushStampsAsync();
-            this._currentMaterial = nextMaterial;
-            if (this.stampMesh) {
-                this.stampMesh.material = this._currentMaterial.material;
+            const nextMaterial = await this.getOrCreatePluginMaterial(pluginId);
+            if (!nextMaterial) return;
+
+            if (record.manifest.category === "eraser") {
+                this.activeEraserPluginId = pluginId;
+            } else {
+                this.activeBrushPluginId = pluginId;
             }
-            this.strokeQueue.material = this._currentMaterial;
+            this.activePluginId = pluginId;
+
+            if (this._currentMaterial !== nextMaterial) {
+                await this.flushStampsAsync();
+                this._currentMaterial = nextMaterial;
+                if (this.stampMesh) {
+                    this.stampMesh.material = this._currentMaterial.material;
+                }
+                this.strokeQueue.material = this._currentMaterial;
+            }
+            this.postPluginsUpdated();
+        });
+    }
+
+    /**
+     * Posts the current list of registered plugins to the main thread.
+     */
+    listPlugins(): void {
+        if (!this.isInitialized) return;
+        this.postPluginsUpdated();
+    }
+
+    /**
+     * Imports a plugin ZIP archive into OPFS and refreshes active materials if overwritten.
+     */
+    importPlugin(zipBuffer: ArrayBuffer): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            const { result, record } =
+                await this.pluginRegistry.importFromZip(zipBuffer);
+            if (result.ok && record) {
+                const oldMat = this._materialMap.get(record.manifest.id);
+                if (oldMat) {
+                    oldMat.dispose();
+                    this._materialMap.delete(record.manifest.id);
+                }
+                if (this.activePluginId === record.manifest.id) {
+                    await this.flushStampsAsync();
+                    const nextMat = await this.getOrCreatePluginMaterial(
+                        record.manifest.id,
+                    );
+                    if (nextMat) {
+                        this._currentMaterial = nextMat;
+                        if (this.stampMesh) {
+                            this.stampMesh.material = nextMat.material;
+                        }
+                        this.strokeQueue.material = nextMat;
+                    }
+                }
+            }
+            this.postPluginsUpdated();
+            this.postMessage({ type: "pluginImportResult", result });
+        });
+    }
+
+    /**
+     * Deletes an external plugin and falls back to built-in tools if currently active.
+     */
+    deletePlugin(pluginId: string): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            const deleted = await this.pluginRegistry.deletePlugin(pluginId);
+            if (!deleted) return;
+
+            const oldMat = this._materialMap.get(pluginId);
+            if (oldMat) {
+                oldMat.dispose();
+                this._materialMap.delete(pluginId);
+            }
+
+            if (this.activeBrushPluginId === pluginId) {
+                this.activeBrushPluginId = BUILTIN_BRUSH_PLUGIN_ID;
+            }
+            if (this.activeEraserPluginId === pluginId) {
+                this.activeEraserPluginId = BUILTIN_ERASER_PLUGIN_ID;
+            }
+            if (this.activePluginId === pluginId) {
+                await this.flushStampsAsync();
+                const fallbackId = this.pluginRegistry.getPlugin(
+                    this.activeBrushPluginId,
+                )
+                    ? this.activeBrushPluginId
+                    : BUILTIN_BRUSH_PLUGIN_ID;
+                this.activePluginId = fallbackId;
+                const fallbackMat =
+                    await this.getOrCreatePluginMaterial(fallbackId);
+                if (fallbackMat) {
+                    this._currentMaterial = fallbackMat;
+                    if (this.stampMesh) {
+                        this.stampMesh.material = fallbackMat.material;
+                    }
+                    this.strokeQueue.material = fallbackMat;
+                }
+            }
+            this.postPluginsUpdated();
         });
     }
 
@@ -316,9 +451,11 @@ export class BrushEngine {
         this.brushColor = hexColor;
         this.enqueueGpuTask(async () => {
             await this.flushStampsAsync();
-            const brushMat = this._materialMap.get("brush");
-            if (brushMat) {
-                brushMat.colorUniform = hexColor;
+            for (const [id, mat] of this._materialMap.entries()) {
+                const record = this.pluginRegistry.getPlugin(id);
+                if (record?.manifest.category === "brush") {
+                    mat.colorUniform = hexColor;
+                }
             }
             if (this.hasSavedOrDrawn) {
                 this.scheduleAutosave();
@@ -333,11 +470,26 @@ export class BrushEngine {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
             await this.flushStampsAsync();
-            const targetMaterial = tool
-                ? this._materialMap.get(tool)
-                : this._currentMaterial;
-            if (targetMaterial) {
-                targetMaterial.toolSize = size;
+            if (tool === "brush") {
+                this.brushSize = size;
+                const target = this._materialMap.get(this.activeBrushPluginId);
+                if (target) target.toolSize = size;
+            } else if (tool === "eraser") {
+                this.eraserSize = size;
+                const target = this._materialMap.get(
+                    this.activeEraserPluginId,
+                );
+                if (target) target.toolSize = size;
+            } else if (this._currentMaterial) {
+                this._currentMaterial.toolSize = size;
+                const activeRecord = this.pluginRegistry.getPlugin(
+                    this.activePluginId,
+                );
+                if (activeRecord?.manifest.category === "eraser") {
+                    this.eraserSize = size;
+                } else {
+                    this.brushSize = size;
+                }
             }
             if (this.hasSavedOrDrawn) {
                 this.scheduleAutosave();
@@ -354,9 +506,8 @@ export class BrushEngine {
         this.pencilGrade = nextGrade;
         this.enqueueGpuTask(async () => {
             await this.flushStampsAsync();
-            const brushMat = this._materialMap.get("brush");
-            if (brushMat instanceof PencilMaterial) {
-                brushMat.grade = nextGrade;
+            for (const mat of this._materialMap.values()) {
+                mat.grade = nextGrade;
             }
             if (this.hasSavedOrDrawn) {
                 this.scheduleAutosave();
@@ -866,9 +1017,11 @@ export class BrushEngine {
             this.saveCountSinceThumbnail >= BrushEngine.THUMBNAIL_SAVE_INTERVAL;
 
         const brushSize =
-            this._materialMap.get("brush")?.toolSize ?? DEFAULT_PENCIL_SIZE;
+            this._materialMap.get(this.activeBrushPluginId)?.toolSize ??
+            this.brushSize;
         const eraserSize =
-            this._materialMap.get("eraser")?.toolSize ?? DEFAULT_ERASER_SIZE;
+            this._materialMap.get(this.activeEraserPluginId)?.toolSize ??
+            this.eraserSize;
         const savedAt = Date.now();
 
         const metadata: AutosaveMetadata = {
@@ -953,21 +1106,20 @@ export class BrushEngine {
         this.saveCountSinceThumbnail = 1;
 
         this.brushColor = metadata.brushColor;
+        this.brushSize = metadata.brushSize;
+        this.eraserSize = metadata.eraserSize;
         this.paperType = metadata.paperType ?? "plain";
         this.pencilGrade = metadata.pencilGrade ?? "HB";
 
-        const brushMat = this._materialMap.get("brush");
-        if (brushMat) {
-            brushMat.colorUniform = this.brushColor;
-            brushMat.toolSize = metadata.brushSize;
-            if (brushMat instanceof PencilMaterial) {
-                brushMat.grade = this.pencilGrade;
+        for (const [id, mat] of this._materialMap.entries()) {
+            const record = this.pluginRegistry.getPlugin(id);
+            mat.grade = this.pencilGrade;
+            if (record?.manifest.category === "eraser") {
+                mat.toolSize = this.eraserSize;
+            } else {
+                mat.colorUniform = this.brushColor;
+                mat.toolSize = this.brushSize;
             }
-        }
-
-        const eraserMat = this._materialMap.get("eraser");
-        if (eraserMat) {
-            eraserMat.toolSize = metadata.eraserSize;
         }
 
         this.paperMaterial?.setType(this.paperType);
@@ -1063,10 +1215,11 @@ export class BrushEngine {
         const state: RestoredAppState = {
             brushColor: this.brushColor,
             brushSize:
-                this._materialMap.get("brush")?.toolSize ?? DEFAULT_PENCIL_SIZE,
+                this._materialMap.get(this.activeBrushPluginId)?.toolSize ??
+                this.brushSize,
             eraserSize:
-                this._materialMap.get("eraser")?.toolSize ??
-                DEFAULT_ERASER_SIZE,
+                this._materialMap.get(this.activeEraserPluginId)?.toolSize ??
+                this.eraserSize,
             paperType: this.paperType,
             pencilGrade: this.pencilGrade,
         };
@@ -1074,6 +1227,19 @@ export class BrushEngine {
             type: "restored",
             projectId: this.currentProjectId,
             state,
+        });
+    }
+
+    /**
+     * Notifies the main thread of registered plugins and active selections.
+     */
+    private postPluginsUpdated(): void {
+        this.postMessage({
+            type: "pluginsUpdated",
+            plugins: this.pluginRegistry.getSummaries(),
+            activeBrushPluginId: this.activeBrushPluginId,
+            activeEraserPluginId: this.activeEraserPluginId,
+            activePluginId: this.activePluginId,
         });
     }
 

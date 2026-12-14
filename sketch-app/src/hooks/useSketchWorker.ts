@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 import Worker from "../worker/brush.worker?worker";
 import type {
     LayerMeta,
+    PluginImportResult,
+    PluginSummary,
     ProjectSummary,
     RestoredAppState,
     SaveStatus,
@@ -18,6 +20,13 @@ export interface SketchWorkerCallbacks {
     onRestored: (projectId: string, state: RestoredAppState) => void;
     onSaveStatus: (status: SaveStatus) => void;
     onProjectsListed: (projects: ProjectSummary[]) => void;
+    onPluginsUpdated: (
+        plugins: PluginSummary[],
+        activeBrushPluginId: string,
+        activeEraserPluginId: string,
+        activePluginId: string,
+    ) => void;
+    onPluginImportResult: (result: PluginImportResult) => void;
 }
 
 export interface UseSketchWorkerOptions {
@@ -148,6 +157,17 @@ export function useSketchWorker({
                         msg.layers,
                         msg.activeLayerId,
                     );
+                    break;
+                case "pluginsUpdated":
+                    callbacksRef.current.onPluginsUpdated(
+                        msg.plugins,
+                        msg.activeBrushPluginId,
+                        msg.activeEraserPluginId,
+                        msg.activePluginId,
+                    );
+                    break;
+                case "pluginImportResult":
+                    callbacksRef.current.onPluginImportResult(msg.result);
                     break;
             }
         };

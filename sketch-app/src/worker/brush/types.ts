@@ -1,6 +1,9 @@
-export const TOOL_TYPES = ["brush", "tattoo", "eraser"] as const;
+import type { PluginImportResult, PluginSummary } from "../plugins/types";
+
+export const TOOL_TYPES = ["brush", "eraser"] as const;
 export type ToolType = (typeof TOOL_TYPES)[number];
 export type PaperType = "plain" | "ruled" | "grid";
+export type { PluginImportResult, PluginSummary };
 
 export const MAX_TOOL_SIZE = 200.0;
 export const MIN_TOOL_SIZE = 1.0;
@@ -71,6 +74,10 @@ export type WorkerInMessage =
     | { type: "reorderLayer"; layerId: string; toIndex: number }
     | { type: "setLayerOpacity"; layerId: string; opacity: number }
     | { type: "setLayerVisible"; layerId: string; visible: boolean }
+    | { type: "listPlugins" }
+    | { type: "importPlugin"; zipBuffer: ArrayBuffer }
+    | { type: "deletePlugin"; pluginId: string }
+    | { type: "setPlugin"; pluginId: string }
     | { type: "dispose" };
 
 export interface RestoredAppState {
@@ -99,7 +106,15 @@ export type WorkerOutMessage =
     | { type: "saveStatus"; status: SaveStatus; savedAt?: number }
     | { type: "projectsListed"; projects: ProjectSummary[] }
     | { type: "projectDeleted"; projectId: string }
-    | { type: "layersChanged"; layers: LayerMeta[]; activeLayerId: string };
+    | { type: "layersChanged"; layers: LayerMeta[]; activeLayerId: string }
+    | {
+          type: "pluginsUpdated";
+          plugins: PluginSummary[];
+          activeBrushPluginId: string;
+          activeEraserPluginId: string;
+          activePluginId: string;
+      }
+    | { type: "pluginImportResult"; result: PluginImportResult };
 
 // Definition of Pencil Hardness
 export type PencilGrade = "2H" | "H" | "HB" | "B" | "2B" | "4B";

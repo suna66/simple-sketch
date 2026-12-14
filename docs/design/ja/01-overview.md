@@ -10,8 +10,8 @@ UI スレッドのブロッキングを防ぎ低遅延な描画を実現する�
 
 | カテゴリ | 機能 | 実装箇所 |
 | :--- | :--- | :--- |
-| **描画ツール** | TSL ノードマテリアルによるプロシージャル鉛筆描画（筆圧連動・紙目ノイズ・6段階の鉛筆硬度 `2H`–`4B`） | `sketch-app/src/worker/materials/PencilMaterial.ts:24-106` |
-| **消しゴム** | `CustomBlending` によるアルファ減算消去（レイヤー透明度を保持） | `sketch-app/src/worker/materials/EraserMaterial.ts:11-68` |
+| **描画ツール・プラグイン** | `manifest.json` + 単色マスク PNG 駆動の汎用 `PluginMaterial` による鉛筆描画（ビルトイン ID: `000000`、6段階硬度 `2H`–`4B`）および ZIP 外部プラグイン取り込み・OPFS 永続化 | `sketch-app/src/worker/materials/PluginMaterial.ts`, `sketch-app/src/worker/plugins/` |
+| **消しゴム** | `CustomBlending` によるアルファ減算消去（ビルトイン ID: `999999`、レイヤー透明度を保持） | `sketch-app/plugins/builtin-eraser/manifest.json` |
 | **高頻度入力・ジェスチャー** | `BrushEvent` による `PointerEvent.getCoalescedEvents()`、2本指ピンチ/パン/回転（`cancelStroke` 連動）、3本指タップ Undo、スタイラスパームリジェクション | `sketch-app/src/components/canvas/BrushEvent.ts:4-321` |
 | **背景用紙** | 無地（`plain`）・方眼（`grid`）・罫線（`ruled`）のリアルタイム切り替え | `sketch-app/src/worker/papers/PaperMaterial.ts:16-240` |
 | **ビュー操作** | 起動時の画面高さフィット自動ズーム、カーソル中心ズーム、パン（`Space` + ドラッグ / 中ボタン / 2本指）、15°単位回転、水平反転、リセット | `sketch-app/src/worker/brush/ViewTransformController.ts:8-192` |

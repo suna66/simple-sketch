@@ -10,8 +10,10 @@ Rendering inside the Web Worker is orchestrated by `BrushEngine`, `StrokeQueue`,
 
 - **Async Initialization (`init`)** (`sketch-app/src/worker/brush/BrushEngine.ts:79-206`)
   Initializes `new THREE.WebGPURenderer({ canvas, antialias: false, alpha: false })` via `await this.renderer.init()`, sets up `layerTarget`, `bakeScene` / `bakeCamera`, `displayScene` / `displayCamera`, and `TileHistoryManager`, fits the initial zoom to the viewport height (`viewTransform.setZoom(height / docHeight)`), and starts `setAnimationLoop(this.tick)`.
-- **Pencil Grade Switching (`setPencilGrade`)** (`sketch-app/src/worker/brush/BrushEngine.ts:286-295`)
-  Flushes pending stamps on `gpuQueue` and updates `PencilMaterial.grade` from `PENCIL_GRADE_LIST[idx]` (defaulting to `"HB"`).
+- **Pencil Grade Switching (`setPencilGrade`)** (`sketch-app/src/worker/brush/BrushEngine.ts`)
+  Flushes pending stamps on `gpuQueue` and updates `grade` on cached `PluginMaterial` instances from `PENCIL_GRADE_LIST[idx]` (defaulting to `"HB"`).
+- **Plugin Lifecycle & Fallback (`importPlugin`, `deletePlugin`, `setPlugin`)**:
+  Unpacks and validates ZIP packages via `PluginRegistry` (`000000` Pencil and `999999` Eraser are built-in and protected), lazily creates and caches `PluginMaterial` per plugin ID, disposes replaced materials on overwrite, and falls back to built-in plugins when an active external plugin is deleted.
 - **WebGL Backend Compatibility** (`sketch-app/src/worker/brush/BrushEngine.ts:179-184`)
   When `isWebGLBackend` is true, applies `layerPlane.scale.y = -1` to compensate for RenderTarget Y-axis orientation.
 - **Resource Disposal (`dispose`)** (`sketch-app/src/worker/brush/BrushEngine.ts:449-465`)
@@ -68,27 +70,23 @@ flowchart LR
 
 ## 🎨 TSL Node Materials & Shaders
 
-All drawing materials extend the abstract `Material` base class (`sketch-app/src/worker/materials/Material.ts:16-77`), sharing `colorUniform` (`uniform(new THREE.Color(...))`) and `toolSize` (`1.0–200.0`).
+All drawing materials extend the abstract `Material` base class (`sketch-app/src/worker/materials/Material.ts`), sharing `colorUniform` (`uniform(new THREE.Color(...))`), `toolSize` (`1.0–200.0`), and tracked GPU texture disposal.
 
-### 1. PencilMaterial (`sketch-app/src/worker/materials/PencilMaterial.ts`)
-- **Grain & Paper Tooth Composition** (`sketch-app/src/worker/materials/PencilMaterial.ts:37-69`):
-  - Samples a procedural `64×64` `DataTexture` with circular edge falloff and power-curved noise.
-  - Computes world-space paper tooth hash (`positionWorld.xy`) ranging from `0.45` to `1.0`.
-  - Applies pressure-driven thresholding (`threshold = 1.0 - vPressure * 0.85` with `smoothstep`) so light strokes catch only paper peaks while heavy strokes fill densely.
-- **Pencil Hardness Grades (`PencilGrade`)** (`sketch-app/src/worker/brush/types.ts:62-85`, `PencilMaterial.ts:74-106`):
-  Supports 6 hardness presets (`2H`, `H`, `HB`, `B`, `2B`, `4B`; default `"HB"`). Each grade defines `{ gamma, maxDensity, minSizeRatio }` in `PENCIL_CONFIGS`:
-  - Applies a pressure curve `pressure = Math.pow(rawPressure, config.gamma)`.
-  - Scales stamp opacity via `density = pressure * config.maxDensity` and stamp diameter via `toolSize * (minSizeRatio + pressure * (1 - minSizeRatio))`.
-- **Jitter & Rotation** (`sketch-app/src/worker/materials/PencilMaterial.ts:92-105`):
-  Adds size-proportional jitter (`Math.min(1.5, size * 0.08)`) and random `0–2π` rotation per stamp.
+### 1. PluginMaterial (`sketch-app/src/worker/materials/PluginMaterial.ts`)
+Replaces hardcoded brush/eraser classes with a single manifest-driven TSL material (`schemaVersion: 1`):
+- **Monochrome PNG Mask Decoding (`decodeMaskPng`)**:
+  Decodes optional stamp PNG bytes in the Worker via `createImageBitmap()` and `OffscreenCanvas` (using alpha directly when transparency is present, or luminance otherwise) into a `THREE.DataTexture` registered for disposal. Falls back to a radial `smoothstep` mask when no PNG is specified.
+- **Shader Presets (`shader.preset`: `"pencil" | "stamp" | "eraser"`)**:
+  - `pencil` / `stamp`: Optionally multiplies the mask by world-space paper tooth noise (`positionWorld.xy`) and applies pressure-driven thresholding (`smoothstep` around `threshold.base - vPressure * threshold.pressureScale`).
+  - `eraser`: Uses `CustomBlending` (`ZeroFactor` / `OneMinusSrcAlphaFactor`) equivalent to `destination-out`, preserving layer transparency.
+- **Stamp Placement & Hardness Grades (`applyStamp`)**:
+  Applies `PENCIL_CONFIGS` (`2H`–`4B`) when `supportsGrade` is true or `stroke.defaultGradeConfig` otherwise, supporting `spacing` accumulation, size-proportional `jitter`, and `rotation` (`"none"`, `"random"`, or `{ rangeRad }`).
+- **Built-in & Sample Plugins (`sketch-app/plugins/`)**:
+  - `builtin-pencil` (`000000`): Built-in graphite pencil with `stamp.png`, paper tooth noise, and hardness grade support.
+  - `builtin-eraser` (`999999`): Built-in radial alpha-subtraction eraser.
+  - `sample-tattoo-dot`: External sample ZIP packaged from the 4-needle stipple brush.
 
-### 2. EraserMaterial (`sketch-app/src/worker/materials/EraserMaterial.ts`)
-- **Radial Falloff** (`sketch-app/src/worker/materials/EraserMaterial.ts:15-22`):
-  Uses `smoothstep(1.0, 0.35, length(uv - 0.5))` scaled by `aPressure` (`applyStamp` currently stamps at constant `toolSize` and `pressure = 1.0`).
-- **Alpha-Subtraction Blending** (`sketch-app/src/worker/materials/EraserMaterial.ts:24-37`):
-  Uses `CustomBlending` (`ZeroFactor` / `OneMinusSrcAlphaFactor`) equivalent to `destination-out`, preserving layer transparency.
-
-### 3. PaperMaterial (`sketch-app/src/worker/papers/PaperMaterial.ts`)
+### 2. PaperMaterial (`sketch-app/src/worker/papers/PaperMaterial.ts`)
 - **Procedural Paper Patterns** (`sketch-app/src/worker/papers/PaperMaterial.ts:59-145`):
   Multiplies UV by paper dimensions (`1200×1697`) and evaluates `fract(paperPosition / spacing)` (`spacing = 40px`, `lineWidth = 1px`). Switching `_mode` (`0: plain`, `1: ruled`, `2: grid`) updates the pattern instantaneously without texture swaps.
 

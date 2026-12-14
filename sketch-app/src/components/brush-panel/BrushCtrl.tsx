@@ -1,4 +1,4 @@
-import type { ToolType } from "../../worker/brush.worker";
+import type { PluginSummary, ToolType } from "../../worker/brush.worker";
 import { useState } from "react";
 import { BsArrowLeftSquare, BsArrowRightSquare } from "react-icons/bs";
 import { IoReload } from "react-icons/io5";
@@ -9,11 +9,15 @@ import BrushMaterial from "./BrushMaterial";
 export interface BrushCtrlProps {
     size: number;
     activeTool: ToolType;
+    plugins: readonly PluginSummary[];
+    activeBrushPluginId: string;
+    activeEraserPluginId: string;
+    activePluginId: string;
     color: string;
     gradeIndex: number;
     position?: "left" | "right";
-    onPositionChange?: (nextPosition: "left" | "right") => void;
     onToolChange: (tool: ToolType) => void;
+    onSelectPlugin: (pluginId: string) => void;
     onColorChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onSizeChange: (nextSize: number, targetTool: ToolType) => void;
     onGradeChange?: (idx: number) => void;
@@ -28,23 +32,18 @@ export interface BrushCtrlProps {
  * Left/right dockable floating side panel containing brush material, size, undo/redo, and clear controls.
  */
 export default function BrushCtrl(prop: BrushCtrlProps) {
-    const [internalPosition, setInternalPosition] = useState<"left" | "right">(
+    const [position, setPosition] = useState<"left" | "right">(
         prop.position ?? "left",
     );
-    const position = prop.onPositionChange
-        ? (prop.position ?? "left")
-        : internalPosition;
 
     /**
      * Toggles the panel docking side between left and right.
      */
-    const handleChangePosition = (currentPosition: "left" | "right") => {
+    const handleChangePosition = (
+        currentPosition: "left" | "right",
+    ): void => {
         const nextPosition = currentPosition === "left" ? "right" : "left";
-        if (prop.onPositionChange) {
-            prop.onPositionChange(nextPosition);
-        } else {
-            setInternalPosition(nextPosition);
-        }
+        setPosition(nextPosition);
     };
 
     return (
@@ -68,9 +67,15 @@ export default function BrushCtrl(prop: BrushCtrlProps) {
 
             <BrushMaterial
                 activeTool={prop.activeTool}
+                plugins={prop.plugins}
+                activeBrushPluginId={prop.activeBrushPluginId}
+                activeEraserPluginId={prop.activeEraserPluginId}
+                activePluginId={prop.activePluginId}
                 color={prop.color}
                 gradeIndex={prop.gradeIndex}
+                panelPosition={position}
                 onToolChange={prop.onToolChange}
+                onSelectPlugin={prop.onSelectPlugin}
                 onColorChange={prop.onColorChange}
                 onGradeChange={prop.onGradeChange}
             />

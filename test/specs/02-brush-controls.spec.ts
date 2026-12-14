@@ -13,23 +13,29 @@ test.describe("Brush Controls (Tool, Grade, Color, Size, Panel Dock)", () => {
         const colorInput = page.locator('input[type="color"][title="Color"]');
 
         // Default active tool is Pencil with grade & color enabled.
-        await expect(pencilButton).toBeVisible();
+        await expect(pencilButton).toHaveAttribute("aria-pressed", "true");
+        await expect(eraserButton).toHaveAttribute("aria-pressed", "false");
         await expect(gradeButton).toBeEnabled();
         await expect(colorInput).toBeEnabled();
 
-        // Click toggles to Eraser and disables grade & color inputs.
-        await pencilButton.click();
-        await expect(eraserButton).toBeVisible();
+        // Click Eraser button switches to Eraser and disables grade & color inputs.
+        await eraserButton.click();
+        await expect(eraserButton).toHaveAttribute("aria-pressed", "true");
+        await expect(pencilButton).toHaveAttribute("aria-pressed", "false");
         await expect(gradeButton).toBeDisabled();
         await expect(colorInput).toBeDisabled();
 
+        // Clicking active Eraser button again opens the Eraser Plugins popover.
+        await eraserButton.click();
+        await expect(page.getByRole("menu", { name: "Eraser Plugins" })).toBeVisible();
+
         // Pressing 'B' switches back to Pencil; pressing 'E' switches to Eraser.
         await page.keyboard.press("b");
-        await expect(pencilButton).toBeVisible();
+        await expect(pencilButton).toHaveAttribute("aria-pressed", "true");
         await expect(gradeButton).toBeEnabled();
 
         await page.keyboard.press("e");
-        await expect(eraserButton).toBeVisible();
+        await expect(eraserButton).toHaveAttribute("aria-pressed", "true");
 
         expect(pageErrors).toEqual([]);
     });

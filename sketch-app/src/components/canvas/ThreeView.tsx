@@ -2,11 +2,17 @@ import { useRef, useState } from "react";
 import type {
     LayerMeta,
     PaperType,
+    PluginImportResult,
+    PluginSummary,
     ProjectSummary,
     RestoredAppState,
     ToolType,
     ViewTransformState,
 } from "../../worker/brush.worker";
+import {
+    BUILTIN_BRUSH_PLUGIN_ID,
+    BUILTIN_ERASER_PLUGIN_ID,
+} from "../../worker/plugins/types";
 import { PENCIL_GRADE_LIST } from "../../worker/brush/types";
 import { BrushCursor } from "./BrushCursor";
 import Zoom from "../toolbar/Zoom";
@@ -57,9 +63,39 @@ export default function ThreeView() {
     });
     const [toolSizes, setToolSizes] = useState<Record<ToolType, number>>({
         brush: 4,
-        tattoo: 8,
         eraser: 24,
     });
+    const [plugins, setPlugins] = useState<PluginSummary[]>([
+        {
+            id: BUILTIN_BRUSH_PLUGIN_ID,
+            name: "Pencil",
+            version: "1.0.0",
+            category: "brush",
+            defaultSize: 4,
+            supportsGrade: true,
+            isBuiltIn: true,
+        },
+        {
+            id: BUILTIN_ERASER_PLUGIN_ID,
+            name: "Eraser",
+            version: "1.0.0",
+            category: "eraser",
+            defaultSize: 24,
+            supportsGrade: false,
+            isBuiltIn: true,
+        },
+    ]);
+    const [activeBrushPluginId, setActiveBrushPluginId] = useState<string>(
+        BUILTIN_BRUSH_PLUGIN_ID,
+    );
+    const [activeEraserPluginId, setActiveEraserPluginId] = useState<string>(
+        BUILTIN_ERASER_PLUGIN_ID,
+    );
+    const [activePluginId, setActivePluginId] = useState<string>(
+        BUILTIN_BRUSH_PLUGIN_ID,
+    );
+    const [pluginImportResult, setPluginImportResult] =
+        useState<PluginImportResult | null>(null);
     const [canUndo, setCanUndo] = useState(false);
     const [canRedo, setCanRedo] = useState(false);
     const [layers, setLayers] = useState<LayerMeta[]>([
@@ -106,6 +142,24 @@ export default function ThreeView() {
             onRestored: handleRestored,
             onSaveStatus: showToast,
             onProjectsListed: setProjects,
+            onPluginsUpdated: (
+                nextPlugins,
+                nextBrushId,
+                nextEraserId,
+                nextActiveId,
+            ) => {
+                setPlugins(nextPlugins);
+                setActiveBrushPluginId(nextBrushId);
+                setActiveEraserPluginId(nextEraserId);
+                setActivePluginId(nextActiveId);
+                const activeMeta = nextPlugins.find(
+                    (p) => p.id === nextActiveId,
+                );
+                if (activeMeta) {
+                    setActiveTool(activeMeta.category);
+                }
+            },
+            onPluginImportResult: setPluginImportResult,
         },
     });
 
@@ -126,18 +180,41 @@ export default function ThreeView() {
     };
 
     /**
-     * Selects a specific drawing tool and notifies the worker.
+     * Selects a tool category, activating the last-used plugin for that category.
      */
     const selectTool = (nextTool: ToolType): void => {
         setActiveTool(nextTool);
+        setActivePluginId(
+            nextTool === "eraser" ? activeEraserPluginId : activeBrushPluginId,
+        );
         postMessage({ type: "setTool", tool: nextTool });
     };
 
     /**
-     * Toggles the active tool between brush and eraser and notifies the worker.
+     * Selects a specific plugin by ID and notifies the worker.
      */
-    const handleToolChange = (currentTool: ToolType): void => {
-        selectTool(currentTool === "brush" ? "eraser" : "brush");
+    const handleSelectPlugin = (pluginId: string): void => {
+        const target = plugins.find((p) => p.id === pluginId);
+        if (target) {
+            setActiveTool(target.category);
+            if (target.category === "eraser") {
+                setActiveEraserPluginId(pluginId);
+            } else {
+                setActiveBrushPluginId(pluginId);
+            }
+            setActivePluginId(pluginId);
+        }
+        postMessage({ type: "setPlugin", pluginId });
+    };
+
+    /**
+     * Reads a plugin ZIP file as an ArrayBuffer and transfers it to the worker.
+     */
+    const handleImportPlugin = (file: File): void => {
+        setPluginImportResult(null);
+        void file.arrayBuffer().then((zipBuffer) => {
+            postMessage({ type: "importPlugin", zipBuffer }, [zipBuffer]);
+        });
     };
 
     /**
@@ -234,7 +311,10 @@ export default function ThreeView() {
                 <Projects
                     currentProjectId={currentProjectId}
                     projects={projects}
+                    plugins={plugins}
+                    pluginImportResult={pluginImportResult}
                     onOpen={() => postMessage({ type: "listProjects" })}
+                    onOpenPlugins={() => postMessage({ type: "listPlugins" })}
                     onNewProject={() => postMessage({ type: "newProject" })}
                     onLoadProject={(projectId) =>
                         postMessage({ type: "loadProject", projectId })
@@ -242,6 +322,11 @@ export default function ThreeView() {
                     onDeleteProject={(projectId) =>
                         postMessage({ type: "deleteProject", projectId })
                     }
+                    onImportPlugin={handleImportPlugin}
+                    onDeletePlugin={(pluginId) =>
+                        postMessage({ type: "deletePlugin", pluginId })
+                    }
+                    onClearImportResult={() => setPluginImportResult(null)}
                 />
                 <ViewMenu
                     zoom={viewState.zoom}
@@ -280,9 +365,14 @@ export default function ThreeView() {
             <BrushCtrl
                 size={toolSizes[activeTool]}
                 activeTool={activeTool}
+                plugins={plugins}
+                activeBrushPluginId={activeBrushPluginId}
+                activeEraserPluginId={activeEraserPluginId}
+                activePluginId={activePluginId}
                 color={brushColor}
                 gradeIndex={pencilGradeIndex}
-                onToolChange={handleToolChange}
+                onToolChange={selectTool}
+                onSelectPlugin={handleSelectPlugin}
                 onColorChange={handleColorInput}
                 onSizeChange={updateToolSize}
                 onGradeChange={handlePencilGrade}

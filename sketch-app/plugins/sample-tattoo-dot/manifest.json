@@ -1,0 +1,49 @@
+{
+    "schemaVersion": 1,
+    "id": "sample-tattoo-dot",
+    "name": "Tattoo Dot",
+    "version": "1.0.0",
+    "category": "brush",
+    "defaultSize": 4,
+    "supportsGrade": true,
+    "stamp": "stamp.png",
+    "shader": {
+        "preset": "stamp",
+        "paperGrain": {
+            "enabled": false,
+            "scale": 1.0,
+            "min": 1.0
+        },
+        "threshold": {
+            "base": 0.55,
+            "pressureScale": 0.35,
+            "softness": 0.12
+        },
+        "opacity": {
+            "base": 0.65,
+            "pressureScale": 0.35
+        },
+        "alphaTest": 0.02
+    },
+    "stroke": {
+        "sizeScale": 1.35,
+        "minSize": 6.0,
+        "pressureAffectsSize": true,
+        "pressureAffectsOpacity": true,
+        "spacing": {
+            "min": 3.0,
+            "sizeRatio": 0.55
+        },
+        "jitter": {
+            "ratio": 0.16
+        },
+        "rotation": {
+            "rangeRad": 0.4
+        },
+        "defaultGradeConfig": {
+            "gamma": 0.85,
+            "maxDensity": 0.8,
+            "minSizeRatio": 0.4
+        }
+    }
+}

@@ -16,7 +16,7 @@ export interface MaterialStamp {
  * color uniform, tool size, and per-stamp parameter computation.
  */
 export default abstract class Material {
-    protected _material: THREE.Material;
+    protected _material!: THREE.Material;
     protected _colorUniform: THREE.UniformNode<"color", THREE.Color>;
     private _textures: THREE.Texture[];
     private _toolSize: number = 0;
@@ -25,10 +25,12 @@ export default abstract class Material {
     /**
      * Initializes the material with an initial hex color.
      */
-    constructor(initialColor = 0x222226) {
+    constructor(initialColor = 0x222226, deferCreate = false) {
         this._textures = [];
         this._colorUniform = uniform(new THREE.Color(initialColor));
-        this._material = this.createMaterial();
+        if (!deferCreate) {
+            this._material = this.createMaterial();
+        }
     }
 
     /**

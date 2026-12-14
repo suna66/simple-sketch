@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 2026-12-14: Add ZIP-based brush/eraser plugin system with OPFS storage, built-in pencil/eraser plugins, UI management, and updated docs (sketch-app, test, docs/design, README.md)
+
 
 ## [Released]
 
