@@ -50,7 +50,8 @@ graph TD
     Engine --> VT["worker/brush/ViewTransformController.ts"]
     Engine --> THM["worker/brush/TileHistoryManager.ts"]
     Engine --> DataFile["worker/storage/dataFile.ts"]
-    Engine --> Mats["worker/materials/*"]
+    Engine --> Mats["worker/materials/PluginMaterial.ts"]
+    Engine --> Plugins["worker/plugins/*"]
     Engine --> Paper["worker/papers/PaperMaterial.ts"]
     THM --> Util["worker/storage/utility.ts"]
     DataFile --> Util
@@ -70,11 +71,11 @@ graph TD
 | `sketch-app/src/components/canvas/BrushCursor.tsx` | ブラシサイズに応じた円形カーソルオーバーレイ |
 | `sketch-app/src/components/canvas/BrushEvent.ts` | ポインター入力、スタイラスパームリジェクション、2本指ピンチ/パン/回転（`cancelStroke`）、3本指 Undo、ホイール制御 |
 | `sketch-app/src/components/brush-panel/BrushCtrl.tsx` | 画面左右へ切り替え可能なフローティングパネル（`BrushMaterial` / `BrushSize` / `Undo` / Clear Canvas） |
-| `sketch-app/src/components/brush-panel/BrushMaterial.tsx` | 制御化された鉛筆 / 消しゴム切り替え、鉛筆硬度（`HB`–`2H`）循環切替、カラーピッカー |
+| `sketch-app/src/components/brush-panel/BrushMaterial.tsx` | ペン／消しゴム分離ボタン（非アクティブ時は切替、アクティブ時再クリックでプラグインポップオーバー展開）、硬度循環（`supportsGrade` 連動）、カラーピッカー |
 | `sketch-app/src/components/brush-panel/BrushSize.tsx` | `BrushCtrl` 内の縦型ブラシサイズスライダー（`1–100px`） |
 | `sketch-app/src/components/brush-panel/Undo.tsx` | Undo / Redo ボタン |
 | `sketch-app/src/components/layer-panel/LayerPanel.tsx` *(設計中・未実装)* | レイヤー管理パネル（追加・選択・削除・`↑`/`↓` 順番入替・表示切替・透明度スライダー、`BrushCtrl` と反対側に配置） |
-| `sketch-app/src/components/toolbar/Projects.tsx` | 上部ツールバー左端のプロジェクト一覧ボタン＆モーダル（サムネイル一覧・新規作成・切替・2段階削除） |
+| `sketch-app/src/components/toolbar/Projects.tsx` | 上部ツールバー左端のボタン＆タブ切替モーダル（`Projects` タブで OPFS 作品管理、`Plugins` タブで ZIP プラグイン取込・削除） |
 | `sketch-app/src/components/toolbar/ViewMenu.tsx` | 狭幅ビューポート（`md` 未満）用のビュー操作ポップオーバー |
 | `sketch-app/src/components/toolbar/Zoom.tsx` | ズームイン/アウトボタンと倍率表示 |
 | `sketch-app/src/components/toolbar/Flip.tsx` | 水平反転トグルボタン |
@@ -97,9 +98,11 @@ graph TD
 | `sketch-app/src/worker/brush/ViewTransformController.ts` | ズーム・パン・回転・反転とスクリーン⇔キャンバス座標変換 |
 | `sketch-app/src/worker/brush/TileHistoryManager.ts` | `256×256` タイル差分方式の Undo / Redo マネージャーおよび `revertStroke()` |
 | `sketch-app/src/worker/materials/Material.ts` | 描画マテリアル抽象基底クラス（所有テクスチャの追跡・`dispose()` 管理を含む） |
-| `sketch-app/src/worker/materials/PencilMaterial.ts` | 鉛筆シェーダー（TSL ノードマテリアル + グラファイト粒子テクスチャ） |
-| `sketch-app/src/worker/materials/EraserMaterial.ts` | 消しゴムシェーダー（アルファ減算カスタムブレンディング） |
-| `sketch-app/src/worker/materials/TattooDotMaterial.ts` | 4 針点描ブラシマテリアル（初回使用時に遅延生成） |
+| `sketch-app/src/worker/materials/PluginMaterial.ts` | 宣言的 `manifest.json`（`pencil` / `stamp` / `eraser` プリセット）と単色マスク PNG デコード（`OffscreenCanvas`）駆動の汎用マテリアル |
+| `sketch-app/src/worker/plugins/types.ts` | `BrushPluginManifest`・`PluginSummary`・ビルトイン予約 ID（`000000`, `999999`）・マニフェスト検証スキーマ定義 |
+| `sketch-app/src/worker/plugins/PluginArchive.ts` | `fflate` による ZIP 解凍および Zip Slip / Zip Bomb / PNG 解像度検証 |
+| `sketch-app/src/worker/plugins/PluginStorage.ts` | OPFS（`/plugins/<pluginId>/`）への外部プラグイン保存・読み込み・削除 |
+| `sketch-app/src/worker/plugins/PluginRegistry.ts` | ビルトイン ZIP（`/assets/plugin/index.json`）と OPFS 外部プラグインの統合管理・ビルトイン ID 保護 |
 | `sketch-app/src/worker/papers/PaperMaterial.ts` | 背景用紙シェーダー（無地・罫線・方眼） |
 | `sketch-app/src/worker/storage/dataFile.ts` | PNG / PSD エクスポート、軽量サムネイル生成、OPFS プロジェクト永続化（`saveData`, `loadData`, `listProjects`, `deleteProject`, `state.json`） |
 | `sketch-app/src/worker/storage/utility.ts` | 動的拡張 RGBA RLE 圧縮/展開、バッファ比較、矩形抽出、クロスブラウザ OPFS ファイルヘルパー |

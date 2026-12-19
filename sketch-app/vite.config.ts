@@ -1,11 +1,83 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Serves `public/plugin/*.zip` and generated `index.json` under `/assets/plugin/`
+ * in dev mode and emits them under `dist/assets/plugin/` during production builds.
+ */
+function builtinPluginsAssetPlugin(): Plugin {
+    const publicPluginDir = path.resolve(__dirname, "public", "plugin");
+    const distDir = path.resolve(__dirname, "dist");
+    const listZipFiles = (): string[] => {
+        if (!fs.existsSync(publicPluginDir)) return [];
+        return fs
+            .readdirSync(publicPluginDir)
+            .filter((name) => name.endsWith(".zip"))
+            .sort();
+    };
+
+    return {
+        name: "builtin-plugins-asset",
+        configureServer(server) {
+            server.middlewares.use((req, res, next) => {
+                const reqPath = req.url?.split("?")[0] ?? "";
+                if (reqPath === "/assets/plugin/index.json") {
+                    const files = listZipFiles();
+                    res.setHeader("Content-Type", "application/json");
+                    res.end(JSON.stringify({ files }));
+                    return;
+                }
+                if (
+                    reqPath.startsWith("/assets/plugin/") &&
+                    reqPath.endsWith(".zip")
+                ) {
+                    const fileName = path.posix.basename(reqPath);
+                    const filePath = path.join(publicPluginDir, fileName);
+                    if (fs.existsSync(filePath)) {
+                        res.setHeader("Content-Type", "application/zip");
+                        res.end(fs.readFileSync(filePath));
+                        return;
+                    }
+                }
+                next();
+            });
+        },
+        generateBundle() {
+            const files = listZipFiles();
+            for (const fileName of files) {
+                const filePath = path.join(publicPluginDir, fileName);
+                this.emitFile({
+                    type: "asset",
+                    fileName: `assets/plugin/${fileName}`,
+                    source: fs.readFileSync(filePath),
+                });
+            }
+            this.emitFile({
+                type: "asset",
+                fileName: "assets/plugin/index.json",
+                source: JSON.stringify({ files }),
+            });
+        },
+        closeBundle() {
+            const redundantDir = path.join(distDir, "plugin");
+            if (fs.existsSync(redundantDir)) {
+                fs.rmSync(redundantDir, { recursive: true, force: true });
+            }
+        },
+    };
+}
 
 // https://vite.dev/config/
 export default defineConfig({
     plugins: [
+        builtinPluginsAssetPlugin(),
         react(),
         tailwindcss(),
         VitePWA({
@@ -38,7 +110,7 @@ export default defineConfig({
                 ],
             },
             workbox: {
-                globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+                globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,json,zip}"],
                 navigateFallback: "index.html",
             },
         }),

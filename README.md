@@ -10,17 +10,17 @@ To prevent blocking the UI thread and keep drawing latency low, the entire Three
 
 ## Features
 
-- **Pencil & Eraser Drawing**
-    - Procedural pencil stroke rendering using Three.js Shading Language (TSL) node materials combining pressure-sensitive grain, paper tooth noise, and 6 pencil hardness grades (`2H`, `H`, `HB`, `B`, `2B`, `4B`)
+- **Pencil, Eraser & Plugin System**
+    - Manifest-driven (`manifest.json` + monochrome PNG mask) `PluginMaterial` using Three.js Shading Language (TSL) node materials, pressure-sensitive grain, paper tooth noise, and 6 pencil hardness grades (`2H`, `H`, `HB`, `B`, `2B`, `4B`)
+    - Built-in Pencil (`000000`) and Eraser (`999999`, alpha-subtraction blending) packaged as ZIP plugins in `public/plugin/` (`dist/assets/plugin/`), plus external `.zip` brush/eraser plugin import persisted in OPFS
     - High-frequency pointer input via `PointerEvent` (`getCoalescedEvents()`), capturing coordinates, `pressure` (fixed to `1.0` for touch), `tiltX`, and `tiltY` into a transferable `Float32Array`
     - Touch gestures & palm rejection (`BrushEvent`): 2-finger pinch zoom/pan/rotate (canceling any in-progress stroke via `cancelStroke`), 3-finger tap Undo, and ignoring touch input while drawing with a stylus
     - Batched stroke stamp rendering with `InstancedMesh`, incrementally baked into the active layer `RenderTarget`
-    - Eraser tool using alpha-subtraction blending to preserve layer transparency
-    - Left/right dockable floating brush panel (`BrushCtrl`) with tool toggle, pencil grade selector, color picker, vertical size slider (`1–100px`; `1–200px` via `[` / `]`), Undo / Redo, and Clear Canvas buttons
+    - Left/right dockable floating brush panel (`BrushCtrl`) with separate Brush/Eraser buttons (popovers for plugin selection), pencil grade selector, color picker, vertical size slider (`1–100px`; `1–200px` via `[` / `]`), Undo / Redo, and Clear Canvas buttons
 - **OPFS Autosave & Project Management**
     - Automatic debounced OPFS persistence (1.5s idle + immediate flush on `visibilitychange` / `pagehide`) storing RLE32-compressed RGBA pixels, tool/paper settings, and throttled lightweight WebP thumbnails (`160px`, every 15 saves)
     - Automatic restoration of the last opened project (`state.json`) on startup, with top-right English save status toasts (`Saved` / `Failed to save`)
-    - `Projects` modal (leftmost button in the top toolbar) for browsing saved sketches with thumbnails, creating a new canvas, switching projects, and two-step deletion
+    - `Projects` modal (leftmost button in the top toolbar) with `Projects` and `Plugins` tabs for browsing saved sketches with thumbnails, creating/switching/deleting projects, and importing or deleting external `.zip` brush plugins
 - **Paper Background & View Controls**
     - Real-time procedural paper background switching (`Plain`, `Grid`, `Ruled`)
     - Startup fit-to-height auto-zoom, cursor-centered wheel zoom, zoom buttons, and view reset (with a compact `ViewMenu` popover on narrower viewports)
@@ -57,7 +57,7 @@ Also accessible from the help (`?`) button in the toolbar.
 
 - **Frontend**: React 19, TypeScript, Vite 8, Tailwind CSS v4, daisyUI v5, `react-icons`
 - **Graphics Engine**: Three.js (`three/webgpu` `WebGPURenderer`, `OrthographicCamera`, `OffscreenCanvas`, Web Worker)
-- **Export**: `ag-psd`
+- **Export & Archives**: `ag-psd`, `fflate`
 - **PWA**: `vite-plugin-pwa`
 - **Package Manager**: `pnpm`
 
@@ -78,7 +78,9 @@ simple-sketch/
     ├── index.html
     ├── package.json
     ├── vite.config.ts
-    ├── public/               # Favicon, SVG sprite, and PWA icons
+    ├── public/               # Favicon, SVG sprite, PWA icons, and built-in plugin ZIPs (plugin/)
+    ├── plugins/              # Unpacked built-in & sample plugin sources (builtin-pencil, builtin-eraser, sample-tattoo-dot)
+    ├── scripts/              # Build helpers (build-plugins.mjs)
     └── src/
         ├── App.tsx
         ├── hooks/                # Custom hooks (useSketchWorker, useKeyboardShortcuts, useSaveToast, useDropdown)
@@ -90,7 +92,8 @@ simple-sketch/
         └── worker/               # Web Worker rendering engine
             ├── brush.worker.ts
             ├── brush/            # BrushEngine, StrokeQueue, TileHistoryManager, ViewTransformController, types
-            ├── materials/        # Material, PencilMaterial, EraserMaterial, TattooDotMaterial
+            ├── materials/        # Material, PluginMaterial
+            ├── plugins/          # PluginArchive, PluginRegistry, PluginStorage, types
             ├── papers/           # PaperMaterial
             └── storage/          # dataFile (PNG/PSD export & OPFS projects), utility (RLE & OPFS helpers)
 ```
@@ -117,6 +120,9 @@ pnpm --dir sketch-app tsc --noEmit
 
 # Run ESLint
 pnpm --dir sketch-app lint
+
+# Build built-in & sample plugin ZIPs
+pnpm --dir sketch-app build:plugins
 
 # Build for production
 pnpm --dir sketch-app build

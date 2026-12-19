@@ -10,8 +10,10 @@ Web Worker 内の描画処理は、`BrushEngine`、`StrokeQueue`、`ViewTransfor
 
 - **非同期初期化 (`init`)** (`sketch-app/src/worker/brush/BrushEngine.ts:79-206`)
   `new THREE.WebGPURenderer({ canvas, antialias: false, alpha: false })` を `await this.renderer.init()` で初期化後、描画用 `layerTarget`、焼き込み用 `bakeScene` / `bakeCamera`、表示用 `displayScene` / `displayCamera`、`TileHistoryManager` を構築し、初期ズームを画面高さフィット（`viewTransform.setZoom(height / docHeight)`）に設定して `setAnimationLoop(this.tick)` を開始します。
-- **鉛筆硬度の切り替え (`setPencilGrade`)** (`sketch-app/src/worker/brush/BrushEngine.ts:286-295`)
-  `gpuQueue` 上で未処理スタンプをフラッシュした後、`PENCIL_GRADE_LIST[idx]`（デフォルト `"HB"`）を `PencilMaterial.grade` に反映します。
+- **鉛筆硬度の切り替え (`setPencilGrade`)** (`sketch-app/src/worker/brush/BrushEngine.ts`)
+  `gpuQueue` 上で未処理スタンプをフラッシュした後、`PENCIL_GRADE_LIST[idx]`（デフォルト `"HB"`）をキャッシュ済みの全 `PluginMaterial.grade` に反映します。
+- **プラグイン管理とフォールバック (`importPlugin`, `deletePlugin`, `setPlugin`)**:
+  `PluginRegistry` 経由で ZIP パッケージの検証・OPFS 永続化を行い（ビルトイン ID `000000` / `999999` は削除・上書き不可）、ID 単位で `PluginMaterial` を遅延生成・キャッシュします。外部プラグイン上書き時は旧マテリアルを `.dispose()` し、選択中の外部プラグインが削除された場合はビルトインへ自動フォールバックします。
 - **WebGL バックエンド互換** (`sketch-app/src/worker/brush/BrushEngine.ts:179-184`)
   `isWebGLBackend` が真の場合、RenderTarget の Y 軸反転を吸収するため `layerPlane.scale.y = -1` を適用します。
 - **リソース破棄 (`dispose`)** (`sketch-app/src/worker/brush/BrushEngine.ts:449-465`)
@@ -68,27 +70,23 @@ flowchart LR
 
 ## 🎨 TSL ノードマテリアルとシェーダー
 
-すべての描画マテリアルは `Material` 抽象基底クラス（`sketch-app/src/worker/materials/Material.ts:16-77`）を継承し、`colorUniform`（`uniform(new THREE.Color(...))`）と `toolSize`（`1.0–200.0`）を共通管理します。
+すべての描画マテリアルは `Material` 抽象基底クラス（`sketch-app/src/worker/materials/Material.ts`）を継承し、`colorUniform`（`uniform(new THREE.Color(...))`）、`toolSize`（`1.0–200.0`）、および所有 GPU テクスチャの破棄管理を共通化しています。
 
-### 1. PencilMaterial (`sketch-app/src/worker/materials/PencilMaterial.ts`)
-- **紙目とグラファイト粒子の合成** (`sketch-app/src/worker/materials/PencilMaterial.ts:37-69`):
-  - `64×64` のプロシージャル `DataTexture`（円形エッジ減衰 + べき乗ランダムノイズ）をスタンプ単位でサンプリング。
-  - ワールド座標 `positionWorld.xy` ベースのハッシュノイズで紙の凹凸（`paper`：`0.45`〜`1.0`）を生成。
-  - インスタンス属性 `aPressure` に応じた閾値 `threshold = 1.0 - vPressure * 0.85` と `smoothstep` により、筆圧が弱いときは紙の凸部のみに色が乗り、強いときは密に塗りつぶされる鉛筆質感を表現します。
-- **鉛筆硬度プリセット (`PencilGrade`)** (`sketch-app/src/worker/brush/types.ts:62-85`, `PencilMaterial.ts:74-106`):
-  6 種類の硬度（`2H`, `H`, `HB`, `B`, `2B`, `4B`、デフォルト `"HB"`）を `PENCIL_CONFIGS`（`{ gamma, maxDensity, minSizeRatio }`）で定義しています。
-  - 筆圧カーブ `pressure = Math.pow(rawPressure, config.gamma)` を適用。
-  - スタンプ濃度を `density = pressure * config.maxDensity`、サイズを `toolSize * (minSizeRatio + pressure * (1 - minSizeRatio))` でスケーリングします。
-- **ジッターと回転** (`sketch-app/src/worker/materials/PencilMaterial.ts:92-105`):
-  サイズに応じた微小ジッター（`Math.min(1.5, size * 0.08)`）と `0〜2π` のランダム回転をスタンプごとに付与します。
+### 1. PluginMaterial (`sketch-app/src/worker/materials/PluginMaterial.ts`)
+従来の個別クラスを置き換える、`manifest.json`（`schemaVersion: 1`）+ 単色マスク PNG 駆動の汎用 TSL マテリアルです。
+- **単色マスク PNG デコード (`decodeMaskPng`)**:
+  スタンプ PNG を Worker 内で `createImageBitmap()` → `OffscreenCanvas` でデコードし（透過 PNG はアルファ値、不透明 PNG は輝度を使用）、`registerTexture()` で破棄追跡された `THREE.DataTexture` を生成します。PNG 省略時は放射状 `smoothstep` マスクを使用します。
+- **シェーダープリセット (`shader.preset`: `"pencil" | "stamp" | "eraser"`)**:
+  - `pencil` / `stamp`: 必要に応じてワールド座標 `positionWorld.xy` ベースの紙目ノイズを乗算し、筆圧に応じた閾値 `threshold.base - vPressure * threshold.pressureScale` で `smoothstep` 合成します。
+  - `eraser`: `CustomBlending`（`ZeroFactor` / `OneMinusSrcAlphaFactor`）により `destination-out` 相当のアルファ減算を行い、レイヤーの透明性を保ちます。
+- **スタンプ配置と硬度連動 (`applyStamp`)**:
+  `supportsGrade: true` の場合は `PENCIL_CONFIGS`（`2H`–`4B`）、`false` の場合は `stroke.defaultGradeConfig` を適用し、`spacing` 間隔制御・サイズ比例 `jitter`・`rotation`（`"none"`, `"random"`, `{ rangeRad }`）を計算します。
+- **ビルトイン・サンプルプラグイン (`sketch-app/plugins/`)**:
+  - `builtin-pencil`（`000000`）: `stamp.png`・紙目ノイズ・6段階硬度対応を備えたビルトイン鉛筆。
+  - `builtin-eraser`（`999999`）: 放射状アルファ減算のビルトイン消しゴム。
+  - `sample-tattoo-dot`: 4 針点描ブラシを切り出した外部サンプル ZIP。
 
-### 2. EraserMaterial (`sketch-app/src/worker/materials/EraserMaterial.ts`)
-- **放射状フォールオフ** (`sketch-app/src/worker/materials/EraserMaterial.ts:15-22`):
-  UV 中心からの距離 `length(uv - 0.5)` に `smoothstep(1.0, 0.35, dist)` を適用し、`aPressure` で消去強度を乗算します（現在の `applyStamp` は一定の `toolSize`・`pressure = 1.0` でスタンプを配置）。
-- **アルファ減算ブレンディング** (`sketch-app/src/worker/materials/EraserMaterial.ts:24-37`):
-  背景色で塗りつぶすのではなく、`CustomBlending`（`ZeroFactor` / `OneMinusSrcAlphaFactor`）で `destination-out` 相当のアルファ減算を行い、レイヤーの透明性を保ちます。
-
-### 3. PaperMaterial (`sketch-app/src/worker/papers/PaperMaterial.ts`)
+### 2. PaperMaterial (`sketch-app/src/worker/papers/PaperMaterial.ts`)
 - **プロシージャル用紙パターン** (`sketch-app/src/worker/papers/PaperMaterial.ts:59-145`):
   UV 座標に用紙サイズ（`1200×1697`）を乗算し、`fract(paperPosition / spacing)`（デフォルト `spacing = 40px`, `lineWidth = 1px`）からセル境界距離を計算します。`_mode` ユニフォーム（`0: plain`, `1: ruled`, `2: grid`）によりテクスチャ切り替えなしで瞬時に用紙パターンを変更します。
 

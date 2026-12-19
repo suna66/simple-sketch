@@ -1,21 +1,38 @@
-import type { ToolType } from "../../worker/brush.worker";
+import type { PluginSummary, ToolType } from "../../worker/brush.worker";
 import { PENCIL_GRADE_LIST } from "../../worker/brush/types";
 import { FaPencil } from "react-icons/fa6";
 import { BsEraserFill } from "react-icons/bs";
+import { useDropdown } from "../../hooks/useDropdown";
 
 export interface BrushMaterialProps {
     activeTool: ToolType;
+    plugins: readonly PluginSummary[];
+    activeBrushPluginId: string;
+    activeEraserPluginId: string;
+    activePluginId: string;
     color: string;
     gradeIndex: number;
+    panelPosition?: "left" | "right";
     onToolChange: (tool: ToolType) => void;
+    onSelectPlugin: (pluginId: string) => void;
     onColorChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onGradeChange?: (idx: number) => void;
 }
 
 /**
- * Brush controls for switching between pencil and eraser, cycling pencil hardness grade, and selecting color.
+ * Brush controls for switching between brush and eraser plugins via popovers,
+ * cycling pencil hardness grade, and selecting color.
  */
 export default function BrushMaterial(prop: BrushMaterialProps) {
+    const brushDropdown = useDropdown();
+    const eraserDropdown = useDropdown();
+
+    const brushPlugins = prop.plugins.filter((p) => p.category === "brush");
+    const eraserPlugins = prop.plugins.filter((p) => p.category === "eraser");
+    const activePlugin = prop.plugins.find((p) => p.id === prop.activePluginId);
+    const isGradeSupported =
+        prop.activeTool === "brush" && (activePlugin?.supportsGrade ?? true);
+
     /**
      * Advances to the next pencil hardness grade in PENCIL_GRADE_LIST and notifies the parent.
      */
@@ -24,48 +41,150 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
         if (prop.onGradeChange) prop.onGradeChange(nextIndex);
     };
 
-    return (
-        <>
-            <div className="flex pt-1.5 pb-1.5 flex-col items-center justify-center">
-                <button
-                    type="button"
-                    className="btn btn-circle h-10 w-10 min-h-0"
-                    onClick={() => prop.onToolChange(prop.activeTool)}
-                    title={
-                        prop.activeTool === "brush"
-                            ? "Pencil (B)"
-                            : "Eraser (E)"
-                    }
-                >
-                    {prop.activeTool == "brush" ? (
-                        <FaPencil size={18} />
-                    ) : (
-                        <BsEraserFill size={18} />
-                    )}
-                </button>
-                <div className="flex pb-1.5"></div>
-                <button
-                    type="button"
-                    className="btn btn-circle h-10 w-10 min-h-0"
-                    onClick={handleGradeChange}
-                    title="pencil grade"
-                    disabled={prop.activeTool === "brush" ? false : true}
-                >
-                    {PENCIL_GRADE_LIST[prop.gradeIndex] ?? "HB"}
-                </button>
-                <div className="flex pb-1.5"></div>
+    /**
+     * Handles clicking a category tool button: switches category if inactive,
+     * or toggles the plugin selection popover if already active.
+     */
+    const handleCategoryClick = (category: ToolType): void => {
+        if (prop.activeTool !== category) {
+            brushDropdown.close();
+            eraserDropdown.close();
+            prop.onToolChange(category);
+            return;
+        }
+        if (category === "brush") {
+            eraserDropdown.close();
+            brushDropdown.toggle();
+        } else {
+            brushDropdown.close();
+            eraserDropdown.toggle();
+        }
+    };
 
-                <div className="flex pt-2.5 pb-2 items-center gap-2 border-t border-white/15">
-                    <input
-                        type="color"
-                        value={prop.color}
-                        onChange={prop.onColorChange}
-                        className="w-8 h-8 rounded-full overflow-hidden border border-white/40 bg-transparent cursor-pointer appearance-none p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch]:rounded-full [&::-moz-color-swatch]:border-none [&::-moz-color-swatch]:rounded-full"
-                        title="Color"
-                        disabled={prop.activeTool === "brush" ? false : true}
-                    />
-                </div>
+    const popoverSideClass =
+        prop.panelPosition === "right" ? "right-full mr-2" : "left-full ml-2";
+
+    /**
+     * Renders a popover listing available plugins for the given tool category.
+     */
+    const renderPopover = (
+        category: ToolType,
+        items: readonly PluginSummary[],
+        activeCategoryPluginId: string,
+        close: () => void,
+    ) => (
+        <div
+            role="menu"
+            aria-label={
+                category === "brush" ? "Brush Plugins" : "Eraser Plugins"
+            }
+            className={`absolute top-0 ${popoverSideClass} z-20 min-w-44 max-h-[50dvh] overflow-y-auto rounded bg-neutral-950/95 border border-white/15 p-1.5 shadow-xl text-white`}
+        >
+            <div className="px-2 py-1 text-[11px] font-semibold text-neutral-400 border-b border-white/10 mb-1">
+                {category === "brush" ? "Brush Plugins" : "Eraser Plugins"}
             </div>
-        </>
+            {items.map((item) => {
+                const isSelected = item.id === activeCategoryPluginId;
+                return (
+                    <button
+                        key={item.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                            prop.onSelectPlugin(item.id);
+                            close();
+                        }}
+                        className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-xs text-left cursor-pointer transition ${
+                            isSelected
+                                ? "bg-sky-600 text-white"
+                                : "hover:bg-white/10 text-neutral-200"
+                        }`}
+                    >
+                        {category === "brush" ? (
+                            <FaPencil size={13} className="shrink-0" />
+                        ) : (
+                            <BsEraserFill size={13} className="shrink-0" />
+                        )}
+                        <span className="truncate">{item.name}</span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+
+    return (
+        <div className="flex pt-1.5 pb-1.5 flex-col items-center justify-center">
+            <div className="relative" ref={brushDropdown.containerRef}>
+                <button
+                    type="button"
+                    className={`btn btn-circle h-10 w-10 min-h-0 ${
+                        prop.activeTool === "brush"
+                            ? "bg-sky-600 hover:bg-sky-500 text-white border-sky-400"
+                            : ""
+                    }`}
+                    onClick={() => handleCategoryClick("brush")}
+                    title="Pencil (B)"
+                    aria-pressed={prop.activeTool === "brush"}
+                >
+                    <FaPencil size={18} />
+                </button>
+                {brushDropdown.isOpen &&
+                    renderPopover(
+                        "brush",
+                        brushPlugins,
+                        prop.activeBrushPluginId,
+                        brushDropdown.close,
+                    )}
+            </div>
+
+            <div className="flex pb-1.5"></div>
+
+            <div className="relative" ref={eraserDropdown.containerRef}>
+                <button
+                    type="button"
+                    className={`btn btn-circle h-10 w-10 min-h-0 ${
+                        prop.activeTool === "eraser"
+                            ? "bg-sky-600 hover:bg-sky-500 text-white border-sky-400"
+                            : ""
+                    }`}
+                    onClick={() => handleCategoryClick("eraser")}
+                    title="Eraser (E)"
+                    aria-pressed={prop.activeTool === "eraser"}
+                >
+                    <BsEraserFill size={18} />
+                </button>
+                {eraserDropdown.isOpen &&
+                    renderPopover(
+                        "eraser",
+                        eraserPlugins,
+                        prop.activeEraserPluginId,
+                        eraserDropdown.close,
+                    )}
+            </div>
+
+            <div className="flex pb-1.5"></div>
+
+            <button
+                type="button"
+                className="btn btn-circle h-10 w-10 min-h-0"
+                onClick={handleGradeChange}
+                title="pencil grade"
+                disabled={!isGradeSupported}
+            >
+                {PENCIL_GRADE_LIST[prop.gradeIndex] ?? "HB"}
+            </button>
+            <div className="flex pb-1.5"></div>
+
+            <div className="flex pt-2.5 pb-2 items-center gap-2 border-t border-white/15">
+                <input
+                    type="color"
+                    value={prop.color}
+                    onChange={prop.onColorChange}
+                    className="w-8 h-8 rounded-full overflow-hidden border border-white/40 bg-transparent cursor-pointer appearance-none p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch]:rounded-full [&::-moz-color-swatch]:border-none [&::-moz-color-swatch]:rounded-full"
+                    title="Color"
+                    disabled={prop.activeTool !== "brush"}
+                />
+            </div>
+        </div>
     );
 }

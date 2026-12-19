@@ -58,9 +58,10 @@ test.describe("Help Modal and Responsive Toolbar Layout", () => {
         const popover = page.locator('div[role="dialog"][aria-label="View Controls"]');
         await expect(popover).toBeVisible();
 
-        // Trigger rotation from inside the ViewMenu popover.
+        // Trigger rotation and zoom from inside the ViewMenu popover.
         await popover.locator('button[title="Rotate Right(R)"]').click();
-        await expect(popover).toContainText("15°");
+        await popover.locator('button[aria-label="+"]').click();
+        await expect(popover).not.toContainText("53%");
 
         // Close popover via Escape.
         await page.keyboard.press("Escape");

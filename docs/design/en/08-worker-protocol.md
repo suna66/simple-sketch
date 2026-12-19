@@ -63,6 +63,10 @@ Defined in `sketch-app/src/worker/brush/types.ts:27-53` and dispatched in `sketc
 | `reorderLayer` *(Planned)* | `layerId: string, toIndex: number` | — | Move layer to target stack index (`0..length-1`) |
 | `setLayerOpacity` *(Planned)* | `layerId: string, opacity: number` | — | Set layer opacity (`0.0–1.0`) |
 | `setLayerVisible` *(Planned)* | `layerId: string, visible: boolean` | — | Toggle layer visibility |
+| `listPlugins` | — | — | Return registered built-in and OPFS external plugins |
+| `importPlugin` | `zipBuffer: ArrayBuffer` | `zipBuffer` | Unpack, validate, and persist a plugin ZIP package into OPFS |
+| `deletePlugin` | `pluginId: string` | — | Delete an external OPFS plugin and fall back to built-in if active |
+| `setPlugin` | `pluginId: string` | — | Switch the active drawing tool to the specified plugin ID |
 | `dispose` | — | — | Stop animation loop and dispose GPU resources |
 
 ---
@@ -98,6 +102,8 @@ Defined in `sketch-app/src/worker/brush/types.ts:55-59` (and mirrored in `ThreeV
 | `projectsListed` | `projects: ProjectSummary[]` | Delivers sorted OPFS project metadata and thumbnail Blobs for the `Projects` modal |
 | `projectDeleted` | `projectId: string` | Confirms deletion of an OPFS project |
 | `layersChanged` *(Planned)* | `layers: LayerMeta[], activeLayerId: string` | Notifies updated layer stack, order, visibility, opacity, and active layer ID |
+| `pluginsUpdated` | `plugins: PluginSummary[], activeBrushPluginId, activeEraserPluginId, activePluginId` | Notifies registered plugins and active brush/eraser plugin selections |
+| `pluginImportResult` | `result: PluginImportResult` | Reports success (`pluginId`) or validation error message after `importPlugin` |
 
 ---
 

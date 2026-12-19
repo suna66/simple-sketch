@@ -14,6 +14,7 @@
 - [🖌️ 6. 描画エンジンとシェーダー](./06-brush-engine-and-shaders.md) — `BrushEngine`・`StrokeQueue`・`ViewTransformController`・TSL マテリアル
 - [💾 7. 履歴管理とデータ永続化](./07-history-and-persistence.md) — `TileHistoryManager`・RLE 圧縮・PNG/PSD 書き出し・OPFS 保存
 - [📡 8. Worker通信プロトコル](./08-worker-protocol.md) — `WorkerInMessage` / `WorkerOutMessage` と `Float32Array` 仕様
+- [🧩 9. ブラシプラグイン仕様](./09-brush-plugin-spec.md) — ZIP パッケージ形式・`manifest.json` スキーマ・単色マスク PNG 仕様
 
 ---
 

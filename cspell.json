@@ -15,7 +15,9 @@
         "workerd",
         "daisyui",
         "accum",
-        "OPFS"
+        "OPFS",
+        "fflate",
+        "vite"
     ],
     "ignorePaths": [
         "node_modules/**",

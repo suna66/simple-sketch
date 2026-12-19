@@ -10,8 +10,8 @@ To prevent UI thread blocking and achieve low-latency drawing, **the entire Thre
 
 | Category | Feature | Source Reference |
 | :--- | :--- | :--- |
-| **Drawing Tool** | Procedural pencil rendering via TSL node materials combining pressure-sensitive grain, paper tooth noise, and 6 pencil hardness grades (`2H`–`4B`) | `sketch-app/src/worker/materials/PencilMaterial.ts:24-106` |
-| **Eraser** | Alpha-subtraction blending (`CustomBlending`) to erase strokes while preserving layer transparency | `sketch-app/src/worker/materials/EraserMaterial.ts:11-68` |
+| **Drawing Tool & Plugins** | Manifest-driven (`manifest.json` + monochrome PNG mask) `PluginMaterial` with built-in Pencil (`000000`, `2H`–`4B` grades) and ZIP-based external plugin import/OPFS persistence | `sketch-app/src/worker/materials/PluginMaterial.ts`, `sketch-app/src/worker/plugins/` |
+| **Eraser** | Built-in Eraser (`999999`) using alpha-subtraction blending (`CustomBlending`) to erase strokes while preserving layer transparency | `sketch-app/plugins/builtin-eraser/manifest.json` |
 | **High-Frequency Input & Gestures** | `BrushEvent` handles `PointerEvent.getCoalescedEvents()`, 2-finger pinch/pan/rotate (with `cancelStroke`), 3-finger tap Undo, and stylus palm rejection | `sketch-app/src/components/canvas/BrushEvent.ts:4-321` |
 | **Paper Background** | Real-time switching between `plain`, `grid`, and `ruled` procedural paper patterns | `sketch-app/src/worker/papers/PaperMaterial.ts:16-240` |
 | **View Controls** | Startup fit-to-height auto-zoom, cursor-centered zoom, pan (`Space` + drag / middle-click / 2-finger), 15° incremental rotation, horizontal flip, and reset | `sketch-app/src/worker/brush/ViewTransformController.ts:8-192` |

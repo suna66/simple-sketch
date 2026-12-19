@@ -5,6 +5,8 @@ export type {
     LayerMeta,
     PaperType,
     PencilGrade,
+    PluginImportResult,
+    PluginSummary,
     ProjectSummary,
     RestoredAppState,
     SaveStatus,
@@ -117,6 +119,18 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
             break;
         case "setLayerVisible":
             engine.setLayerVisible(msg.layerId, msg.visible);
+            break;
+        case "listPlugins":
+            engine.listPlugins();
+            break;
+        case "importPlugin":
+            engine.importPlugin(msg.zipBuffer);
+            break;
+        case "deletePlugin":
+            engine.deletePlugin(msg.pluginId);
+            break;
+        case "setPlugin":
+            engine.setPlugin(msg.pluginId);
             break;
         case "dispose":
             engine.dispose();

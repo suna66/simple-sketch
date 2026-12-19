@@ -1,0 +1,39 @@
+{
+    "schemaVersion": 1,
+    "id": "999999",
+    "name": "Eraser",
+    "version": "1.0.0",
+    "category": "eraser",
+    "defaultSize": 24,
+    "supportsGrade": false,
+    "shader": {
+        "preset": "eraser",
+        "paperGrain": {
+            "enabled": false,
+            "scale": 1.0,
+            "min": 1.0
+        },
+        "threshold": {
+            "base": 0.35,
+            "pressureScale": 0.0,
+            "softness": 0.65
+        },
+        "opacity": {
+            "base": 0.35,
+            "pressureScale": 0.65
+        },
+        "alphaTest": 0.005
+    },
+    "stroke": {
+        "sizeScale": 1.0,
+        "minSize": 1.0,
+        "pressureAffectsSize": false,
+        "pressureAffectsOpacity": false,
+        "rotation": "none",
+        "defaultGradeConfig": {
+            "gamma": 1.0,
+            "maxDensity": 1.0,
+            "minSizeRatio": 1.0
+        }
+    }
+}

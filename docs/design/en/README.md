@@ -14,6 +14,7 @@
 - [🖌️ 6. Brush Engine & Shaders](./06-brush-engine-and-shaders.md) — `BrushEngine`, `StrokeQueue`, `ViewTransformController`, and TSL materials
 - [💾 7. History & Persistence](./07-history-and-persistence.md) — `TileHistoryManager`, RLE compression, PNG/PSD export, and OPFS format
 - [📡 8. Worker Protocol](./08-worker-protocol.md) — `WorkerInMessage` / `WorkerOutMessage` and `Float32Array` spec
+- [🧩 9. Brush Plugin Spec](./09-brush-plugin-spec.md) — ZIP package format, `manifest.json` schema, and monochrome PNG mask rules
 
 ---
 
