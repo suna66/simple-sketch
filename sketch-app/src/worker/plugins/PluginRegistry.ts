@@ -2,12 +2,15 @@ import { unpackPluginZip } from "./PluginArchive";
 import {
     deleteStoredPlugin,
     listStoredPlugins,
+    readStoredPluginStamp,
+    requestPersistentStorage,
     saveStoredPlugin,
 } from "./PluginStorage";
 import {
     BUILTIN_BRUSH_PLUGIN_ID,
     BUILTIN_ERASER_PLUGIN_ID,
     BUILTIN_PLUGIN_IDS,
+    type BrushPluginManifest,
     type LoadedPluginRecord,
     type PluginCategory,
     type PluginImportResult,
@@ -15,6 +18,66 @@ import {
 } from "./types";
 
 const BUILTIN_INDEX_URL = "/assets/plugin/index.json";
+
+const FALLBACK_BUILTIN_MANIFESTS: readonly BrushPluginManifest[] = [
+    {
+        schemaVersion: 1,
+        id: BUILTIN_BRUSH_PLUGIN_ID,
+        name: "Pencil",
+        version: "1.0.0",
+        category: "brush",
+        defaultSize: 4,
+        supportsGrade: true,
+        shader: {
+            preset: "pencil",
+            paperGrain: { enabled: true, scale: 1.2, min: 0.45 },
+            threshold: { base: 1.0, pressureScale: 0.85, softness: 0.15 },
+            opacity: { base: 0.25, pressureScale: 0.45 },
+            alphaTest: 0.01,
+        },
+        stroke: {
+            sizeScale: 1.0,
+            minSize: 1.0,
+            pressureAffectsSize: true,
+            pressureAffectsOpacity: true,
+            jitter: { ratio: 0.08, max: 1.5 },
+            rotation: "random",
+            defaultGradeConfig: {
+                gamma: 0.85,
+                maxDensity: 0.8,
+                minSizeRatio: 0.4,
+            },
+        },
+    },
+    {
+        schemaVersion: 1,
+        id: BUILTIN_ERASER_PLUGIN_ID,
+        name: "Eraser",
+        version: "1.0.0",
+        category: "eraser",
+        defaultSize: 24,
+        supportsGrade: false,
+        shader: {
+            preset: "eraser",
+            paperGrain: { enabled: false, scale: 1.0, min: 1.0 },
+            threshold: { base: 0.35, pressureScale: 0.0, softness: 0.65 },
+            opacity: { base: 0.35, pressureScale: 0.65 },
+            alphaTest: 0.005,
+        },
+        stroke: {
+            sizeScale: 1.0,
+            minSize: 1.0,
+            pressureAffectsSize: false,
+            pressureAffectsOpacity: false,
+            rotation: "none",
+            defaultGradeConfig: {
+                gamma: 1.0,
+                maxDensity: 1.0,
+                minSizeRatio: 1.0,
+            },
+        },
+    },
+];
 
 /**
  * Checks whether the decoded index.json payload contains a valid files array.
@@ -45,16 +108,35 @@ export class PluginRegistry {
     private readonly builtInIds = new Set<string>(BUILTIN_PLUGIN_IDS);
 
     /**
-     * Loads built-in ZIP packages and OPFS external plugins into the registry.
+     * Loads built-in ZIP packages and OPFS external plugins into the registry,
+     * falling back to minimal built-in definitions if offline fetch fails.
      */
     async initialize(): Promise<void> {
         this.plugins.clear();
+        void requestPersistentStorage();
         await this.loadBuiltInPlugins();
+        this.ensureBuiltInFallbacks();
 
         const externalRecords = await listStoredPlugins();
         for (const record of externalRecords) {
             if (!this.builtInIds.has(record.manifest.id)) {
                 this.plugins.set(record.manifest.id, record);
+            }
+        }
+    }
+
+    /**
+     * Ensures default built-in brush and eraser exist even if network/cache fetch fails.
+     */
+    private ensureBuiltInFallbacks(): void {
+        for (const manifest of FALLBACK_BUILTIN_MANIFESTS) {
+            if (!this.plugins.has(manifest.id)) {
+                this.builtInIds.add(manifest.id);
+                this.plugins.set(manifest.id, {
+                    manifest,
+                    stampPngBytes: null,
+                    isBuiltIn: true,
+                });
             }
         }
     }
@@ -107,13 +189,19 @@ export class PluginRegistry {
                 };
             }
             await saveStoredPlugin(record);
-            this.plugins.set(record.manifest.id, record);
+            // Release PNG bytes from registry memory; they are read on demand from OPFS.
+            const storedRecord: LoadedPluginRecord = {
+                manifest: record.manifest,
+                stampPngBytes: null,
+                isBuiltIn: false,
+            };
+            this.plugins.set(record.manifest.id, storedRecord);
             return {
                 result: {
                     ok: true,
                     pluginId: record.manifest.id,
                 },
-                record,
+                record: storedRecord,
             };
         } catch (error) {
             return {
@@ -126,6 +214,21 @@ export class PluginRegistry {
                 },
             };
         }
+    }
+
+    /**
+     * Resolves stamp PNG bytes for a plugin, lazily reading external stamps from OPFS.
+     */
+    async resolveStampPngBytes(pluginId: string): Promise<Uint8Array | null> {
+        const record = this.plugins.get(pluginId);
+        if (!record) return null;
+        if (record.stampPngBytes) {
+            return record.stampPngBytes;
+        }
+        if (!record.isBuiltIn && record.manifest.stamp) {
+            return await readStoredPluginStamp(pluginId);
+        }
+        return null;
     }
 
     /**

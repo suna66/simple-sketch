@@ -302,9 +302,11 @@ export class BrushEngine {
 
         const initialColor =
             record.manifest.category === "brush" ? this.brushColor : 0;
+        const stampPngBytes =
+            await this.pluginRegistry.resolveStampPngBytes(pluginId);
         const mat = await PluginMaterial.create(
             record.manifest,
-            record.stampPngBytes,
+            stampPngBytes,
             initialColor,
         );
         mat.grade = this.pencilGrade;

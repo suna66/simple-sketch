@@ -78,7 +78,7 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
             aria-label={
                 category === "brush" ? "Brush Plugins" : "Eraser Plugins"
             }
-            className={`absolute top-0 ${popoverSideClass} z-20 min-w-44 rounded bg-neutral-950/95 border border-white/15 p-1.5 shadow-xl text-white`}
+            className={`absolute top-0 ${popoverSideClass} z-20 min-w-44 max-h-[50dvh] overflow-y-auto rounded bg-neutral-950/95 border border-white/15 p-1.5 shadow-xl text-white`}
         >
             <div className="px-2 py-1 text-[11px] font-semibold text-neutral-400 border-b border-white/10 mb-1">
                 {category === "brush" ? "Brush Plugins" : "Eraser Plugins"}

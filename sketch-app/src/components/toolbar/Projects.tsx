@@ -236,7 +236,7 @@ export default function Projects({
                                     <input
                                         ref={fileInputRef}
                                         type="file"
-                                        accept=".zip,application/zip"
+                                        accept=".zip,application/zip,application/x-zip-compressed"
                                         onChange={handleFileChange}
                                         className="hidden"
                                         aria-label="Import Plugin ZIP"
