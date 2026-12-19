@@ -8,7 +8,7 @@ export interface ZoomProps {
  */
 export default function Zoom(prop: ZoomProps) {
     return (
-        <div className="input w-fit flex items-center gap-2 select-none">
+        <div className="input w-fit flex items-center text-black gap-2 select-none">
             <span className="w-10 text-right tabular-nums">
                 {Math.round(prop.size * 100)}%
             </span>
