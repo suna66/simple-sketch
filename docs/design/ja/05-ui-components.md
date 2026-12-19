@@ -35,8 +35,8 @@ events.forEach((pt, idx) => {
     buffer[offset + 1] = pt.clientX - this._cachedRect.left;
     buffer[offset + 2] = pt.clientY - this._cachedRect.top;
     buffer[offset + 3] = e.pointerType !== "touch" ? pt.pressure : 1.0;
-    buffer[offset + 4] = pt.tiltX;
-    buffer[offset + 5] = pt.tiltY;
+    buffer[offset + 4] = e.pointerType !== "touch" ? pt.tiltX : 0; // DES-INPUT-002
+    buffer[offset + 5] = e.pointerType !== "touch" ? pt.tiltY : 0; // DES-INPUT-002
 });
 
 this._sender({ type: "pointer", data: buffer }, [
@@ -48,7 +48,7 @@ this._sender({ type: "pointer", data: buffer }, [
 
 ## ⭕ BrushCursor (`sketch-app/src/components/canvas/BrushCursor.tsx`)
 
-`BrushCursor` は `pointerEvents: "none"` の円形オーバーレイです。
+`BrushCursor` は `pointerEvents: "none"` の円形オーバーレイです（第 1 段階では傾き連動の変形は行わず円形を維持: `NFR-005`）。
 `BrushEvent` の `onPointerMove` 内から `this._cursor.style.transform` を直接書き換えることで（`sketch-app/src/components/canvas/BrushEvent.ts:151-158`）、React の再レンダリングを発生させずにポインターへ追従します。
 
 ---

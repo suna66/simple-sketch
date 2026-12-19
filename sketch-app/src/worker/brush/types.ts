@@ -22,10 +22,12 @@ export interface PointerPoint {
     x: number;
     y: number;
     pressure: number;
+    tiltX: number;
+    tiltY: number;
 }
 
 export const POINTER_STRIDE = 6; // [phase, screenX, screenY, pressure, tiltX, tiltY]
-export const STAMP_STRIDE = 5; // [x, y, size, rotation, pressure]
+export const STAMP_STRIDE = 6; // [x, y, sizeX, sizeY, rotation, pressure]
 export const MAX_STAMPS_PER_FRAME = 8192;
 export const MAX_LAYERS = 16;
 

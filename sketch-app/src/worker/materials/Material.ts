@@ -5,6 +5,8 @@ import type { PencilGrade, PointerPoint } from "../brush/types";
 
 export interface MaterialStamp {
     size: number;
+    sizeX: number;
+    sizeY: number;
     pressure: number;
     stampX: number;
     stampY: number;

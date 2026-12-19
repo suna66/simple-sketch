@@ -92,6 +92,8 @@ export class StrokeQueue {
             const x = buffer[i + 1];
             const y = buffer[i + 2];
             const pressure = buffer[i + 3] || 0.5;
+            const tiltX = Number.isFinite(buffer[i + 4]) ? buffer[i + 4] : 0;
+            const tiltY = Number.isFinite(buffer[i + 5]) ? buffer[i + 5] : 0;
 
             if (phase === 0) {
                 if (this.isDrawing) {
@@ -103,10 +105,10 @@ export class StrokeQueue {
                     );
                 }
                 this.isDrawing = true;
-                this.lastPoint = { x, y, pressure };
+                this.lastPoint = { x, y, pressure, tiltX, tiltY };
                 this._tileHistoryManager?.beginStroke(layerTarget);
             } else if (phase === 1 && this.isDrawing && this.lastPoint) {
-                const current = { x, y, pressure };
+                const current = { x, y, pressure, tiltX, tiltY };
                 await this.enqueueSegment(
                     this.lastPoint,
                     current,
@@ -116,7 +118,7 @@ export class StrokeQueue {
             } else if (phase === 2) {
                 if (this.isDrawing) {
                     if (this.lastPoint) {
-                        const current = { x, y, pressure };
+                        const current = { x, y, pressure, tiltX, tiltY };
                         await this.enqueueSegment(
                             this.lastPoint,
                             current,
@@ -156,6 +158,8 @@ export class StrokeQueue {
         const step = Math.max(0.8, avgSize * 0.18);
         const materialStamp: MaterialStamp = {
             size: 0,
+            sizeX: 0,
+            sizeY: 0,
             pressure: 0,
             stampX: 0,
             stampY: 0,
@@ -169,23 +173,33 @@ export class StrokeQueue {
 
             this._material.applyStamp(d, dist, p1, p2, materialStamp);
 
-            if (materialStamp.size <= 0 || materialStamp.pressure <= 0) {
+            const sizeX =
+                materialStamp.sizeX > 0
+                    ? materialStamp.sizeX
+                    : materialStamp.size;
+            const sizeY =
+                materialStamp.sizeY > 0
+                    ? materialStamp.sizeY
+                    : materialStamp.size;
+
+            if (sizeX <= 0 || sizeY <= 0 || materialStamp.pressure <= 0) {
                 continue;
             }
 
             const offset = this.queuedCount * STAMP_STRIDE;
             this.queue[offset] = materialStamp.stampX;
             this.queue[offset + 1] = materialStamp.stampY;
-            this.queue[offset + 2] = materialStamp.size;
-            this.queue[offset + 3] = materialStamp.rotation;
-            this.queue[offset + 4] = materialStamp.pressure;
+            this.queue[offset + 2] = sizeX;
+            this.queue[offset + 3] = sizeY;
+            this.queue[offset + 4] = materialStamp.rotation;
+            this.queue[offset + 5] = materialStamp.pressure;
             this.queuedCount++;
 
             if (this._tileHistoryManager?.isStrokeActive) {
                 this._tileHistoryManager.expandBounds(
                     materialStamp.stampX,
                     materialStamp.stampY,
-                    materialStamp.size * 0.75,
+                    Math.max(sizeX, sizeY) * 0.75,
                 );
             }
         }
@@ -212,21 +226,22 @@ export class StrokeQueue {
             const offset = i * STAMP_STRIDE;
             const x = this.queue[offset];
             const y = this.queue[offset + 1];
-            const size = this.queue[offset + 2];
-            const rot = this.queue[offset + 3];
-            const pressure = this.queue[offset + 4];
+            const sizeX = this.queue[offset + 2];
+            const sizeY = this.queue[offset + 3];
+            const rot = this.queue[offset + 4];
+            const pressure = this.queue[offset + 5];
 
-            const c = Math.cos(rot) * size;
-            const s = Math.sin(rot) * size;
+            const cos = Math.cos(rot);
+            const sin = Math.sin(rot);
             const mOffset = i * 16;
 
-            matrixArray[mOffset] = c;
-            matrixArray[mOffset + 1] = s;
+            matrixArray[mOffset] = cos * sizeX;
+            matrixArray[mOffset + 1] = sin * sizeX;
             matrixArray[mOffset + 2] = 0;
             matrixArray[mOffset + 3] = 0;
 
-            matrixArray[mOffset + 4] = -s;
-            matrixArray[mOffset + 5] = c;
+            matrixArray[mOffset + 4] = -sin * sizeY;
+            matrixArray[mOffset + 5] = cos * sizeY;
             matrixArray[mOffset + 6] = 0;
             matrixArray[mOffset + 7] = 0;
 

@@ -44,6 +44,7 @@ my-brush-plugin.zip
 | `stamp` | `string` | No | Safe relative path | Path to PNG mask inside the ZIP; omit for procedural radial falloff |
 | `shader` | `object` | Yes | See `shader` below | TSL material preset and alpha/threshold parameters |
 | `stroke` | `object` | Yes | See `stroke` below | Stamp interpolation, spacing, jitter, rotation, and pressure curve |
+| `tilt` | `object` | No | Disabled when omitted | Optional stylus tilt shading config (`DES-PLUGIN-002`, `schemaVersion: 1` compatible) |
 
 ---
 
@@ -91,6 +92,17 @@ my-brush-plugin.zip
 
 ---
 
+### `tilt` Object (Optional, `DES-PLUGIN-002`)
+
+| Field | Type | Required | Range / Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `enabled` | `boolean` | Yes* | `false` when `tilt` omitted | Enables anisotropic tilt shading when `true` |
+| `startAngleDeg` | `number` | Yes* | `0` – `85` (built-in pencil: `22`) | Tilt angle (degrees) where width/opacity interpolation starts |
+| `maxWidthScale` | `number` | Yes* | `1.0` – `6.0` (built-in pencil: `2.8`) | Maximum major-axis width multiplier (rendered major axis capped at `200px`) |
+| `opacityScale` | `number` | Yes* | `0.1` – `1.0` (built-in pencil: `0.65`) | Minimum opacity/density multiplier at full tilt (`75°`), naturally emphasizing paper grain |
+
+---
+
 ## 🖼️ Monochrome Mask PNG Rules (`decodeMaskPng`)
 
 `PluginMaterial` (`sketch-app/src/worker/materials/PluginMaterial.ts`) converts the stamp PNG into a grayscale `THREE.DataTexture`:
@@ -130,6 +142,12 @@ my-brush-plugin.zip
         "jitter": { "ratio": 0.08, "max": 1.5 },
         "rotation": "random",
         "defaultGradeConfig": { "gamma": 0.85, "maxDensity": 0.8, "minSizeRatio": 0.4 }
+    },
+    "tilt": {
+        "enabled": true,
+        "startAngleDeg": 22,
+        "maxWidthScale": 2.8,
+        "opacityScale": 0.65
     }
 }
 ```

@@ -88,6 +88,36 @@ export class ViewTransformController {
     }
 
     /**
+     * Sanitizes and inversely transforms screen-space stylus tilt angles (degrees)
+     * into document-space tilt vectors using canvas rotation and horizontal flip.
+     */
+    screenTiltToCanvas(
+        tiltX: number,
+        tiltY: number,
+    ): { tiltX: number; tiltY: number } {
+        const safeX = Number.isFinite(tiltX)
+            ? Math.max(-90, Math.min(90, tiltX))
+            : 0;
+        const safeY = Number.isFinite(tiltY)
+            ? Math.max(-90, Math.min(90, tiltY))
+            : 0;
+
+        if (safeX === 0 && safeY === 0) {
+            return { tiltX: 0, tiltY: 0 };
+        }
+
+        const cos = Math.cos(this.viewState.rotation);
+        const sin = Math.sin(this.viewState.rotation);
+        const ux = safeX * cos + safeY * sin;
+        const uy = -safeX * sin + safeY * cos;
+
+        return {
+            tiltX: this.viewState.flipX ? -ux : ux,
+            tiltY: uy,
+        };
+    }
+
+    /**
      * Sets the zoom level of the canvas view.
      */
     setZoom(zoom: number) {

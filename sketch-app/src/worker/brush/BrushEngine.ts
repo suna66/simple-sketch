@@ -268,8 +268,14 @@ export class BrushEngine {
                 buffer[i + 1],
                 buffer[i + 2],
             );
+            const { tiltX, tiltY } = this.viewTransform.screenTiltToCanvas(
+                buffer[i + 4],
+                buffer[i + 5],
+            );
             buffer[i + 1] = x;
             buffer[i + 2] = y;
+            buffer[i + 4] = tiltX;
+            buffer[i + 5] = tiltY;
         }
 
         this.enqueueGpuTask(async () => {
