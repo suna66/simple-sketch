@@ -40,8 +40,8 @@ sequenceDiagram
    `decodeRgba()` で展開したタイルピクセルを一時 `THREE.DataTexture` に流し込み、`blitMat`（`NoBlending`）で対象タイルの位置のみへ上書き描画した後、即座に `tileTexture.dispose()` します。
 4. **ストローク取消 (`revertStroke`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts:307-335`)
    Triggered / 2 本指ジェスチャー割り込み等の `cancelStroke` 受信時に呼ばれ、`strokeReady` 完了後に `copyFullTarget()` で `shadowTarget` から `activeLayerTarget` へ即時復元し、Undo 履歴を積まずにストローク状態を解除します。
-5. **マルチレイヤー対応 *(設計中・未実装)***
-   `PixelPatchCommand` はすでに `layerId` を保持しているため、`getLayerTarget(layerId)` が `LayerManager` から該当 `RenderTarget` を返すことで複数レイヤーを跨ぐ Undo/Redo に対応します。レイヤー削除時は `removeLayerHistory(layerId)` で対象レイヤーの履歴エントリを両スタックから除外し、`historyBytes` を再計算します。
+5. **マルチレイヤー対応**
+   `PixelPatchCommand` が `layerId` を保持しており、`getLayerTarget(layerId)` が `LayerManager` から該当 `RenderTarget` を返すことで複数レイヤーを跨ぐ Undo/Redo に対応しています。レイヤー削除時は `removeLayerHistory(layerId)` で対象レイヤーの履歴エントリを両スタックから除外し、`historyBytes` を再計算します。
 
 ---
 
@@ -62,11 +62,9 @@ sequenceDiagram
 
 ### 1. PNG / PSD エクスポート
 - **`exportAsPNG`** (`sketch-app/src/worker/storage/dataFile.ts`):
-  `renderer.readRenderTargetPixelsAsync()` でピクセルを取得し（WebGL バックエンド時は Y 軸上下反転を補正）、`includePaper` が真の場合は `destination-over` 合成で用紙色 `#f8f7f3` を背面に敷いて `image/png` Blob を生成します。
-  - *マルチレイヤー設計（未実装）*: `visible && opacity > 0` の全レイヤーを背面から前面へ `globalAlpha = layer.opacity` で合成出力します。
+  `renderer.readRenderTargetPixelsAsync()` でピクセルを取得し（WebGL バックエンド時は Y 軸上下反転を補正）、`visible && opacity > 0` の全レイヤーを背面から前面へ `globalAlpha = layer.opacity` で合成し、`includePaper` が真の場合は `destination-over` で用紙色 `#f8f7f3` を背面に敷いて `image/png` Blob を生成します。
 - **`exportAsPSD`** (`sketch-app/src/worker/storage/dataFile.ts`):
-  `ag-psd` の `writePsd()` を用い、`Paper` レイヤー（`#f8f7f3`）と `Sketch` レイヤー（描画内容）の 2 レイヤー構成で Clip Studio Paint 互換の PSD バイナリを生成します。
-  - *マルチレイヤー設計（未実装）*: `Paper` レイヤーに続けて全レイヤー（`name`, `opacity`, `hidden: !visible`, `imageData`）を背面から前面へ出力します。
+  `ag-psd` の `writePsd()` を用い、`Paper` レイヤー（`#f8f7f3`）に続けて全レイヤー（`name`, `opacity`, `hidden: !visible`, `imageData`）を背面から前面へ出力する Clip Studio Paint 互換のマルチレイヤー PSD バイナリを生成します。
 
 ### 2. OPFS 自動保存・自動復元・マルチプロジェクト永続化
 `dataFile.ts` と `BrushEngine.ts` により、`simple-sketch/` 配下でマルチプロジェクト対応の自動保存・復元を実現しています（一覧取得時は `file.slice()` でヘッダーとメタデータ JSON のみ部分読み込みし、サムネイル生成は `createImageBitmap` で直接縮小します）。
@@ -76,7 +74,7 @@ OPFS root/
 └── simple-sketch/
     ├── state.json             # { "lastOpenedProjectId": "<projectId>" }
     └── <projectId>/
-        ├── data.bin           # SKCH v1 ヘッダー + AutosaveMetadata JSON + RLE32 RGBA ピクセル
+        ├── data.bin           # SKCH v2 ヘッダー + AutosaveMetadata JSON + 各レイヤー RLE32 RGBA ピクセル
         └── thumb.webp         # 軽量 WebP サムネイル（長辺最大 160px / quality 0.75）
 ```
 
@@ -87,14 +85,14 @@ OPFS root/
 ```text
 data.bin バイナリレイアウト (Little Endian):
 +0x00 (4B) : Magic = 0x48434B53 ("SKCH")
-+0x04 (4B) : Format Version = 1 (現行実装) / 2 (マルチレイヤー設計仕様・未実装)
++0x04 (4B) : Format Version = 2 (マルチレイヤー対応、読込時は v1 後方互換あり)
 +0x08 (4B) : Metadata JSON byte length (N)
 +0x0C (N B padded to 4B) : UTF-8 JSON (AutosaveMetadata: paperType / pencilGrade、v2 では layers[] / activeLayerId を含む)
 +...       : [v1] compressRgbaRle() による RLE32 圧縮済み RGBA データ
              [v2] Layer Count (Uint32) + 各レイヤーの RLE32 byte length (Uint32) + RLE32 データ (4B アライメント)
 ```
 
-> **注記（v1→v2 後方互換）**: マルチレイヤー実装時は `version === 1` の既存プロジェクトを `Layer 1`（`opacity: 1.0`, `visible: true`）の単一レイヤーとして読み込みます。サムネイル生成時も全可視レイヤーを `opacity` 付きで背面から合成します。
+> **注記（v1→v2 後方互換）**: 既存の `version === 1` プロジェクトは `Layer 1`（`opacity: 1.0`, `visible: true`）の単一レイヤーとして読み込みます。サムネイル生成時も全可視レイヤーを `opacity` 付きで背面から合成します。
 
 ---
 

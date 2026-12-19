@@ -13,7 +13,7 @@ Web Worker 内の描画処理は、`BrushEngine`、`StrokeQueue`、`ViewTransfor
 - **鉛筆硬度の切り替え (`setPencilGrade`)** (`sketch-app/src/worker/brush/BrushEngine.ts`)
   `gpuQueue` 上で未処理スタンプをフラッシュした後、`PENCIL_GRADE_LIST[idx]`（デフォルト `"HB"`）をキャッシュ済みの全 `PluginMaterial.grade` に反映します。
 - **プラグイン管理とフォールバック (`importPlugin`, `deletePlugin`, `setPlugin`)**:
-  `PluginRegistry` 経由で ZIP パッケージの検証・OPFS 永続化を行い（ビルトイン ID `000000` / `999999` は削除・上書き不可）、ID 単位で `PluginMaterial` を遅延生成・キャッシュします。外部プラグイン上書き時は旧マテリアルを `.dispose()` し、選択中の外部プラグインが削除された場合はビルトインへ自動フォールバックします。
+  `PluginRegistry` 経由で ZIP パッケージの検証・OPFS 永続化を行い（ビルトイン ID `000000` / `999999` は削除・上書き不可かつオフラインフォールバック付き）、外部スタンプ PNG を OPFS からオンデマンド読み込みして ID 単位で `PluginMaterial` を遅延生成・キャッシュします。外部プラグイン上書き時は旧マテリアルを `.dispose()` し、選択中の外部プラグインが削除された場合はビルトインへ自動フォールバックします。
 - **WebGL バックエンド互換** (`sketch-app/src/worker/brush/BrushEngine.ts:179-184`)
   `isWebGLBackend` が真の場合、RenderTarget の Y 軸反転を吸収するため `layerPlane.scale.y = -1` を適用します。
 - **リソース破棄 (`dispose`)** (`sketch-app/src/worker/brush/BrushEngine.ts:449-465`)
@@ -21,9 +21,7 @@ Web Worker 内の描画処理は、`BrushEngine`、`StrokeQueue`、`ViewTransfor
 
 ---
 
-## 🗂️ LayerManager *(設計中・未実装)*
-
-> **注記**: 現行実装は単一レイヤー（`DEFAULT_LAYER_ID = "main"`）です。以下はマルチレイヤー対応時の設計仕様を示します。
+## 🗂️ LayerManager (`sketch-app/src/worker/brush/LayerManager.ts`)
 
 - **レイヤー管理 (`LayerEntry[]`, 上限 `MAX_LAYERS = 16`)**:
   各レイヤーに専用の `RenderTarget`・`displayMaterial`（`opacityNode = uniform(meta.opacity)`）・`displayMesh`（`PlaneGeometry` は共有）を保持し、`layers[0]` を最背面（`renderOrder = 1`）、`layers[length - 1]` を最前面として描画します。

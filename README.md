@@ -12,11 +12,14 @@ To prevent blocking the UI thread and keep drawing latency low, the entire Three
 
 - **Pencil, Eraser & Plugin System**
     - Manifest-driven (`manifest.json` + monochrome PNG mask) `PluginMaterial` using Three.js Shading Language (TSL) node materials, pressure-sensitive grain, paper tooth noise, and 6 pencil hardness grades (`2H`, `H`, `HB`, `B`, `2B`, `4B`)
-    - Built-in Pencil (`000000`) and Eraser (`999999`, alpha-subtraction blending) packaged as ZIP plugins in `public/plugin/` (`dist/assets/plugin/`), plus external `.zip` brush/eraser plugin import persisted in OPFS
+    - Built-in Pencil (`000000`) and Eraser (`999999`, alpha-subtraction blending) packaged as ZIP plugins into `public/plugin/` (`dist/assets/plugin/` on build, with offline fallback), plus external `.zip` brush/eraser plugin import persisted in OPFS (Safari/iOS compatible, lazy stamp loading)
     - High-frequency pointer input via `PointerEvent` (`getCoalescedEvents()`), capturing coordinates, `pressure` (fixed to `1.0` for touch), `tiltX`, and `tiltY` into a transferable `Float32Array`
     - Touch gestures & palm rejection (`BrushEvent`): 2-finger pinch zoom/pan/rotate (canceling any in-progress stroke via `cancelStroke`), 3-finger tap Undo, and ignoring touch input while drawing with a stylus
     - Batched stroke stamp rendering with `InstancedMesh`, incrementally baked into the active layer `RenderTarget`
-    - Left/right dockable floating brush panel (`BrushCtrl`) with separate Brush/Eraser buttons (popovers for plugin selection), pencil grade selector, color picker, vertical size slider (`1–100px`; `1–200px` via `[` / `]`), Undo / Redo, and Clear Canvas buttons
+    - Left/right dockable floating brush panel (`BrushCtrl`) with separate Brush/Eraser buttons (scrollable popovers for plugin selection), pencil grade selector, color picker, vertical size slider (`1–100px`; `1–200px` via `[` / `]`), Undo / Redo, and Clear Canvas buttons
+- **Multi-Layer Support**
+    - Up to 16 transparent layers (`LayerManager`) managed from the top-right round `LayerPanel` popup (add, select, delete, `↑`/`↓` reorder, visibility toggle, and `0–100%` opacity slider)
+    - Cross-layer `256×256` tile-diff Undo / Redo, multi-layer OPFS v2 persistence (backward-compatible with v1), and multi-layer PNG / PSD export
 - **OPFS Autosave & Project Management**
     - Automatic debounced OPFS persistence (1.5s idle + immediate flush on `visibilitychange` / `pagehide`) storing RLE32-compressed RGBA pixels, tool/paper settings, and throttled lightweight WebP thumbnails (`160px`, every 15 saves)
     - Automatic restoration of the last opened project (`state.json`) on startup, with top-right English save status toasts (`Saved` / `Failed to save`)
@@ -30,8 +33,8 @@ To prevent blocking the UI thread and keep drawing latency low, the entire Three
     - Memory-efficient Undo / Redo via `TileHistoryManager`, storing RLE-compressed dirty `256×256` pixel tile diffs
     - One-click canvas clear in `BrushCtrl`
 - **Export**
-    - **PNG**: Exports the sketch composited onto a paper background (`#f8f7f3`)
-    - **PSD**: Exports a multi-layer PSD (`Paper` + `Sketch` layers) using `ag-psd`
+    - **PNG**: Exports all visible layers composited with opacity onto a paper background (`#f8f7f3`)
+    - **PSD**: Exports a multi-layer PSD (`Paper` + all layers with names, opacity, and visibility) using `ag-psd`
 - **PWA Support**
     - Offline asset caching and standalone installation powered by `vite-plugin-pwa`
 
@@ -78,7 +81,7 @@ simple-sketch/
     ├── index.html
     ├── package.json
     ├── vite.config.ts
-    ├── public/               # Favicon, SVG sprite, PWA icons, and built-in plugin ZIPs (plugin/)
+    ├── public/               # Favicon, SVG sprite, PWA icons (plugin/*.zip generated at build, gitignored)
     ├── plugins/              # Unpacked built-in & sample plugin sources (builtin-pencil, builtin-eraser, sample-tattoo-dot)
     ├── scripts/              # Build helpers (build-plugins.mjs)
     └── src/
@@ -86,16 +89,17 @@ simple-sketch/
         ├── hooks/                # Custom hooks (useSketchWorker, useKeyboardShortcuts, useSaveToast, useDropdown)
         ├── components/           # React UI components (no Three.js imports)
         │   ├── canvas/           # ThreeView, BrushCursor, BrushEvent pointer/gesture controller
-        │   ├── toolbar/          # Top toolbar (Projects, ViewMenu, Zoom, Flip, Rotate, ZoomReset, Paper, Export, Help)
+        │   ├── toolbar/          # Top toolbar (Projects, ViewMenu, Zoom, Flip, Rotate, Paper, Export, Help)
         │   ├── brush-panel/      # Dockable BrushCtrl panel (BrushMaterial, BrushSize, Undo)
+        │   ├── layer-panel/      # Top-right LayerPanel popup (add, reorder, visibility, opacity, delete)
         │   └── common/           # Toast notifications
         └── worker/               # Web Worker rendering engine
             ├── brush.worker.ts
-            ├── brush/            # BrushEngine, StrokeQueue, TileHistoryManager, ViewTransformController, types
+            ├── brush/            # BrushEngine, LayerManager, StrokeQueue, TileHistoryManager, ViewTransformController, types
             ├── materials/        # Material, PluginMaterial
             ├── plugins/          # PluginArchive, PluginRegistry, PluginStorage, types
             ├── papers/           # PaperMaterial
-            └── storage/          # dataFile (PNG/PSD export & OPFS projects), utility (RLE & OPFS helpers)
+            └── storage/          # dataFile (PNG/PSD export & OPFS v2 projects), utility (RLE & Safari-safe OPFS helpers)
 ```
 
 ## Documentation

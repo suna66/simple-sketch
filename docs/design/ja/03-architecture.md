@@ -28,7 +28,7 @@ flowchart TB
     subgraph WorkerThread ["Web Worker スレッド (brush.worker.ts)"]
         Dispatch["onmessage ディスパッチャ"]
         Engine["BrushEngine"]
-        LM["LayerManager (Planned: layers[])"]
+        LM["LayerManager (layers[])"]
         GPUQ["gpuQueue (Promise 直列化キュー)"]
         VT["ViewTransformController"]
         SQ["StrokeQueue (最大8192スタンプ)"]
@@ -88,8 +88,7 @@ sequenceDiagram
 ### 2. Display パイプライン（ビューポート合成）
 - **ターゲット**: `null`（`OffscreenCanvas` 本体）
 - **カメラ**: `displayCamera`（`OrthographicCamera(0, viewWidth, 0, viewHeight, -1, 1)`）
-- **シーン構成**: `canvasGroup` 内に `paperPlane`（`z = -0.1`、`renderOrder = 0`）と描画レイヤー平面を配置し、`ViewTransformController` が `canvasGroup` の位置・回転・スケールを更新します（`sketch-app/src/worker/brush/BrushEngine.ts:138-167`）。
-  - *マルチレイヤー設計（未実装）*: 単一 `layerPlane` を `LayerManager` が管理する複数 `displayMesh`（`renderOrder = index + 1`、`opacityNode = uniform(meta.opacity)`、`visible` 対応）に置き換え、背面から前面へ順にアルファブレンドします。
+- **シーン構成**: `canvasGroup` 内に `paperPlane`（`z = -0.1`、`renderOrder = 0`）と、`LayerManager` が管理する各レイヤーの `displayMesh`（`renderOrder = index + 1`、`opacityNode = uniform(meta.opacity)`、`visible` 対応）を背面から前面へ順にアルファブレンド配置し、`ViewTransformController` が `canvasGroup` の位置・回転・スケールを更新します。
 - **省電力描画**: `isDisplayDirty` フラグが立っているフレームのみ `renderer.render(displayScene, displayCamera)` を実行します（`sketch-app/src/worker/brush/BrushEngine.ts:446-455`）。
 
 ---

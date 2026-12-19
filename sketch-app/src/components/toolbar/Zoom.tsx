@@ -8,7 +8,7 @@ export interface ZoomProps {
  */
 export default function Zoom(prop: ZoomProps) {
     return (
-        <div className="input w-fit flex items-center text-black gap-2 select-none">
+        <div className="h-10 px-3 rounded border border-neutral-300 bg-white text-black w-fit flex items-center gap-2 select-none">
             <span className="w-10 text-right tabular-nums">
                 {Math.round(prop.size * 100)}%
             </span>
@@ -16,7 +16,7 @@ export default function Zoom(prop: ZoomProps) {
                 <button
                     type="button"
                     onClick={() => prop.onChange(1.25)}
-                    className="leading-none text-[10px] hover:opacity-70"
+                    className="leading-none text-[10px] hover:opacity-70 cursor-pointer"
                     aria-label="+"
                 >
                     ▲
@@ -24,7 +24,7 @@ export default function Zoom(prop: ZoomProps) {
                 <button
                     type="button"
                     onClick={() => prop.onChange(1 / 1.25)}
-                    className="leading-none text-[10px] hover:opacity-70"
+                    className="leading-none text-[10px] hover:opacity-70 cursor-pointer"
                     aria-label="-"
                 >
                     ▼

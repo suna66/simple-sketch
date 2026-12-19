@@ -13,7 +13,7 @@ Rendering inside the Web Worker is orchestrated by `BrushEngine`, `StrokeQueue`,
 - **Pencil Grade Switching (`setPencilGrade`)** (`sketch-app/src/worker/brush/BrushEngine.ts`)
   Flushes pending stamps on `gpuQueue` and updates `grade` on cached `PluginMaterial` instances from `PENCIL_GRADE_LIST[idx]` (defaulting to `"HB"`).
 - **Plugin Lifecycle & Fallback (`importPlugin`, `deletePlugin`, `setPlugin`)**:
-  Unpacks and validates ZIP packages via `PluginRegistry` (`000000` Pencil and `999999` Eraser are built-in and protected), lazily creates and caches `PluginMaterial` per plugin ID, disposes replaced materials on overwrite, and falls back to built-in plugins when an active external plugin is deleted.
+  Unpacks and validates ZIP packages via `PluginRegistry` (`000000` Pencil and `999999` Eraser are built-in, protected, and backed by offline fallbacks), lazily resolves external stamp PNGs from OPFS and caches `PluginMaterial` per plugin ID, disposes replaced materials on overwrite, and falls back to built-in plugins when an active external plugin is deleted.
 - **WebGL Backend Compatibility** (`sketch-app/src/worker/brush/BrushEngine.ts:179-184`)
   When `isWebGLBackend` is true, applies `layerPlane.scale.y = -1` to compensate for RenderTarget Y-axis orientation.
 - **Resource Disposal (`dispose`)** (`sketch-app/src/worker/brush/BrushEngine.ts:449-465`)
@@ -21,9 +21,7 @@ Rendering inside the Web Worker is orchestrated by `BrushEngine`, `StrokeQueue`,
 
 ---
 
-## 🗂️ LayerManager *(Planned / Not Yet Implemented)*
-
-> **Note**: The current implementation uses a single layer (`DEFAULT_LAYER_ID = "main"`). The following describes the planned multi-layer architecture.
+## 🗂️ LayerManager (`sketch-app/src/worker/brush/LayerManager.ts`)
 
 - **Layer Lifecycle (`LayerEntry[]`, `MAX_LAYERS = 16`)**:
   Maintains a dedicated `RenderTarget`, `displayMaterial` (`opacityNode = uniform(meta.opacity)`), and `displayMesh` (sharing one `PlaneGeometry`) per layer, ordered back-to-front (`layers[0]` at `renderOrder = 1`).

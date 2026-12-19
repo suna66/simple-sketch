@@ -65,18 +65,17 @@ graph LR
     MD --> Zoom["Zoom"]
     MD --> Flip["Flip"]
     MD --> Rotate["Rotate"]
-    MD --> ZoomReset["ZoomReset"]
     Toolbar --> Paper["Paper (Plain/Grid/Ruled)"]
     Toolbar --> Export["Export (PNG/PSD)"]
     Toolbar --> Help["Help (Shortcuts Modal)"]
 
-    Floating["BrushCtrl (Left/Right Dockable Panel)"] --> BM["BrushMaterial (Tool / Grade / Color)"]
+    Floating["BrushCtrl (Left/Right Dockable Panel)"] --> BM["BrushMaterial (Brush & Eraser Popovers / Grade / Color)"]
     Floating --> BS["BrushSize (Vertical Slider 1-100px)"]
     Floating --> Undo["Undo / Redo"]
     Floating --> Clear["Clear Canvas (IoReload)"]
 
     Overlay["Top-Right Overlay"] --> Toast["Toast (Saved / Failed to save)"]
-    LayerUI["LayerPanel (Planned: Right by default / Left if BrushCtrl is on Right)"] --> LayerList["Add(+) / Opacity / Reverse List (Visibility, ↑↓, Delete)"]
+    LayerUI["LayerPanel (Top-Right Round Button Popup)"] --> LayerList["Add(+) / Opacity / Reverse List (Visibility, ↑↓, Delete)"]
 ```
 
 | Component | Behavior & Notes | Source Reference |
@@ -84,10 +83,10 @@ graph LR
 | `Projects` | Leftmost toolbar button opening a tabbed modal (`Projects` / `Plugins`). `Projects` manages OPFS canvases (`New Canvas`, thumbnail grid, switching, two-step delete); `Plugins` lists built-in/external plugins, imports `.zip` packages, and deletes external plugins with two-step confirmation | `sketch-app/src/components/toolbar/Projects.tsx` |
 | `Toast` | Non-interactive top-right (`top-16 right-4`) English save status toast (`Saved` / `Failed to save`, `1.8s` fade) | `sketch-app/src/components/common/Toast.tsx` |
 | `BrushCtrl` | Floating side panel (`fixed top-1/2 -translate-y-1/2`, toggleable between `left-5` and `right-5`) housing `BrushMaterial`, `BrushSize`, `Undo`, and Clear Canvas (`IoReload`) | `sketch-app/src/components/brush-panel/BrushCtrl.tsx` |
-| `LayerPanel` *(Planned / Not Yet Implemented)* | Collapsible layer panel anchored on the right by default, automatically moving to the **left** side when `BrushCtrl` is docked on the right to avoid overlap. Provides add (`+`, max 16), active opacity slider (`0–100%`), and reverse-order list (select, eye visibility toggle, `↑`/`↓` reorder, delete keeping at least 1 layer) | — |
-| `BrushMaterial` | Separate Brush (`B`) and Eraser (`E`) buttons (inactive click switches to last-used plugin in that category; active re-click opens plugin popover), grade cycle (enabled when `supportsGrade` is true), and color picker | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` |
+| `LayerPanel` | Top-right round button opening a layer management popup: add (`+`, max 16), active opacity slider (`0–100%`), and reverse-order list (select, eye visibility toggle, `↑`/`↓` reorder, delete keeping at least 1 layer) | `sketch-app/src/components/layer-panel/LayerPanel.tsx` |
+| `BrushMaterial` | Separate Brush (`B`) and Eraser (`E`) buttons (inactive click switches to last-used plugin in that category; active re-click opens scrollable plugin popover), grade cycle (enabled when `supportsGrade` is true), and color picker | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` |
 | `BrushSize` | Vertical range slider (`range-vertical`, `1–100px` in UI; `[` / `]` shortcuts allow `1–200px`) inside `BrushCtrl` | `sketch-app/src/components/brush-panel/BrushSize.tsx` |
-| `ViewMenu` | Consolidates `Zoom`, `Rotate`, `Flip`, and `ZoomReset` into a popover below the `md` breakpoint (`md:hidden`) | `sketch-app/src/components/toolbar/ViewMenu.tsx` |
+| `ViewMenu` | Consolidates `Zoom`, `Rotate`, and `Flip` into a popover below the `md` breakpoint (`md:hidden`) | `sketch-app/src/components/toolbar/ViewMenu.tsx` |
 | `Paper` | Dropdown selector for `plain` / `grid` / `ruled` | `sketch-app/src/components/toolbar/Paper.tsx` |
 | `Undo` | Vertically stacked Undo/Redo buttons inside `BrushCtrl`, disabled based on `canUndo` / `canRedo` | `sketch-app/src/components/brush-panel/Undo.tsx` |
 | `Export` | Dropdown menu for PNG (with paper) and PSD export | `sketch-app/src/components/toolbar/Export.tsx` |

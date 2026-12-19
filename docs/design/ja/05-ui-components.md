@@ -65,18 +65,17 @@ graph LR
     MD --> Zoom["Zoom"]
     MD --> Flip["Flip"]
     MD --> Rotate["Rotate"]
-    MD --> ZoomReset["ZoomReset"]
     Toolbar --> Paper["Paper (Plain/Grid/Ruled)"]
     Toolbar --> Export["Export (PNG/PSD)"]
     Toolbar --> Help["Help (ショートカットモーダル)"]
 
-    Floating["BrushCtrl (左右ドッキング切替パネル)"] --> BM["BrushMaterial (ツール / 硬度 / 色)"]
+    Floating["BrushCtrl (左右ドッキング切替パネル)"] --> BM["BrushMaterial (ペン・消しゴムポップオーバー / 硬度 / 色)"]
     Floating --> BS["BrushSize (縦型スライダー 1-100px)"]
     Floating --> Undo["Undo / Redo"]
     Floating --> Clear["Clear Canvas (IoReload)"]
 
     Overlay["右上オーバーレイ"] --> Toast["Toast (Saved / Failed to save)"]
-    LayerUI["LayerPanel (Planned: 原則右側 / BrushCtrl右配置時は左側)"] --> LayerList["追加(+) / 透明度 / 逆順リスト(表示・↑↓・削除)"]
+    LayerUI["LayerPanel (右上丸ボタンポップアップ)"] --> LayerList["追加(+) / 透明度 / 逆順リスト(表示・↑↓・削除)"]
 ```
 
 | コンポーネント | 機能・特記事項 | ソース参照 |
@@ -84,10 +83,10 @@ graph LR
 | `Projects` | 上部ツールバー左端のボタンからタブ切替モーダル（`Projects` / `Plugins`）を開く。`Projects` タブで OPFS 作品管理（`New Canvas`・サムネイル一覧・切替・2 段階削除）、`Plugins` タブでビルトイン/外部プラグイン一覧・`.zip` 取込・外部プラグイン 2 段階削除を提供 | `sketch-app/src/components/toolbar/Projects.tsx` |
 | `Toast` | 画面右上（`top-16 right-4`）の操作透過英語トースト（`Saved` / `Failed to save`、`1.8s` フェード表示） | `sketch-app/src/components/common/Toast.tsx` |
 | `BrushCtrl` | 画面左右端（`left-5` / `right-5`・垂直中央）に配置を切り替えられるフローティングパネル。`BrushMaterial` / `BrushSize` / `Undo` / Clear Canvas（`IoReload`）を集約 | `sketch-app/src/components/brush-panel/BrushCtrl.tsx` |
-| `LayerPanel` *(設計中・未実装)* | 原則右側に固定配置される折りたたみ可能なレイヤー管理パネル。`BrushCtrl` が右側へ移動した場合は自動で**左側**に配置し干渉を回避。追加 (`+`、上限 16)、アクティブ透明度スライダー (`0–100%`)、逆順リスト（選択・目アイコンによる表示/非表示切替・`↑`/`↓` 順番入替・削除、最低 1 枚維持）を提供 | — |
-| `BrushMaterial` | ペン (`B`)・消しゴム (`E`) 分離ボタン（非アクティブ時は各カテゴリの直前プラグインへ切替、アクティブ時再クリックでプラグイン一覧ポップオーバー展開）、硬度循環ボタン（`supportsGrade: true` 時のみ有効）、カラーピッカー | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` |
+| `LayerPanel` | 画面右上の丸ボタンから開くレイヤー管理ポップアップ。追加 (`+`、上限 16)、アクティブ透明度スライダー (`0–100%`)、逆順リスト（選択・目アイコンによる表示/非表示切替・`↑`/`↓` 順番入替・削除、最低 1 枚維持）を提供 | `sketch-app/src/components/layer-panel/LayerPanel.tsx` |
+| `BrushMaterial` | ペン (`B`)・消しゴム (`E`) 分離ボタン（非アクティブ時は各カテゴリの直前プラグインへ切替、アクティブ時再クリックでスクロール対応プラグイン一覧ポップオーバー展開）、硬度循環ボタン（`supportsGrade: true` 時のみ有効）、カラーピッカー | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` |
 | `BrushSize` | `BrushCtrl` 内の縦型レンジスライダー（`range-vertical`、UI 上 `1–100px`、キーボード `[` / `]` では `1–200px` まで変更可能） | `sketch-app/src/components/brush-panel/BrushSize.tsx` |
-| `ViewMenu` | `md` 未満（`md:hidden`）の狭幅ビューポート向けに `Zoom` / `Rotate` / `Flip` / `ZoomReset` をポップオーバーへ集約 | `sketch-app/src/components/toolbar/ViewMenu.tsx` |
+| `ViewMenu` | `md` 未満（`md:hidden`）の狭幅ビューポート向けに `Zoom` / `Rotate` / `Flip` をポップオーバーへ集約 | `sketch-app/src/components/toolbar/ViewMenu.tsx` |
 | `Paper` | `plain` / `grid` / `ruled` のドロップダウン選択メニュー | `sketch-app/src/components/toolbar/Paper.tsx` |
 | `Undo` | `BrushCtrl` 内に縦並びで配置された Undo / Redo ボタン（`canUndo` / `canRedo` で活性制御） | `sketch-app/src/components/brush-panel/Undo.tsx` |
 | `Export` | PNG（背景合成あり）および PSD の書き出しメニュー | `sketch-app/src/components/toolbar/Export.tsx` |

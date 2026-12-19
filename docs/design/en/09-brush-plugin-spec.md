@@ -23,7 +23,8 @@ my-brush-plugin.zip
 | Path traversal protection | Rejects entries containing `..`, `\`, leading `/`, or `\0` |
 | Stamp image format & size | Valid PNG signature (`89 50 4E 47 ...`), max `1024 × 1024` px |
 | Built-in ID protection | External ZIPs cannot use reserved built-in IDs (`000000`, `999999`) |
-| Duplicate external ID | Overwrites existing external plugin in OPFS (`/plugins/<id>/`) and disposes cached GPU material |
+| Duplicate external ID | Overwrites existing external plugin in OPFS (`/plugins/<id>/`) using Safari-safe `writeBinaryFile` and disposes cached GPU material |
+| Mobile OPFS resilience | Requests `navigator.storage.persist()` on startup/save, loads external `stamp.png` lazily from OPFS on first use, and provides offline fallback manifests for built-in tools |
 
 ---
 
@@ -169,7 +170,7 @@ my-brush-plugin.zip
 
 ## 🛠️ Packaging Built-in & Sample Plugins
 
-Run `pnpm --dir sketch-app build:plugins` (invoked automatically by `dev` and `build`) to run `sketch-app/scripts/build-plugins.mjs`, which packages:
+Run `pnpm --dir sketch-app build:plugins` (invoked automatically by `dev` and `build`) to run `sketch-app/scripts/build-plugins.mjs`, which packages (output directories are gitignored as build artifacts):
 - `sketch-app/plugins/builtin-pencil/` → `sketch-app/public/plugin/builtin-pencil.zip`
 - `sketch-app/plugins/builtin-eraser/` → `sketch-app/public/plugin/builtin-eraser.zip`
 - `sketch-app/plugins/sample-tattoo-dot/` → `sketch-app/plugins/dist/sample-tattoo-dot.zip`

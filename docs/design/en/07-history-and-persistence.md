@@ -40,8 +40,8 @@ sequenceDiagram
    Decodes each tile with `decodeRgba()`, uploads it to a temporary `THREE.DataTexture`, blits it onto `target` with `NoBlending`, and immediately disposes the texture.
 4. **Stroke Cancellation (`revertStroke`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts:307-335`)
    Triggered by `cancelStroke` (e.g. when a 2-finger gesture interrupts drawing): awaits `strokeReady`, copies `shadowTarget` back onto `activeLayerTarget` via `copyFullTarget()`, and clears stroke state without recording an undo entry.
-5. **Multi-Layer Support *(Planned / Not Yet Implemented)***
-   Because `PixelPatchCommand` already stores `layerId`, resolving `getLayerTarget(layerId)` via `LayerManager` enables cross-layer Undo/Redo. When a layer is deleted, `removeLayerHistory(layerId)` purges its entries from both undo and redo stacks and recalculates `historyBytes`.
+5. **Multi-Layer Support**
+   Because `PixelPatchCommand` stores `layerId`, resolving `getLayerTarget(layerId)` via `LayerManager` enables cross-layer Undo/Redo. When a layer is deleted, `removeLayerHistory(layerId)` purges its entries from both undo and redo stacks and recalculates `historyBytes`.
 
 ---
 
@@ -60,11 +60,9 @@ sequenceDiagram
 
 ### 1. PNG / PSD Export
 - **`exportAsPNG`** (`sketch-app/src/worker/storage/dataFile.ts`):
-  Reads pixels via `renderer.readRenderTargetPixelsAsync()` (flipping rows on WebGL backends) and composites `#f8f7f3` paper via `destination-over` when `includePaper` is true.
-  - *Multi-Layer Design (Planned)*: Composites all `visible && opacity > 0` layers back-to-front using `globalAlpha = layer.opacity`.
+  Reads pixels via `renderer.readRenderTargetPixelsAsync()` (flipping rows on WebGL backends), composites all `visible && opacity > 0` layers back-to-front using `globalAlpha = layer.opacity`, and fills `#f8f7f3` paper underneath via `destination-over` when `includePaper` is true.
 - **`exportAsPSD`** (`sketch-app/src/worker/storage/dataFile.ts`):
-  Generates a Clip Studio Paint-compatible two-layer PSD (`Paper` `#f8f7f3` + `Sketch`) using `ag-psd`'s `writePsd()`.
-  - *Multi-Layer Design (Planned)*: Emits `Paper` followed by all layers back-to-front with `name`, `opacity`, `hidden: !visible`, and `imageData`.
+  Generates a Clip Studio Paint-compatible multi-layer PSD (`Paper` `#f8f7f3` followed by all layers back-to-front with `name`, `opacity`, `hidden: !visible`, and `imageData`) using `ag-psd`'s `writePsd()`.
 
 ### 2. OPFS Autosave, Restore & Multi-Project Persistence
 `dataFile.ts` and `BrushEngine.ts` implement full OPFS persistence under `simple-sketch/`:
@@ -74,7 +72,7 @@ OPFS root/
 └── simple-sketch/
     ├── state.json             # { "lastOpenedProjectId": "<projectId>" }
     └── <projectId>/
-        ├── data.bin           # SKCH v1 header + AutosaveMetadata JSON + RLE32 RGBA pixels
+        ├── data.bin           # SKCH v2 header + AutosaveMetadata JSON + per-layer RLE32 RGBA pixels
         └── thumb.webp         # Lightweight WebP thumbnail (max side 160px, quality 0.75)
 ```
 
@@ -85,14 +83,14 @@ OPFS root/
 ```text
 data.bin Binary Layout (Little Endian):
 +0x00 (4B) : Magic = 0x48434B53 ("SKCH")
-+0x04 (4B) : Format Version = 1 (Current) / 2 (Multi-Layer Planned)
++0x04 (4B) : Format Version = 2 (Multi-Layer; v1 legacy also supported on read)
 +0x08 (4B) : Metadata JSON byte length (N)
 +0x0C (N B padded to 4B) : UTF-8 JSON (AutosaveMetadata: includes paperType & pencilGrade; v2 adds layers[] & activeLayerId)
 +...       : [v1] RLE32-compressed RGBA pixel data via compressRgbaRle()
              [v2] Layer Count (Uint32) + per-layer RLE32 byte length (Uint32) + 4B-aligned RLE32 data
 ```
 
-> **Note (v1 → v2 Backward Compatibility)**: Once multi-layer is implemented, `version === 1` files are loaded as a single `"Layer 1"` (`opacity: 1.0`, `visible: true`), and thumbnails composite all visible layers with opacity back-to-front.
+> **Note (v1 → v2 Backward Compatibility)**: Legacy `version === 1` files are loaded as a single `"Layer 1"` (`opacity: 1.0`, `visible: true`), and thumbnails composite all visible layers with opacity back-to-front.
 
 ---
 

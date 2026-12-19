@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- 2026-12-19: Fix Zoom control turning dark in dark-scheme browsers like Brave by replacing daisyUI theme-dependent input class with explicit colors (sketch-app/src/components/toolbar/Zoom.tsx)
+
+- 2026-12-19: Sync README, test README, and bilingual design docs with implemented multi-layer and mobile-resilient plugin architecture (README.md, test/README.md, docs/design)
+
 - 2026-12-19: Improve mobile/Safari plugin support with cross-browser OPFS writes, lazy stamp loading, offline fallbacks, scrollable popovers, and OPFS eviction E2E test (sketch-app/src, test/specs/08-brush-plugins.spec.ts)
 
 - 2026-12-14: Add ZIP-based brush/eraser plugin system with OPFS storage, built-in pencil/eraser plugins, UI management, and updated docs (sketch-app, test, docs/design, README.md)

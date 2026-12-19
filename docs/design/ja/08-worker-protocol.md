@@ -57,12 +57,12 @@ sequenceDiagram
 | `listProjects` | — | — | 必要に応じて最新保存後、全 OPFS プロジェクト一覧を返却 |
 | `loadProject` | `projectId: string` | — | 現在プロジェクトを保存し、指定プロジェクトを OPFS から復元 |
 | `deleteProject` | `projectId: string` | — | 指定プロジェクトを削除（アクティブ削除時は新規白紙プロジェクトを作成） |
-| `addLayer` *(Planned)* | — | — | アクティブレイヤーの直上に新規透明レイヤーを追加しアクティブ化 |
-| `deleteLayer` *(Planned)* | `layerId: string` | — | 指定レイヤーを削除（残り 1 枚の場合は無視） |
-| `selectLayer` *(Planned)* | `layerId: string` | — | アクティブレイヤーを切り替え |
-| `reorderLayer` *(Planned)* | `layerId: string, toIndex: number` | — | レイヤーの描画順（`0..length-1`）を変更 |
-| `setLayerOpacity` *(Planned)* | `layerId: string, opacity: number` | — | 指定レイヤーの不透明度（`0.0–1.0`）を設定 |
-| `setLayerVisible` *(Planned)* | `layerId: string, visible: boolean` | — | 指定レイヤーの表示/非表示を切り替え |
+| `addLayer` | — | — | アクティブレイヤーの直上に新規透明レイヤーを追加しアクティブ化 |
+| `deleteLayer` | `layerId: string` | — | 指定レイヤーを削除（残り 1 枚の場合は無視） |
+| `selectLayer` | `layerId: string` | — | アクティブレイヤーを切り替え |
+| `reorderLayer` | `layerId: string, toIndex: number` | — | レイヤーの描画順（`0..length-1`）を変更 |
+| `setLayerOpacity` | `layerId: string, opacity: number` | — | 指定レイヤーの不透明度（`0.0–1.0`）を設定 |
+| `setLayerVisible` | `layerId: string, visible: boolean` | — | 指定レイヤーの表示/非表示を切り替え |
 | `listPlugins` | — | — | 登録済みビルトインおよび OPFS 外部プラグイン一覧を返却 |
 | `importPlugin` | `zipBuffer: ArrayBuffer` | `zipBuffer` | プラグイン ZIP を解凍・検証して OPFS へ永続保存 |
 | `deletePlugin` | `pluginId: string` | — | 外部プラグインを OPFS から削除（使用中時はビルトインへフォールバック） |
@@ -101,7 +101,7 @@ buffer[offset + 5] = pt.tiltY;                                       // ペン�
 | `saveStatus` | `status: "saved" \| "error", savedAt?: number` | 画面右上の英語自動保存トーストを表示 |
 | `projectsListed` | `projects: ProjectSummary[]` | `Projects` モーダル表示用のソート済みメタデータ＋サムネイル Blob 一覧 |
 | `projectDeleted` | `projectId: string` | OPFS プロジェクト削除完了を通知 |
-| `layersChanged` *(Planned)* | `layers: LayerMeta[], activeLayerId: string` | レイヤー構成・順番・表示状態・透明度・アクティブ ID の変化を通知 |
+| `layersChanged` | `layers: LayerMeta[], activeLayerId: string` | レイヤー構成・順番・表示状態・透明度・アクティブ ID の変化を通知 |
 | `pluginsUpdated` | `plugins: PluginSummary[], activeBrushPluginId, activeEraserPluginId, activePluginId` | 登録済みプラグイン一覧と各カテゴリの選択中プラグイン ID を通知 |
 | `pluginImportResult` | `result: PluginImportResult` | `importPlugin` の成否（`pluginId` またはエラーメッセージ）を通知 |
 

@@ -23,7 +23,8 @@ my-brush-plugin.zip
 | パストラバーサル対策 | `..`、`\`、先頭 `/`、NULL 文字（`\0`）を含むエントリを拒否 |
 | スタンプ画像形式・解像度上限 | PNG シグネチャ（`89 50 4E 47 ...`）必須、最大 `1024 × 1024` px |
 | ビルトイン ID 保護 | ビルトイン予約 ID（`000000`, `999999`）を上書きする外部 ZIP は拒否 |
-| 外部プラグイン ID 重複時 | OPFS（`/plugins/<id>/`）を上書き更新し、キャッシュ済み GPU マテリアルを破棄・差し替え |
+| 外部プラグイン ID 重複時 | Safari/iOS 互換の `writeBinaryFile` で OPFS（`/plugins/<id>/`）を上書き更新し、キャッシュ済み GPU マテリアルを破棄・差し替え |
+| モバイル OPFS 耐性 | 起動時・保存時に `navigator.storage.persist()` を要求。起動時はマニフェストのみ読み込み、外部 `stamp.png` は選択時に OPFS から遅延読み込み。ビルトインはオフライン時フォールバック定義を内蔵 |
 
 ---
 
@@ -169,7 +170,7 @@ my-brush-plugin.zip
 
 ## 🛠️ ビルトイン・サンプル ZIP の生成
 
-`pnpm --dir sketch-app build:plugins`（`dev` / `build` 実行時にも自動実行）を実行すると、`sketch-app/scripts/build-plugins.mjs` により以下が生成されます。
+`pnpm --dir sketch-app build:plugins`（`dev` / `build` 実行時にも自動実行）を実行すると、`sketch-app/scripts/build-plugins.mjs` により以下が生成されます（出力先ディレクトリはビルド成果物のため `.gitignore` で Git 管理外）：
 - `sketch-app/plugins/builtin-pencil/` → `sketch-app/public/plugin/builtin-pencil.zip`
 - `sketch-app/plugins/builtin-eraser/` → `sketch-app/public/plugin/builtin-eraser.zip`
 - `sketch-app/plugins/sample-tattoo-dot/` → `sketch-app/plugins/dist/sample-tattoo-dot.zip`

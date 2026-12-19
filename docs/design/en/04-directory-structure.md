@@ -41,11 +41,11 @@ graph TD
     ThreeView --> Canvas["components/canvas/* (BrushCursor, BrushEvent)"]
     ThreeView --> Toolbar["components/toolbar/* (9 files)"]
     ThreeView --> BrushPanel["components/brush-panel/* (4 files)"]
-    ThreeView --> LayerPanel["components/layer-panel/LayerPanel.tsx (Planned)"]
+    ThreeView --> LayerPanel["components/layer-panel/LayerPanel.tsx"]
     ThreeView --> Common["components/common/Toast.tsx"]
     Hooks -. "Web Worker" .-> Worker["worker/brush.worker.ts"]
     Worker --> Engine["worker/brush/BrushEngine.ts"]
-    Engine --> LM["worker/brush/LayerManager.ts (Planned)"]
+    Engine --> LM["worker/brush/LayerManager.ts"]
     Engine --> SQ["worker/brush/StrokeQueue.ts"]
     Engine --> VT["worker/brush/ViewTransformController.ts"]
     Engine --> THM["worker/brush/TileHistoryManager.ts"]
@@ -74,7 +74,7 @@ graph TD
 | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` | Separate Brush/Eraser buttons (switches category or opens plugin popover on active re-click), grade cycle (`supportsGrade`), and color picker |
 | `sketch-app/src/components/brush-panel/BrushSize.tsx` | Vertical brush-size range slider (`1–100px`) inside `BrushCtrl` |
 | `sketch-app/src/components/brush-panel/Undo.tsx` | Undo / Redo buttons |
-| `sketch-app/src/components/layer-panel/LayerPanel.tsx` *(Planned / Not Yet Implemented)* | Layer management panel (add, select, delete, `↑`/`↓` reorder, visibility toggle, opacity slider; docks opposite `BrushCtrl`) |
+| `sketch-app/src/components/layer-panel/LayerPanel.tsx` | Top-right round button opening the layer management popup (add, select, delete, `↑`/`↓` reorder, visibility toggle, opacity slider) |
 | `sketch-app/src/components/toolbar/Projects.tsx` | Leftmost toolbar button & tabbed modal (`Projects` / `Plugins`) for OPFS projects and ZIP plugin import/deletion |
 | `sketch-app/src/components/toolbar/ViewMenu.tsx` | Compact view-controls popover for narrow viewports (`< md`) |
 | `sketch-app/src/components/toolbar/Zoom.tsx` | Zoom in/out buttons and percentage readout |
@@ -93,7 +93,7 @@ graph TD
 | `sketch-app/src/worker/brush.worker.ts` | Worker message dispatcher & shared type re-exports |
 | `sketch-app/src/worker/brush/types.ts` | Tool types, pencil hardness presets (`PencilGrade`, `PENCIL_CONFIGS`), constants, and Worker message type definitions |
 | `sketch-app/src/worker/brush/BrushEngine.ts` | Engine coordinator (WebGPURenderer, scenes, GPU task queue, autosave/project lifecycle, animation loop) |
-| `sketch-app/src/worker/brush/LayerManager.ts` *(Planned / Not Yet Implemented)* | Manages multi-layer `RenderTarget` and `displayMesh` lifecycle, ordering, and disposal (up to 16 layers) |
+| `sketch-app/src/worker/brush/LayerManager.ts` | Manages multi-layer `RenderTarget` and `displayMesh` lifecycle, ordering, and disposal (up to 16 layers) |
 | `sketch-app/src/worker/brush/StrokeQueue.ts` | Stroke interpolation and fixed-length stamp queue (`InstancedMesh` upload, skips zero-size stamps) |
 | `sketch-app/src/worker/brush/ViewTransformController.ts` | Zoom, pan, rotation, flip, and screen-to-canvas coordinate transforms |
 | `sketch-app/src/worker/brush/TileHistoryManager.ts` | `256×256` tile-diff Undo / Redo manager & `revertStroke()` |
@@ -101,8 +101,8 @@ graph TD
 | `sketch-app/src/worker/materials/PluginMaterial.ts` | Data-driven TSL node material (`pencil` / `stamp` / `eraser` presets) and monochrome PNG mask decoder (`OffscreenCanvas`) |
 | `sketch-app/src/worker/plugins/types.ts` | `BrushPluginManifest`, `PluginSummary`, built-in reserved IDs (`000000`, `999999`), and manifest schema validator |
 | `sketch-app/src/worker/plugins/PluginArchive.ts` | `fflate` ZIP unpacker with Zip Slip, Zip Bomb, and PNG dimension validation |
-| `sketch-app/src/worker/plugins/PluginStorage.ts` | OPFS persistence (`/plugins/<pluginId>/`) for unpacked external plugins |
-| `sketch-app/src/worker/plugins/PluginRegistry.ts` | Unified registry loading built-in ZIPs (`/assets/plugin/index.json`) and OPFS plugins with built-in ID protection |
+| `sketch-app/src/worker/plugins/PluginStorage.ts` | Cross-browser OPFS persistence (`/plugins/<pluginId>/`) using `writeBinaryFile` (Safari/iOS compatible), lazy stamp reads, and `navigator.storage.persist()` |
+| `sketch-app/src/worker/plugins/PluginRegistry.ts` | Unified registry loading built-in ZIPs (`/assets/plugin/index.json` with offline fallbacks) and OPFS plugins with built-in ID protection and on-demand stamp resolution |
 | `sketch-app/src/worker/papers/PaperMaterial.ts` | Procedural paper shader (plain, ruled, grid) |
 | `sketch-app/src/worker/storage/dataFile.ts` | PNG / PSD export, lightweight thumbnail generation, OPFS project persistence (`saveData`, `loadData`, `listProjects`, `deleteProject`, `state.json`) |
 | `sketch-app/src/worker/storage/utility.ts` | Dynamic-growth RGBA RLE compression/decoding, buffer comparison, region extraction, cross-browser OPFS file helpers |
