@@ -35,8 +35,8 @@ events.forEach((pt, idx) => {
     buffer[offset + 1] = pt.clientX - this._cachedRect.left;
     buffer[offset + 2] = pt.clientY - this._cachedRect.top;
     buffer[offset + 3] = e.pointerType !== "touch" ? pt.pressure : 1.0;
-    buffer[offset + 4] = pt.tiltX;
-    buffer[offset + 5] = pt.tiltY;
+    buffer[offset + 4] = e.pointerType !== "touch" ? pt.tiltX : 0; // DES-INPUT-002
+    buffer[offset + 5] = e.pointerType !== "touch" ? pt.tiltY : 0; // DES-INPUT-002
 });
 
 this._sender({ type: "pointer", data: buffer }, [
@@ -48,7 +48,7 @@ this._sender({ type: "pointer", data: buffer }, [
 
 ## ⭕ BrushCursor (`sketch-app/src/components/canvas/BrushCursor.tsx`)
 
-`BrushCursor` is a `pointerEvents: "none"` circular overlay.
+`BrushCursor` is a `pointerEvents: "none"` circular overlay (remains circular without tilt deformation in phase 1 per `NFR-005`).
 `BrushEvent` updates `this._cursor.style.transform` directly inside `onPointerMove` (`sketch-app/src/components/canvas/BrushEvent.ts:151-158`), keeping cursor movement smooth without triggering React re-renders.
 
 ---

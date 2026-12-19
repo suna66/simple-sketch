@@ -36,13 +36,14 @@ Rendering inside the Web Worker is orchestrated by `BrushEngine`, `StrokeQueue`,
 
 `StrokeQueue` performs stroke interpolation and batched GPU rendering using a zero-allocation fixed-length buffer.
 
-- **Fixed-Length Buffer**: Pre-allocates `Float32Array(MAX_STAMPS_PER_FRAME * STAMP_STRIDE)` (`8192 × 5` floats: `[x, y, size, rotation, pressure]`) to avoid GC pressure during drawing (`sketch-app/src/worker/brush/StrokeQueue.ts`).
+- **Fixed-Length Buffer (`DES-BRUSH-003`)**: Pre-allocates `Float32Array(MAX_STAMPS_PER_FRAME * STAMP_STRIDE)` (`8192 × 6` floats: `[x, y, sizeX, sizeY, rotation, pressure]`) to support anisotropic tilt scaling without GC pressure during drawing.
 - **Segment Interpolation (`enqueueSegment`)** (`sketch-app/src/worker/brush/StrokeQueue.ts`)
-  - Steps along the segment between `p1` and `p2` at `Math.max(0.8, avgSize * 0.18)` pixels based on average pressure, skipping zero-size/zero-pressure stamps.
-  - Calls `TileHistoryManager.expandBounds(stampX, stampY, size * 0.75)` as stamps are generated.
+  - Interpolates `x`, `y`, `pressure`, `tiltX`, and `tiltY` across `PointerPoint` segments (`FR-003`, `FR-006`).
+  - Steps along the segment between `p1` and `p2` at `Math.max(0.8, avgMinorSize * 0.18)` pixels, skipping zero-size/zero-pressure stamps.
+  - Calls `TileHistoryManager.expandBounds(stampX, stampY, Math.max(sizeX, sizeY) * 0.75)` as stamps are generated so elongated tilt stamps never clip dirty tiles.
   - Automatically flushes mid-stroke if the queue reaches `8192` stamps.
 - **GPU Batch Upload (`flushToLayer`)** (`sketch-app/src/worker/brush/StrokeQueue.ts`)
-  Marks dirty ranges via `addUpdateRange` on `stampMesh.instanceMatrix` and `aPressure`, then renders onto `layerTarget` with `autoClear = false`.
+  Builds an anisotropic 2D rotation-scale matrix (`matrix[0] = cos(rot) * sizeX`, `matrix[1] = sin(rot) * sizeX`, `matrix[4] = -sin(rot) * sizeY`, `matrix[5] = cos(rot) * sizeY`), marks dirty ranges via `addUpdateRange` on `stampMesh.instanceMatrix` and `aPressure`, and renders onto `layerTarget` with `autoClear = false`.
 
 ---
 
@@ -57,6 +58,9 @@ flowchart LR
     T2 --> T3["3. Undo zoom & flipX scale"]
     T3 --> Doc["Document Coords (docX, docY)"]
 ```
+
+- **Tilt Vector Inverse Transform (`screenTiltToCanvas`, `DES-BRUSH-002`)**:
+  Sanitizes `NaN` / `Infinity` to `0`, clamps inputs to `[-90, 90]` degrees (`FR-006`), undoes canvas rotation (`-rotation`), and negates X when `flipX` is enabled so anisotropic stamp orientation always matches the physical stylus tilt direction on screen (`FR-007`).
 
 - **Initial Fit Zoom (`setZoom`)** (`sketch-app/src/worker/brush/ViewTransformController.ts:93-95`)
   Sets the initial zoom directly (used by `BrushEngine.init()` to fit document height into the viewport at startup).
@@ -77,8 +81,13 @@ Replaces hardcoded brush/eraser classes with a single manifest-driven TSL materi
 - **Shader Presets (`shader.preset`: `"pencil" | "stamp" | "eraser"`)**:
   - `pencil` / `stamp`: Optionally multiplies the mask by world-space paper tooth noise (`positionWorld.xy`) and applies pressure-driven thresholding (`smoothstep` around `threshold.base - vPressure * threshold.pressureScale`).
   - `eraser`: Uses `CustomBlending` (`ZeroFactor` / `OneMinusSrcAlphaFactor`) equivalent to `destination-out`, preserving layer transparency.
-- **Stamp Placement & Hardness Grades (`applyStamp`)**:
+- **Stamp Placement, Hardness Grades & Tilt Shading (`applyStamp`, `DES-PLUGIN-002`)**:
   Applies `PENCIL_CONFIGS` (`2H`–`4B`) when `supportsGrade` is true or `stroke.defaultGradeConfig` otherwise, supporting `spacing` accumulation, size-proportional `jitter`, and `rotation` (`"none"`, `"random"`, or `{ rangeRad }`).
+  When `manifest.tilt?.enabled` is true (`FR-001`–`FR-005`, `NFR-004`):
+  - Computes `tiltDeg = Math.min(90, Math.hypot(p.tiltX, p.tiltY))` and maps `[startAngleDeg, 75]` via `smoothstep` to `tiltFactor ∈ [0, 1]`.
+  - Sets `sizeX = Math.min(MAX_TOOL_SIZE, baseSize * (1 + (maxWidthScale - 1) * tiltFactor))` and `sizeY = baseSize`.
+  - Scales `pressure = density * (1 - (1 - opacityScale) * tiltFactor)` so the existing `threshold = base - vPressure * pressureScale` naturally lowers opacity and emphasizes paper tooth without extra shader branches.
+  - When `tiltFactor > 0`, aligns `rotation = Math.atan2(tiltY, tiltX)`.
 - **Built-in & Sample Plugins (`sketch-app/plugins/`)**:
   - `builtin-pencil` (`000000`): Built-in graphite pencil with `stamp.png`, paper tooth noise, and hardness grade support.
   - `builtin-eraser` (`999999`): Built-in radial alpha-subtraction eraser.

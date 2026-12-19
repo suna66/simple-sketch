@@ -81,8 +81,8 @@ buffer[offset]     = phase;                                          // 0: point
 buffer[offset + 1] = pt.clientX - cachedRect.left;                   // screenX (px)
 buffer[offset + 2] = pt.clientY - cachedRect.top;                    // screenY (px)
 buffer[offset + 3] = e.pointerType !== "touch" ? pt.pressure : 1.0;  // Pressure [0.0..1.0] (1.0 fixed for touch; defaults to 0.5 in Worker if 0)
-buffer[offset + 4] = pt.tiltX;                                       // Pen tilt X
-buffer[offset + 5] = pt.tiltY;                                       // Pen tilt Y
+buffer[offset + 4] = e.pointerType !== "touch" ? pt.tiltX : 0;       // Pen tilt X (0 for touch, DES-INPUT-002 / FR-008)
+buffer[offset + 5] = e.pointerType !== "touch" ? pt.tiltY : 0;       // Pen tilt Y (0 for touch, DES-INPUT-002 / FR-008)
 ```
 
 ---

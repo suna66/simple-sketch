@@ -15,7 +15,11 @@ import {
     uv,
     vec2,
 } from "three/tsl";
-import { PENCIL_CONFIGS, type PointerPoint } from "../brush/types";
+import {
+    MAX_TOOL_SIZE,
+    PENCIL_CONFIGS,
+    type PointerPoint,
+} from "../brush/types";
 import type { BrushPluginManifest } from "../plugins/types";
 import Material, { type MaterialStamp } from "./Material";
 
@@ -252,6 +256,8 @@ export default class PluginMaterial extends Material {
                 stamp.stampX = p1.x;
                 stamp.stampY = p1.y;
                 stamp.size = 0;
+                stamp.sizeX = 0;
+                stamp.sizeY = 0;
                 stamp.pressure = 0;
                 stamp.rotation = 0;
                 return;
@@ -273,19 +279,49 @@ export default class PluginMaterial extends Material {
             }
         }
 
+        let sizeX = size;
+        let sizeY = size;
+        let finalDensity = density;
+        let rotation: number;
+
+        if (stroke.rotation === "random") {
+            rotation = Math.random() * Math.PI * 2;
+        } else if (stroke.rotation === "none") {
+            rotation = 0;
+        } else {
+            rotation = (Math.random() - 0.5) * stroke.rotation.rangeRad;
+        }
+
+        const tiltConfig = this.manifest.tilt;
+        if (tiltConfig?.enabled) {
+            const tiltX = p1.tiltX + (p2.tiltX - p1.tiltX) * t;
+            const tiltY = p1.tiltY + (p2.tiltY - p1.tiltY) * t;
+            const tiltDeg = Math.min(90, Math.hypot(tiltX, tiltY));
+            const maxAngleDeg = 75;
+            if (tiltDeg > tiltConfig.startAngleDeg) {
+                const tiltFactor = THREE.MathUtils.smoothstep(
+                    tiltDeg,
+                    tiltConfig.startAngleDeg,
+                    maxAngleDeg,
+                );
+                const widthScale =
+                    1 + (tiltConfig.maxWidthScale - 1) * tiltFactor;
+                sizeX = Math.min(MAX_TOOL_SIZE, size * widthScale);
+                sizeY = size;
+                finalDensity =
+                    density * (1 - (1 - tiltConfig.opacityScale) * tiltFactor);
+                rotation = Math.atan2(tiltY, tiltX);
+            }
+        }
+
         const dx = p2.x - p1.x;
         const dy = p2.y - p1.y;
         stamp.stampX = p1.x + dx * t + jitterX;
         stamp.stampY = p1.y + dy * t + jitterY;
         stamp.size = size;
-        stamp.pressure = density;
-
-        if (stroke.rotation === "random") {
-            stamp.rotation = Math.random() * Math.PI * 2;
-        } else if (stroke.rotation === "none") {
-            stamp.rotation = 0;
-        } else {
-            stamp.rotation = (Math.random() - 0.5) * stroke.rotation.rangeRad;
-        }
+        stamp.sizeX = sizeX;
+        stamp.sizeY = sizeY;
+        stamp.pressure = finalDensity;
+        stamp.rotation = rotation;
     }
 }

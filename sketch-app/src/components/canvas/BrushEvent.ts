@@ -80,8 +80,8 @@ export default class BrushEvent {
             buffer[offset + 1] = pt.clientX - this._cachedRect.left;
             buffer[offset + 2] = pt.clientY - this._cachedRect.top;
             buffer[offset + 3] = e.pointerType !== "touch" ? pt.pressure : 0.8;
-            buffer[offset + 4] = pt.tiltX;
-            buffer[offset + 5] = pt.tiltY;
+            buffer[offset + 4] = e.pointerType !== "touch" ? pt.tiltX : 0;
+            buffer[offset + 5] = e.pointerType !== "touch" ? pt.tiltY : 0;
         });
 
         this._sender({ type: "pointer", data: buffer }, [buffer.buffer]);

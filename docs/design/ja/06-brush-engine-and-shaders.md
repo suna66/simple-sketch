@@ -36,13 +36,14 @@ Web Worker 内の描画処理は、`BrushEngine`、`StrokeQueue`、`ViewTransfor
 
 `StrokeQueue` はゼロアロケーションの固定長バッファを用いて、ポインター入力からスタンプ生成・バッチ描画までを行います。
 
-- **固定長バッファ**: `Float32Array(MAX_STAMPS_PER_FRAME * STAMP_STRIDE)`（`8192 × 5` 要素：`[x, y, size, rotation, pressure]`）を事前確保し、描画中の GC 負荷を抑えています（`sketch-app/src/worker/brush/StrokeQueue.ts`）。
+- **固定長バッファ (`DES-BRUSH-003`)**: `Float32Array(MAX_STAMPS_PER_FRAME * STAMP_STRIDE)`（`8192 × 6` 要素：`[x, y, sizeX, sizeY, rotation, pressure]`）を事前確保し、GC 負荷を抑えつつ傾き連動の異方性スケールに対応します。
 - **2点間補間 (`enqueueSegment`)** (`sketch-app/src/worker/brush/StrokeQueue.ts`)
-  - 2点間の距離 `dist` に対して、平均筆圧に応じたサイズ `avgSize` の `0.18` 倍（最小 `0.8px`）間隔 `step` でスタンプを補間生成します（サイズ 0・筆圧 0 のスタンプはスキップ）。
-  - 生成と同時に `TileHistoryManager.expandBounds(stampX, stampY, size * 0.75)` でダーティ領域を拡張します。
+  - 隣接する `PointerPoint` 間で `x`, `y`, `pressure`, `tiltX`, `tiltY` を補間します（`FR-003`, `FR-006`）。
+  - 短径基準 `avgMinorSize` の `0.18` 倍（最小 `0.8px`）間隔 `step` でスタンプを補間生成し、サイズ 0・筆圧 0 のスタンプはスキップします。
+  - 生成と同時に `TileHistoryManager.expandBounds(stampX, stampY, Math.max(sizeX, sizeY) * 0.75)` でダーティ領域を拡張し、引き伸ばした傾きスタンプの取りこぼしを防ぎます。
   - キューが `8192` 件に達した場合はストローク途中でも `flushCurrentStamps()` を呼び出して溢れを防ぎます。
 - **GPU バッチ転送 (`flushToLayer`)** (`sketch-app/src/worker/brush/StrokeQueue.ts`)
-  `stampMesh.instanceMatrix` と `aPressure` 属性に `addUpdateRange` で必要範囲のみマークして `layerTarget` へ `autoClear = false` で描画します。
+  異方性 2D 回転スケール行列（`matrix[0] = cos(rot) * sizeX`, `matrix[1] = sin(rot) * sizeX`, `matrix[4] = -sin(rot) * sizeY`, `matrix[5] = cos(rot) * sizeY`）を組み立て、`stampMesh.instanceMatrix` と `aPressure` 属性に `addUpdateRange` で必要範囲のみマークして `layerTarget` へ `autoClear = false` で描画します。
 
 ---
 
@@ -57,6 +58,9 @@ flowchart LR
     T2 --> T3["3. zoom と flipX の逆スケール"]
     T3 --> Doc["ドキュメント座標 (docX, docY)"]
 ```
+
+- **傾きベクトル逆変換 (`screenTiltToCanvas`, `DES-BRUSH-002`)**:
+  `NaN` / `Infinity` を `0` へ正規化して `[-90, 90]` 度にクランプし（`FR-006`）、キャンバス回転（`-rotation`）および水平反転（`flipX`）を逆変換することで、画面上の実際のペン傾き方向と幅広方向を常に一致させます（`FR-007`）。
 
 - **起動時フィットズーム (`setZoom`)** (`sketch-app/src/worker/brush/ViewTransformController.ts:93-95`)
   ズーム倍率を直接設定します（`BrushEngine.init()` での起動時フィット表示に使用）。
@@ -77,8 +81,13 @@ flowchart LR
 - **シェーダープリセット (`shader.preset`: `"pencil" | "stamp" | "eraser"`)**:
   - `pencil` / `stamp`: 必要に応じてワールド座標 `positionWorld.xy` ベースの紙目ノイズを乗算し、筆圧に応じた閾値 `threshold.base - vPressure * threshold.pressureScale` で `smoothstep` 合成します。
   - `eraser`: `CustomBlending`（`ZeroFactor` / `OneMinusSrcAlphaFactor`）により `destination-out` 相当のアルファ減算を行い、レイヤーの透明性を保ちます。
-- **スタンプ配置と硬度連動 (`applyStamp`)**:
+- **スタンプ配置・硬度連動・傾きシェーディング (`applyStamp`, `DES-PLUGIN-002`)**:
   `supportsGrade: true` の場合は `PENCIL_CONFIGS`（`2H`–`4B`）、`false` の場合は `stroke.defaultGradeConfig` を適用し、`spacing` 間隔制御・サイズ比例 `jitter`・`rotation`（`"none"`, `"random"`, `{ rangeRad }`）を計算します。
+  `manifest.tilt?.enabled === true` の場合（`FR-001`〜`FR-005`, `NFR-004`）:
+  - `tiltDeg = Math.min(90, Math.hypot(p.tiltX, p.tiltY))` を `[startAngleDeg, 75]` で `smoothstep` 正規化して `tiltFactor ∈ [0, 1]` を算出。
+  - `sizeX = Math.min(MAX_TOOL_SIZE, baseSize * (1 + (maxWidthScale - 1) * tiltFactor))`、`sizeY = baseSize`。
+  - `pressure = density * (1 - (1 - opacityScale) * tiltFactor)` とすることで、既存の `threshold = base - vPressure * pressureScale` によりシェーダー分岐を増やさず濃度減衰＋紙目強調（かすれ）を実現。
+  - `tiltFactor > 0` のときは `rotation = Math.atan2(tiltY, tiltX)` に揃える。
 - **ビルトイン・サンプルプラグイン (`sketch-app/plugins/`)**:
   - `builtin-pencil`（`000000`）: `stamp.png`・紙目ノイズ・6段階硬度対応を備えたビルトイン鉛筆。
   - `builtin-eraser`（`999999`）: 放射状アルファ減算のビルトイン消しゴム。

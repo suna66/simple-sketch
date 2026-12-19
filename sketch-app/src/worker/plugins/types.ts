@@ -66,6 +66,13 @@ export interface PluginStrokeConfig {
     defaultGradeConfig: PluginGradeConfig;
 }
 
+export interface PluginTiltConfig {
+    enabled: boolean;
+    startAngleDeg: number;
+    maxWidthScale: number;
+    opacityScale: number;
+}
+
 export interface BrushPluginManifest {
     schemaVersion: 1;
     id: string;
@@ -77,6 +84,7 @@ export interface BrushPluginManifest {
     stamp?: string;
     shader: PluginShaderConfig;
     stroke: PluginStrokeConfig;
+    tilt?: PluginTiltConfig;
 }
 
 export interface PluginSummary {
@@ -308,6 +316,19 @@ export function parseBrushPluginManifest(raw: unknown): BrushPluginManifest {
         minSizeRatio: readFiniteNumber(gradeRaw, "minSizeRatio", 0.05, 1),
     };
 
+    let tilt: PluginTiltConfig | undefined;
+    if (raw.tilt !== undefined) {
+        if (!isRecord(raw.tilt)) {
+            throw new Error("Invalid tilt config");
+        }
+        tilt = {
+            enabled: readBoolean(raw.tilt, "enabled"),
+            startAngleDeg: readFiniteNumber(raw.tilt, "startAngleDeg", 0, 85),
+            maxWidthScale: readFiniteNumber(raw.tilt, "maxWidthScale", 1, 6),
+            opacityScale: readFiniteNumber(raw.tilt, "opacityScale", 0.1, 1),
+        };
+    }
+
     return {
         schemaVersion: 1,
         id,
@@ -334,5 +355,6 @@ export function parseBrushPluginManifest(raw: unknown): BrushPluginManifest {
             rotation,
             defaultGradeConfig,
         },
+        ...(tilt ? { tilt } : {}),
     };
 }

@@ -40,5 +40,11 @@
             "maxDensity": 0.8,
             "minSizeRatio": 0.4
         }
+    },
+    "tilt": {
+        "enabled": true,
+        "startAngleDeg": 22,
+        "maxWidthScale": 2.8,
+        "opacityScale": 0.65
     }
 }

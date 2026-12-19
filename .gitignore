@@ -29,3 +29,4 @@ dev-dist
 docs/.spec/
 sketch-app/public/plugin/
 sketch-app/plugins/dist/
+.agents

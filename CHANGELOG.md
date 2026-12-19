@@ -2,17 +2,17 @@
 
 ## [Unreleased]
 
+- 2026-12-19: Implement stylus tilt shading with anisotropic width scaling, view-inverse tilt transform, optional manifest tilt config, and E2E test [CHG-0002] (sketch-app, test/specs/09-pencil-tilt.spec.ts)
+
+- 2026-12-19: Add pencil tilt shading design updates (DES-INPUT-002, DES-BRUSH-002/003, DES-PLUGIN-002) and CHG-0002 change history (docs/design)
+
 - 2026-12-19: Fix Zoom control turning dark in dark-scheme browsers like Brave by replacing daisyUI theme-dependent input class with explicit colors (sketch-app/src/components/toolbar/Zoom.tsx)
-
-- 2026-12-19: Sync README, test README, and bilingual design docs with implemented multi-layer and mobile-resilient plugin architecture (README.md, test/README.md, docs/design)
-
-- 2026-12-19: Improve mobile/Safari plugin support with cross-browser OPFS writes, lazy stamp loading, offline fallbacks, scrollable popovers, and OPFS eviction E2E test (sketch-app/src, test/specs/08-brush-plugins.spec.ts)
-
-- 2026-12-14: Add ZIP-based brush/eraser plugin system with OPFS storage, built-in pencil/eraser plugins, UI management, and updated docs (sketch-app, test, docs/design, README.md)
-
 
 ## [Released]
 
+- 2026-12-19: Sync README, test README, and bilingual design docs with implemented multi-layer and mobile-resilient plugin architecture (README.md, test/README.md, docs/design)
+- 2026-12-19: Improve mobile/Safari plugin support with cross-browser OPFS writes, lazy stamp loading, offline fallbacks, scrollable popovers, and OPFS eviction E2E test (sketch-app/src, test/specs/08-brush-plugins.spec.ts)
+- 2026-12-14: Add ZIP-based brush/eraser plugin system with OPFS storage, built-in pencil/eraser plugins, UI management, and updated docs (sketch-app, test, docs/design, README.md)
 - 2026-12-09: Replace invalid scroll-none class with overflow-hidden to prevent edge-hover scrollbars (sketch-app/src/App.tsx, ThreeView.tsx)
 - 2026-12-09: Remove internal .spec path references from bilingual design docs (docs/design/en, docs/design/ja)
 - 2026-12-09: Convert LayerPanel into top-right round button popup and remove toolbar ZoomReset button (sketch-app/src/components, test/specs)

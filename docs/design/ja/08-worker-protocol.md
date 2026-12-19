@@ -81,8 +81,8 @@ buffer[offset]     = phase;                                          // 0: point
 buffer[offset + 1] = pt.clientX - cachedRect.left;                   // screenX (px)
 buffer[offset + 2] = pt.clientY - cachedRect.top;                    // screenY (px)
 buffer[offset + 3] = e.pointerType !== "touch" ? pt.pressure : 1.0;  // 筆圧 [0.0..1.0] (タッチ時は 1.0 固定、未指定時は Worker 側で 0.5 補完)
-buffer[offset + 4] = pt.tiltX;                                       // ペン傾き X
-buffer[offset + 5] = pt.tiltY;                                       // ペン傾き Y
+buffer[offset + 4] = e.pointerType !== "touch" ? pt.tiltX : 0;       // ペン傾き X (タッチ時は 0 固定, DES-INPUT-002 / FR-008)
+buffer[offset + 5] = e.pointerType !== "touch" ? pt.tiltY : 0;       // ペン傾き Y (タッチ時は 0 固定, DES-INPUT-002 / FR-008)
 ```
 
 ---

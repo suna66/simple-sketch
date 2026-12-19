@@ -44,6 +44,7 @@ my-brush-plugin.zip
 | `stamp` | `string` | 任意 | 安全な相対パス | ZIP 内の PNG 相対パス。省略時は組み込みの放射状マスクを使用 |
 | `shader` | `object` | 必須 | 下表 `shader` を参照 | TSL マテリアルプリセットおよび閾値・不透明度設定 |
 | `stroke` | `object` | 必須 | 下表 `stroke` を参照 | スタンプ補間間隔・ジッター・回転・筆圧カーブ設定 |
+| `tilt` | `object` | 任意 | 省略時は無効 | 任意のスタイラス傾きシェーディング設定（`DES-PLUGIN-002`、`schemaVersion: 1` 後方互換） |
 
 ---
 
@@ -91,6 +92,17 @@ my-brush-plugin.zip
 
 ---
 
+### `tilt` オブジェクト（任意、`DES-PLUGIN-002`）
+
+| フィールド | 型 | 必須 | 許容範囲・既定値 | 説明 |
+| :--- | :--- | :--- | :--- | :--- |
+| `enabled` | `boolean` | 必須* | 省略時 `false` | `true` の場合に傾き連動の異方性シェーディングを有効化 |
+| `startAngleDeg` | `number` | 必須* | `0` – `85`（ビルトイン鉛筆: `22`） | 幅・濃度変化が効き始める傾き角（度） |
+| `maxWidthScale` | `number` | 必須* | `1.0` – `6.0`（ビルトイン鉛筆: `2.8`） | 最大傾き時の長径倍率（実描画長径は `200px` でキャップ） |
+| `opacityScale` | `number` | 必須* | `0.1` – `1.0`（ビルトイン鉛筆: `0.65`） | 最大傾き時（`75°`）の濃度倍率（紙目のかすれを自然強調） |
+
+---
+
 ## 🖼️ 単色マスク PNG の仕様 (`decodeMaskPng`)
 
 `PluginMaterial`（`sketch-app/src/worker/materials/PluginMaterial.ts`）は、スタンプ PNG を以下のルールで単色マスク用 `THREE.DataTexture` へ変換します。
@@ -130,6 +142,12 @@ my-brush-plugin.zip
         "jitter": { "ratio": 0.08, "max": 1.5 },
         "rotation": "random",
         "defaultGradeConfig": { "gamma": 0.85, "maxDensity": 0.8, "minSizeRatio": 0.4 }
+    },
+    "tilt": {
+        "enabled": true,
+        "startAngleDeg": 22,
+        "maxWidthScale": 2.8,
+        "opacityScale": 0.65
     }
 }
 ```
