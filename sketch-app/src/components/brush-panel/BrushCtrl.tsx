@@ -18,7 +18,7 @@ export interface BrushCtrlProps {
     position?: "left" | "right";
     onToolChange: (tool: ToolType) => void;
     onSelectPlugin: (pluginId: string) => void;
-    onColorChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onColorChange: (hex: string) => void;
     onSizeChange: (nextSize: number, targetTool: ToolType) => void;
     onGradeChange?: (idx: number) => void;
     canUndo: boolean;

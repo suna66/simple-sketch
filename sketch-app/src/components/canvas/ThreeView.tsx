@@ -235,10 +235,11 @@ export default function ThreeView() {
     };
 
     /**
-     * Parses a hex color input change event and applies the color.
+     * Validates a 6-digit hex color string and applies it to the brush.
      */
-    const handleColorInput = (e: React.ChangeEvent<HTMLInputElement>): void => {
-        const hexNumber = Number.parseInt(e.target.value.slice(1), 16);
+    const handleColorInput = (hex: string): void => {
+        if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return;
+        const hexNumber = Number.parseInt(hex.slice(1), 16);
         handleColorChange(hexNumber);
     };
 

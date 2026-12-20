@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@uiw/react-color-sketch": "^2.10.10",
     "ag-psd": "^34.2.6",
     "fflate": "^0.8.4",
     "react": "^19.3.1",

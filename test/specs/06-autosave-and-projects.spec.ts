@@ -24,8 +24,15 @@ test.describe("OPFS Autosave, Restore, and Project Management", () => {
         await sizeSlider.fill("28");
         await sizeSlider.blur();
 
-        const colorInput = page.locator('input[type="color"][title="Color"]');
-        await colorInput.fill("#cc3322");
+        const colorButton = page.locator('button[title="Color"]');
+        await colorButton.click();
+        const pickerDialog = page.getByRole("dialog", { name: "Color Picker" });
+        const hexInput = pickerDialog.locator("input").first();
+        await hexInput.click();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type("cc3322");
+        await page.keyboard.press("Escape");
+        await expect(colorButton).toHaveAttribute("data-color", "#cc3322");
 
         // Draw a stroke and wait for the debounced OPFS autosave toast ("Saved").
         await drawStroke(page, { x: 460, y: 300 }, { x: 740, y: 460 });
@@ -45,7 +52,7 @@ test.describe("OPFS Autosave, Restore, and Project Management", () => {
         );
         await expect(gradeButton).toHaveText("2B");
         await expect(page.getByText("28px")).toBeVisible();
-        await expect(colorInput).toHaveValue("#cc3322");
+        await expect(colorButton).toHaveAttribute("data-color", "#cc3322");
 
         expect(pageErrors).toEqual([]);
     });

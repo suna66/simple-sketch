@@ -10,7 +10,7 @@ test.describe("Brush Controls (Tool, Grade, Color, Size, Panel Dock)", () => {
         const pencilButton = page.locator('button[title="Pencil (B)"]');
         const eraserButton = page.locator('button[title="Eraser (E)"]');
         const gradeButton = page.locator('button[title="pencil grade"]');
-        const colorInput = page.locator('input[type="color"][title="Color"]');
+        const colorInput = page.locator('button[title="Color"]');
 
         // Default active tool is Pencil with grade & color enabled.
         await expect(pencilButton).toHaveAttribute("aria-pressed", "true");
@@ -94,9 +94,31 @@ test.describe("Brush Controls (Tool, Grade, Color, Size, Panel Dock)", () => {
     }) => {
         const pageErrors = await openSketchApp(page);
 
-        const colorInput = page.locator('input[type="color"][title="Color"]');
-        await colorInput.fill("#cc3322");
-        await expect(colorInput).toHaveValue("#cc3322");
+        const colorButton = page.locator('button[title="Color"]');
+        await colorButton.click();
+        const pickerDialog = page.getByRole("dialog", { name: "Color Picker" });
+        await expect(pickerDialog).toBeVisible();
+
+        const hexInput = pickerDialog.locator("input").first();
+        await hexInput.click();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type("cc3322");
+        await expect(colorButton).toHaveAttribute("data-color", "#cc3322");
+
+        // Invalid hex input does not overwrite the active color.
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type("zz");
+        await expect(colorButton).toHaveAttribute("data-color", "#cc3322");
+
+        // Typing shortcut keys inside hex input does not trigger global tool switches.
+        await hexInput.press("e");
+        await expect(
+            page.locator('button[title="Pencil (B)"]'),
+        ).toHaveAttribute("aria-pressed", "true");
+
+        // Pressing Escape closes the color picker popover.
+        await page.keyboard.press("Escape");
+        await expect(pickerDialog).toBeHidden();
 
         // BrushCtrl panel starts docked on the left (left-5) and toggles to right-5.
         const brushPanel = page.locator("div.fixed.top-1\\/2");

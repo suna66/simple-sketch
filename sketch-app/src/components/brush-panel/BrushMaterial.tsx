@@ -1,8 +1,38 @@
+import type { CSSProperties } from "react";
+import Sketch from "@uiw/react-color-sketch";
 import type { PluginSummary, ToolType } from "../../worker/brush.worker";
 import { PENCIL_GRADE_LIST } from "../../worker/brush/types";
 import { FaPencil } from "react-icons/fa6";
 import { BsEraserFill } from "react-icons/bs";
 import { useDropdown } from "../../hooks/useDropdown";
+
+const SKETCH_PRESET_COLORS = [
+    "#222226",
+    "#404044",
+    "#66666c",
+    "#8e8e93",
+    "#b8b8be",
+    "#e5e5ea",
+    "#5c4033",
+    "#8b5a2b",
+    "#b54534",
+    "#cc3322",
+    "#d97706",
+    "#2f6f4e",
+    "#2563eb",
+    "#4f46e5",
+];
+
+const DARK_SKETCH_STYLE = {
+    "--sketch-background": "#171717",
+    "--sketch-box-shadow":
+        "0 0 0 1px rgba(255, 255, 255, 0.15), 0 10px 24px rgba(0, 0, 0, 0.55)",
+    "--sketch-swatch-box-shadow": "inset 0 0 0 1px rgba(255, 255, 255, 0.2)",
+    "--sketch-swatch-border-top": "1px solid rgba(255, 255, 255, 0.12)",
+    "--editable-input-label-color": "#a3a3a3",
+    "--editable-input-color": "#f5f5f5",
+    "--editable-input-box-shadow": "inset 0 0 0 1px rgba(255, 255, 255, 0.2)",
+} as CSSProperties;
 
 export interface BrushMaterialProps {
     activeTool: ToolType;
@@ -15,23 +45,25 @@ export interface BrushMaterialProps {
     panelPosition?: "left" | "right";
     onToolChange: (tool: ToolType) => void;
     onSelectPlugin: (pluginId: string) => void;
-    onColorChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onColorChange: (hex: string) => void;
     onGradeChange?: (idx: number) => void;
 }
 
 /**
  * Brush controls for switching between brush and eraser plugins via popovers,
- * cycling pencil hardness grade, and selecting color.
+ * cycling pencil hardness grade, and selecting color via a unified Sketch picker.
  */
 export default function BrushMaterial(prop: BrushMaterialProps) {
     const brushDropdown = useDropdown();
     const eraserDropdown = useDropdown();
+    const colorDropdown = useDropdown();
 
     const brushPlugins = prop.plugins.filter((p) => p.category === "brush");
     const eraserPlugins = prop.plugins.filter((p) => p.category === "eraser");
     const activePlugin = prop.plugins.find((p) => p.id === prop.activePluginId);
     const isGradeSupported =
         prop.activeTool === "brush" && (activePlugin?.supportsGrade ?? true);
+    const isColorEnabled = prop.activeTool === "brush";
 
     /**
      * Advances to the next pencil hardness grade in PENCIL_GRADE_LIST and notifies the parent.
@@ -46,6 +78,7 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
      * or toggles the plugin selection popover if already active.
      */
     const handleCategoryClick = (category: ToolType): void => {
+        colorDropdown.close();
         if (prop.activeTool !== category) {
             brushDropdown.close();
             eraserDropdown.close();
@@ -59,6 +92,16 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
             brushDropdown.close();
             eraserDropdown.toggle();
         }
+    };
+
+    /**
+     * Toggles the color picker popover when a brush tool is active.
+     */
+    const handleColorButtonClick = (): void => {
+        if (!isColorEnabled) return;
+        brushDropdown.close();
+        eraserDropdown.close();
+        colorDropdown.toggle();
     };
 
     const popoverSideClass =
@@ -175,15 +218,44 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
             </button>
             <div className="flex pb-1.5"></div>
 
-            <div className="flex pt-2.5 pb-2 items-center gap-2 border-t border-white/15">
-                <input
-                    type="color"
-                    value={prop.color}
-                    onChange={prop.onColorChange}
-                    className="w-8 h-8 rounded-full overflow-hidden border border-white/40 bg-transparent cursor-pointer appearance-none p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch]:rounded-full [&::-moz-color-swatch]:border-none [&::-moz-color-swatch]:rounded-full"
+            <div
+                className="relative flex pt-2.5 pb-2 items-center gap-2 border-t border-white/15"
+                ref={colorDropdown.containerRef}
+            >
+                <button
+                    type="button"
+                    onClick={handleColorButtonClick}
                     title="Color"
-                    disabled={prop.activeTool !== "brush"}
+                    aria-label="Color"
+                    aria-haspopup="dialog"
+                    aria-expanded={colorDropdown.isOpen && isColorEnabled}
+                    disabled={!isColorEnabled}
+                    className="w-8 h-8 rounded-full border border-white/40 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{ backgroundColor: prop.color }}
+                    data-color={prop.color}
                 />
+
+                {colorDropdown.isOpen && isColorEnabled && (
+                    <div
+                        role="dialog"
+                        aria-label="Color Picker"
+                        className={`absolute bottom-0 ${popoverSideClass} z-20 max-h-[85dvh] overflow-y-auto rounded [&_input]:bg-neutral-800! [&_input]:text-neutral-100! [&_input]:border-white/20!`}
+                    >
+                        <Sketch
+                            color={prop.color}
+                            disableAlpha
+                            presetColors={SKETCH_PRESET_COLORS}
+                            style={DARK_SKETCH_STYLE}
+                            onChange={(result) => {
+                                if (/^#[0-9a-fA-F]{6}$/.test(result.hex)) {
+                                    prop.onColorChange(
+                                        result.hex.toLowerCase(),
+                                    );
+                                }
+                            }}
+                        />
+                    </div>
+                )}
             </div>
         </div>
     );
