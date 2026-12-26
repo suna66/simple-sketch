@@ -1,5 +1,8 @@
 import { useRef } from "react";
 import { IoIosHelpCircleOutline } from "react-icons/io";
+import { FaGithub } from "react-icons/fa6";
+
+const GITHUB_REPO_URL = "https://github.com/suna66/simple-sketch";
 
 interface ShortcutItem {
     combos: string[][];
@@ -17,6 +20,8 @@ const SHORTCUT_SECTIONS: ShortcutSection[] = [
         items: [
             { combos: [["B"]], description: "Brush tool" },
             { combos: [["E"]], description: "Eraser tool" },
+            { combos: [["L"]], description: "Lasso tool" },
+            { combos: [["Esc"]], description: "Cancel selection" },
             { combos: [["["], ["]"]], description: "Decrease / Increase size" },
         ],
     },
@@ -135,7 +140,16 @@ export default function Help() {
                         ))}
                     </div>
 
-                    <div className="modal-action">
+                    <div className="modal-action items-center justify-between pt-3 border-t border-white/10">
+                        <a
+                            href={GITHUB_REPO_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-2 text-xs text-neutral-300 hover:text-white underline-offset-2 hover:underline"
+                        >
+                            <FaGithub size={16} />
+                            <span>GitHub (suna66/simple-sketch)</span>
+                        </a>
                         <form method="dialog">
                             <button
                                 type="submit"

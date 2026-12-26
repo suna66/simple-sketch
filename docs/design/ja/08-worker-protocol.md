@@ -37,7 +37,7 @@ sequenceDiagram
 | `init` | `canvas: OffscreenCanvas, width, height, docWidth, docHeight` | `canvas` | `WebGPURenderer` とドキュメント（`1200×1697`）を初期化 |
 | `resize` | `width: number, height: number` | — | ビューポートと `displayCamera` をリサイズ |
 | `pointer` | `data: Float32Array` | `data.buffer` | ポインター入力点列を転送（1点 = 6要素） |
-| `setTool` | `tool: "brush" \| "eraser"` | — | アクティブツール切替 |
+| `setTool` | `tool: "brush" \| "eraser" \| "lasso"` | — | アクティブツール切替（`"lasso"` から離脱時は未確定移動を自動確定、`DES-PROTO-002`） |
 | `setColor` | `color: number` | — | ブラシ色（16進数値）を変更 |
 | `setSize` | `size: number, tool?: ToolType` | — | ツールサイズを変更（`1–200`） |
 | `setGrade` | `grade: number` | — | `PENCIL_GRADE_LIST`（`HB`, `B`, `2B`, `4B`, `H`, `2H`）のインデックスで鉛筆硬度を変更 |
@@ -52,6 +52,8 @@ sequenceDiagram
 | `undo` / `redo` | — | — | タイル履歴から 1 手戻す / やり直す |
 | `cancelStroke` | — | — | 進行中ストロークを破棄し、`shadowTarget` から `layerTarget` を復元 |
 | `snapShape` | — | — | 進行中ブラシストロークを直線・円/楕円・三角形・四角形へ認識補正し `shadowTarget` から再描画（`DES-INPUT-003`） |
+| `commitSelection` | — | — | 未確定の投げ縄移動をアクティブレイヤーへ焼き込み確定し Undo 1 手として記録（`DES-PROTO-002`） |
+| `cancelSelection` | — | — | 未確定の投げ縄選択・移動を破棄し `shadowTarget` から元状態へ復元（`Escape` キー、`DES-PROTO-002`） |
 | `clear` | — | — | レイヤー消去および履歴リセット |
 | `saveNow` | — | — | 未保存の OPFS 自動保存を即時フラッシュ |
 | `newProject` | — | — | 描画済みプロジェクトを保存して新規白紙キャンバスへ切替 |

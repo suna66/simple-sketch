@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 2026-12-26: Add GitHub repository link to Help modal footer (sketch-app/src/components/toolbar/Help.tsx, test/specs/05-responsive-and-help.spec.ts)
+- 2026-12-26: Add freehand Lasso selection & floating move tool (`L`/`Esc`), compact BrushCtrl panel, fix WebGL2 shadowTarget Y-flip in TileHistoryManager, update design docs, and add E2E tests [CHG-0004] (sketch-app, test/specs/11-lasso-move.spec.ts, docs/design, README.md)
 - 2026-12-26: Update README for manual Save button, unsaved indicator, and full-layer reset (README.md)
 - 2026-12-26: Reset all layers to a single blank Layer 1 and clear history on Clear Canvas (sketch-app/src/worker/brush/BrushEngine.ts, test/specs/07-layers.spec.ts)
 - 2026-12-26: Pulse Save button background between blue and gray when project has unsaved changes (sketch-app/src, test/specs/06-autosave-and-projects.spec.ts)

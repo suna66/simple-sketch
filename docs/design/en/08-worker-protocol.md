@@ -37,7 +37,7 @@ Defined in `sketch-app/src/worker/brush/types.ts:27-53` and dispatched in `sketc
 | `init` | `canvas: OffscreenCanvas, width, height, docWidth, docHeight` | `canvas` | Initialize `WebGPURenderer` and document (`1200×1697`) |
 | `resize` | `width: number, height: number` | — | Resize viewport and `displayCamera` |
 | `pointer` | `data: Float32Array` | `data.buffer` | Transfer pointer sample array (6 floats per point) |
-| `setTool` | `tool: "brush" \| "eraser"` | — | Switch active tool |
+| `setTool` | `tool: "brush" \| "eraser" \| "lasso"` | — | Switch active tool (commits pending lasso move when leaving `"lasso"`, `DES-PROTO-002`) |
 | `setColor` | `color: number` | — | Set brush color (hex integer) |
 | `setSize` | `size: number, tool?: ToolType` | — | Set tool size (`1–200`) |
 | `setGrade` | `grade: number` | — | Set pencil hardness grade by index into `PENCIL_GRADE_LIST` (`HB`, `B`, `2B`, `4B`, `H`, `2H`) |
@@ -52,6 +52,8 @@ Defined in `sketch-app/src/worker/brush/types.ts:27-53` and dispatched in `sketc
 | `undo` / `redo` | — | — | Undo or redo one stroke from tile history |
 | `cancelStroke` | — | — | Abort active stroke, clear queued stamps, and revert `layerTarget` from `shadowTarget` |
 | `snapShape` | — | — | Recognize active brush stroke as line/circle/ellipse/triangle/rectangle and redraw from `shadowTarget` (`DES-INPUT-003`) |
+| `commitSelection` | — | — | Commit pending floating lasso move onto the active layer and record one Undo entry (`DES-PROTO-002`) |
+| `cancelSelection` | — | — | Discard pending floating lasso selection/move and restore `shadowTarget` (`Escape` key, `DES-PROTO-002`) |
 | `clear` | — | — | Clear layer and reset history |
 | `saveNow` | — | — | Immediately flush pending OPFS autosave |
 | `newProject` | — | — | Save active non-empty project and switch to a fresh blank canvas |

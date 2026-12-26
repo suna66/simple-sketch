@@ -62,7 +62,9 @@ export default function ThreeView() {
         panX: 0.0,
         panY: 0.0,
     });
-    const [toolSizes, setToolSizes] = useState<Record<ToolType, number>>({
+    const [toolSizes, setToolSizes] = useState<
+        Record<"brush" | "eraser", number>
+    >({
         brush: 4,
         eraser: 24,
     });
@@ -159,7 +161,9 @@ export default function ThreeView() {
                     (p) => p.id === nextActiveId,
                 );
                 if (activeMeta) {
-                    setActiveTool(activeMeta.category);
+                    setActiveTool((prev) =>
+                        prev === "lasso" ? prev : activeMeta.category,
+                    );
                 }
             },
             onPluginImportResult: setPluginImportResult,
@@ -173,6 +177,7 @@ export default function ThreeView() {
         nextSize: number,
         targetTool: ToolType = activeTool,
     ): void => {
+        if (targetTool === "lasso") return;
         const clamped = Math.min(200, Math.max(1, Math.round(nextSize)));
         setToolSizes((prev) => ({ ...prev, [targetTool]: clamped }));
         postMessage({
@@ -183,13 +188,15 @@ export default function ThreeView() {
     };
 
     /**
-     * Selects a tool category, activating the last-used plugin for that category.
+     * Selects a tool category, activating the last-used plugin for brush/eraser.
      */
     const selectTool = (nextTool: ToolType): void => {
         setActiveTool(nextTool);
-        setActivePluginId(
-            nextTool === "eraser" ? activeEraserPluginId : activeBrushPluginId,
-        );
+        if (nextTool === "brush") {
+            setActivePluginId(activeBrushPluginId);
+        } else if (nextTool === "eraser") {
+            setActivePluginId(activeEraserPluginId);
+        }
         postMessage({ type: "setTool", tool: nextTool });
     };
 
@@ -291,13 +298,17 @@ export default function ThreeView() {
         postMessage({ type: "resetView" });
     };
 
+    const activeToolSize =
+        activeTool === "eraser" ? toolSizes.eraser : toolSizes.brush;
+
     useKeyboardShortcuts({
         onSpaceChange: setSpacePressed,
         onUndo: () => postMessage({ type: "undo" }),
         onRedo: () => postMessage({ type: "redo" }),
         onAdjustToolSize: (delta) =>
-            updateToolSize(toolSizes[activeTool] + delta, activeTool),
+            updateToolSize(activeToolSize + delta, activeTool),
         onSelectTool: selectTool,
+        onCancelSelection: () => postMessage({ type: "cancelSelection" }),
         onToggleFlipX: handleToggleFlipX,
         onRotateBy: handleRotateBy,
         onResetView: handleResetView,
@@ -371,7 +382,7 @@ export default function ThreeView() {
                 <Help />
             </div>
             <BrushCtrl
-                size={toolSizes[activeTool]}
+                size={activeToolSize}
                 activeTool={activeTool}
                 plugins={plugins}
                 activeBrushPluginId={activeBrushPluginId}
@@ -411,7 +422,10 @@ export default function ThreeView() {
                 }
             />
             <Toast status={toastStatus} visible={toastVisible} />
-            <BrushCursor ref={brushCursorRef} size={toolSizes[activeTool]} />
+            <BrushCursor
+                ref={brushCursorRef}
+                size={activeTool === "lasso" ? 10 : activeToolSize}
+            />
         </div>
     );
 }

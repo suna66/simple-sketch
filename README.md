@@ -16,8 +16,9 @@ To prevent blocking the UI thread and keep drawing latency low, the entire Three
     - High-frequency pointer input via `PointerEvent` (`getCoalescedEvents()`), capturing coordinates, `pressure` (fixed to `1.0` for touch), `tiltX`, and `tiltY` into a transferable `Float32Array`
     - Touch gestures & palm rejection (`BrushEvent`): 2-finger pinch zoom/pan/rotate (canceling any in-progress stroke via `cancelStroke`), 3-finger tap Undo, and ignoring touch input while drawing with a stylus
     - QuickShape hold-to-snap (`ShapeRecognizer`): hold stationary for `500ms` at the end of a brush stroke to snap into a clean line, circle/ellipse, triangle, or rectangle, then drag before lifting to adjust endpoint/scale/rotation (single-step Undo via `shadowTarget`)
+    - Lasso selection & move tool (`LassoSelectionManager`, `L`): draw a freehand polygon to select and drag pixels on the active layer, repeatedly adjust while floating, commit on tool switch / outside tap / layer change / save / export (single-step Undo), or cancel with `Esc` / `Undo`
     - Batched stroke stamp rendering with `InstancedMesh`, incrementally baked into the active layer `RenderTarget`
-    - Left/right dockable floating brush panel (`BrushCtrl`) with separate Brush/Eraser buttons (scrollable popovers for plugin selection), pencil grade selector, color picker, vertical size slider (`1–100px`; `1–200px` via `[` / `]`), Undo / Redo, and Clear Canvas buttons
+    - Compact left/right dockable floating brush panel (`BrushCtrl`) with Brush, Eraser (scrollable plugin popovers), and Lasso buttons, pencil grade selector, color picker, vertical size slider (`1–100px`; `1–200px` via `[` / `]`), Undo / Redo, and Clear Canvas buttons
 - **Multi-Layer Support**
     - Up to 16 transparent layers (`LayerManager`) managed from the top-right round `LayerPanel` popup (add, select, delete, `↑`/`↓` reorder, visibility toggle, and `0–100%` opacity slider)
     - Cross-layer `256×256` tile-diff Undo / Redo, multi-layer OPFS v2 persistence (backward-compatible with v1), and multi-layer PNG / PSD export
@@ -47,6 +48,8 @@ Also accessible from the help (`?`) button in the toolbar.
 | :-------------------------------- | :------------------------------------ |
 | Brush (Pencil) tool               | `B`                                   |
 | Eraser tool                       | `E`                                   |
+| Lasso tool                        | `L`                                   |
+| Cancel lasso selection            | `Esc`                                 |
 | Decrease / Increase tool size     | `[` / `]`                             |
 | Pan canvas                        | `Space` + Drag / Middle Click + Drag  |
 | Zoom at cursor                    | Mouse Wheel                           |
@@ -100,7 +103,7 @@ simple-sketch/
         │   └── common/           # Toast notifications
         └── worker/               # Web Worker rendering engine
             ├── brush.worker.ts
-            ├── brush/            # BrushEngine, LayerManager, StrokeQueue, TileHistoryManager, ViewTransformController, types
+            ├── brush/            # BrushEngine, LassoSelectionManager, LayerManager, ShapeRecognizer, StrokeQueue, TileHistoryManager, ViewTransformController, types
             ├── materials/        # Material, PluginMaterial
             ├── plugins/          # PluginArchive, PluginRegistry, PluginStorage, types
             ├── papers/           # PaperMaterial

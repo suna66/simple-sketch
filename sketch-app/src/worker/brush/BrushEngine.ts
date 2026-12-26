@@ -28,6 +28,7 @@ import {
 import { ViewTransformController } from "./ViewTransformController";
 import { TileHistoryManager } from "./TileHistoryManager";
 import { LayerManager } from "./LayerManager";
+import { LassoSelectionManager } from "./LassoSelectionManager";
 import { PaperMaterial } from "../papers/PaperMaterial";
 import PluginMaterial from "../materials/PluginMaterial";
 import { PluginRegistry } from "../plugins/PluginRegistry";
@@ -76,6 +77,7 @@ const createProjectId = (): string => {
 export class BrushEngine {
     private renderer: THREE.WebGPURenderer | null = null;
     private layerManager: LayerManager | null = null;
+    private lassoManager: LassoSelectionManager | null = null;
     private displayCamera: THREE.OrthographicCamera | null = null;
     private bakeCamera: THREE.OrthographicCamera | null = null;
     private bakeScene: THREE.Scene | null = null;
@@ -92,6 +94,7 @@ export class BrushEngine {
     private activeBrushPluginId = BUILTIN_BRUSH_PLUGIN_ID;
     private activeEraserPluginId = BUILTIN_ERASER_PLUGIN_ID;
     private activePluginId = BUILTIN_BRUSH_PLUGIN_ID;
+    private activeToolCategory: ToolType = "brush";
     private brushSize = DEFAULT_PENCIL_SIZE;
     private eraserSize = DEFAULT_ERASER_SIZE;
 
@@ -230,6 +233,15 @@ export class BrushEngine {
         );
         this.layerManager.initDefaultLayer();
 
+        // 3. Lasso selection overlay & pixel mover
+        this.lassoManager = new LassoSelectionManager(
+            this.renderer,
+            this.canvasGroup,
+            this.bakeCamera,
+            docWidth,
+            docHeight,
+        );
+
         this.displayScene.add(this.canvasGroup);
         this.viewTransform.attachGroup(this.canvasGroup);
         this.viewTransform.setZoom(height / docHeight);
@@ -279,6 +291,28 @@ export class BrushEngine {
         this.enqueueGpuTask(async () => {
             const activeLayer = this.layerManager?.getActiveLayer();
             if (!activeLayer) return;
+
+            if (this.activeToolCategory === "lasso" && this.lassoManager) {
+                const history = this.strokeQueue.tileHistoryManager;
+                if (!history) return;
+                const dirty = await this.lassoManager.processPointerBuffer(
+                    buffer,
+                    activeLayer,
+                    history,
+                    () => {
+                        this.postHistoryChanged();
+                        this.markProjectDirty();
+                    },
+                    () => {
+                        this.postHistoryChanged();
+                    },
+                );
+                if (dirty) {
+                    this.isDisplayDirty = true;
+                }
+                return;
+            }
+
             await this.strokeQueue.processCanvasPointerBuffer(
                 buffer,
                 activeLayer.renderTarget,
@@ -324,9 +358,17 @@ export class BrushEngine {
     }
 
     /**
-     * Switches the active drawing tool category to its last-selected plugin.
+     * Switches the active drawing tool category (or lasso selection tool).
      */
     setTool(tool: ToolType): void {
+        if (!this.isInitialized) return;
+        if (tool === "lasso") {
+            this.enqueueGpuTask(async () => {
+                await this.flushStampsAsync();
+                this.activeToolCategory = "lasso";
+            });
+            return;
+        }
         const targetPluginId =
             tool === "eraser"
                 ? this.activeEraserPluginId
@@ -340,6 +382,8 @@ export class BrushEngine {
     setPlugin(pluginId: string): void {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
+            await this.commitActiveLassoIfNeeded();
+
             const record = this.pluginRegistry.getPlugin(pluginId);
             if (!record) return;
 
@@ -352,6 +396,7 @@ export class BrushEngine {
                 this.activeBrushPluginId = pluginId;
             }
             this.activePluginId = pluginId;
+            this.activeToolCategory = record.manifest.category;
 
             if (this._currentMaterial !== nextMaterial) {
                 await this.flushStampsAsync();
@@ -473,7 +518,7 @@ export class BrushEngine {
      * Sets the tool size for the target (or active) material after flushing any pending stamps.
      */
     setToolSize(size: number, tool?: ToolType): void {
-        if (!this.isInitialized) return;
+        if (!this.isInitialized || tool === "lasso") return;
         this.enqueueGpuTask(async () => {
             await this.flushStampsAsync();
             if (tool === "brush") {
@@ -536,10 +581,26 @@ export class BrushEngine {
 
     /**
      * Reverts the most recent stroke from history and refreshes the display.
+     * If a floating lasso selection is active, cancels the selection without
+     * consuming the undo stack.
      */
     undo(): void {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
+            if (this.lassoManager?.isActive()) {
+                const activeLayer = this.layerManager?.getActiveLayer();
+                const history = this.strokeQueue.tileHistoryManager;
+                const cancelled = await this.lassoManager.cancel(
+                    activeLayer,
+                    history,
+                );
+                if (cancelled) {
+                    this.isDisplayDirty = true;
+                    this.postHistoryChanged();
+                }
+                return;
+            }
+
             const history = this.strokeQueue.tileHistoryManager;
             if (!history) return;
             const changed = await history.undo(
@@ -559,6 +620,7 @@ export class BrushEngine {
     redo(): void {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
+            if (this.lassoManager?.isActive()) return;
             const history = this.strokeQueue.tileHistoryManager;
             if (!history) return;
             const changed = await history.redo(
@@ -579,6 +641,23 @@ export class BrushEngine {
     cancelStroke(): void {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
+            if (
+                this.activeToolCategory === "lasso" &&
+                this.lassoManager?.isActive()
+            ) {
+                const activeLayer = this.layerManager?.getActiveLayer();
+                const history = this.strokeQueue.tileHistoryManager;
+                const cancelled = await this.lassoManager.cancelActiveGesture(
+                    activeLayer,
+                    history,
+                );
+                if (cancelled) {
+                    this.isDisplayDirty = true;
+                    this.postHistoryChanged();
+                }
+                return;
+            }
+
             this.strokeQueue.clear();
             const history = this.strokeQueue.tileHistoryManager;
             const activeLayer = this.layerManager?.getActiveLayer();
@@ -595,11 +674,12 @@ export class BrushEngine {
 
     /**
      * Snaps the active brush stroke into a clean geometric shape (QuickShape)
-     * when the pointer is held stationary. Disabled for eraser tools.
+     * when the pointer is held stationary. Disabled for eraser and lasso tools.
      */
     snapShape(): void {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
+            if (this.activeToolCategory === "lasso") return;
             const activeLayer = this.layerManager?.getActiveLayer();
             if (!activeLayer) return;
             const activeRecord = this.pluginRegistry.getPlugin(
@@ -619,12 +699,48 @@ export class BrushEngine {
     }
 
     /**
+     * Commits any active floating lasso selection onto the active layer.
+     */
+    commitSelection(): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            await this.commitActiveLassoIfNeeded();
+        });
+    }
+
+    /**
+     * Cancels any active floating lasso selection and restores pre-move pixels.
+     */
+    cancelSelection(): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            if (!this.lassoManager?.isActive()) return;
+            const activeLayer = this.layerManager?.getActiveLayer();
+            const history = this.strokeQueue.tileHistoryManager;
+            const cancelled = await this.lassoManager.cancel(
+                activeLayer,
+                history,
+            );
+            if (cancelled) {
+                this.isDisplayDirty = true;
+                this.postHistoryChanged();
+            }
+        });
+    }
+
+    /**
      * Resets all layers back to a single blank default layer and clears undo/redo history.
      */
     clearLayer(): void {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
             const history = this.strokeQueue.tileHistoryManager;
+            if (this.lassoManager?.isActive()) {
+                await this.lassoManager.cancel(
+                    this.layerManager?.getActiveLayer(),
+                    history,
+                );
+            }
             if (history?.isStrokeActive) {
                 history.cancelStroke();
             }
@@ -650,6 +766,7 @@ export class BrushEngine {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
             if (!this.layerManager) return;
+            await this.commitActiveLassoIfNeeded();
             await this.flushStampsAsync();
             const added = this.layerManager.addLayer();
             if (added) {
@@ -669,6 +786,7 @@ export class BrushEngine {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
             if (!this.layerManager) return;
+            await this.commitActiveLassoIfNeeded();
             await this.flushStampsAsync();
             const history = this.strokeQueue.tileHistoryManager;
             await history?.flush();
@@ -692,6 +810,7 @@ export class BrushEngine {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
             if (!this.layerManager) return;
+            await this.commitActiveLassoIfNeeded();
             await this.flushStampsAsync();
             if (this.layerManager.selectLayer(layerId)) {
                 this.postLayersChanged();
@@ -709,6 +828,7 @@ export class BrushEngine {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
             if (!this.layerManager) return;
+            await this.commitActiveLassoIfNeeded();
             await this.flushStampsAsync();
             if (this.layerManager.reorderLayer(layerId, toIndex)) {
                 this.isDisplayDirty = true;
@@ -823,6 +943,12 @@ export class BrushEngine {
             }
 
             const history = this.strokeQueue.tileHistoryManager;
+            if (this.lassoManager?.isActive()) {
+                await this.lassoManager.cancel(
+                    this.layerManager?.getActiveLayer(),
+                    history,
+                );
+            }
             if (history?.isStrokeActive) {
                 history.cancelStroke();
             }
@@ -896,6 +1022,7 @@ export class BrushEngine {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
             if (!this.renderer || !this.layerManager) return;
+            await this.commitActiveLassoIfNeeded();
             await this.flushStampsAsync();
             await this.strokeQueue.tileHistoryManager?.flush();
             const blob = await exportAsPNG(
@@ -919,6 +1046,7 @@ export class BrushEngine {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
             if (!this.renderer || !this.layerManager) return;
+            await this.commitActiveLassoIfNeeded();
             await this.flushStampsAsync();
             await this.strokeQueue.tileHistoryManager?.flush();
             const blob = await exportAsPSD(
@@ -939,6 +1067,8 @@ export class BrushEngine {
      */
     dispose(): void {
         this.isInitialized = false;
+        this.lassoManager?.dispose();
+        this.lassoManager = null;
         this.layerManager?.dispose();
         this.layerManager = null;
         this.stampMesh?.geometry.dispose();
@@ -1005,6 +1135,7 @@ export class BrushEngine {
         notifyToast: boolean,
     ): Promise<void> {
         if (!this.renderer || !this.layerManager) return;
+        await this.commitActiveLassoIfNeeded();
         const history = this.strokeQueue.tileHistoryManager;
         if (history?.isStrokeActive) {
             return;
@@ -1136,6 +1267,12 @@ export class BrushEngine {
      */
     private resetToNewBlankProject(): void {
         const history = this.strokeQueue.tileHistoryManager;
+        if (this.lassoManager?.isActive()) {
+            void this.lassoManager.cancel(
+                this.layerManager?.getActiveLayer(),
+                history,
+            );
+        }
         if (history?.isStrokeActive) {
             history.cancelStroke();
         }
@@ -1249,14 +1386,30 @@ export class BrushEngine {
     }
 
     /**
+     * Commits any active floating lasso selection before tool/layer/project switches or saves.
+     */
+    private async commitActiveLassoIfNeeded(): Promise<void> {
+        if (!this.lassoManager?.isActive()) return;
+        const activeLayer = this.layerManager?.getActiveLayer();
+        const history = this.strokeQueue.tileHistoryManager;
+        await this.lassoManager.commit(activeLayer, history, () => {
+            this.postHistoryChanged();
+            this.markProjectDirty();
+        });
+        this.isDisplayDirty = true;
+        this.postHistoryChanged();
+    }
+
+    /**
      * Notifies the main thread of updated undo/redo availability.
      */
     private postHistoryChanged(): void {
         const history = this.strokeQueue.tileHistoryManager;
+        const lassoActive = this.lassoManager?.isActive() ?? false;
         this.postMessage({
             type: "historyChanged",
-            canUndo: history?.canUndo ?? false,
-            canRedo: history?.canRedo ?? false,
+            canUndo: (history?.canUndo ?? false) || lassoActive,
+            canRedo: (history?.canRedo ?? false) && !lassoActive,
         });
     }
 

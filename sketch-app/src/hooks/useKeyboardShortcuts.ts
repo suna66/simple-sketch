@@ -9,6 +9,7 @@ export interface KeyboardShortcutHandlers {
     onRedo: () => void;
     onAdjustToolSize: (delta: number) => void;
     onSelectTool: (tool: ToolType) => void;
+    onCancelSelection: () => void;
     onToggleFlipX: () => void;
     onRotateBy: (deltaRad: number) => void;
     onResetView: () => void;
@@ -75,10 +76,17 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): void {
 
             if (e.repeat) return;
 
+            if (e.key === "Escape") {
+                handlersRef.current.onCancelSelection();
+                return;
+            }
+
             if (key === "e") {
                 handlersRef.current.onSelectTool("eraser");
             } else if (key === "b") {
                 handlersRef.current.onSelectTool("brush");
+            } else if (key === "l") {
+                handlersRef.current.onSelectTool("lasso");
             } else if (key === "h") {
                 handlersRef.current.onToggleFlipX();
             } else if (key === "r") {

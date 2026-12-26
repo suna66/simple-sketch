@@ -87,6 +87,12 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
         case "snapShape":
             engine.snapShape();
             break;
+        case "commitSelection":
+            engine.commitSelection();
+            break;
+        case "cancelSelection":
+            engine.cancelSelection();
+            break;
         case "clear":
             engine.clearLayer();
             break;
