@@ -11,11 +11,11 @@ export interface SaveProps {
  */
 export default function Save({ isDirty = false, onClick }: SaveProps) {
     return (
-        <div className="flex items-center pl-2 lg:pl-3 border-l border-white/15">
+        <div className="flex items-center pl-1.5 lg:pl-2 border-l border-white/15">
             <button
                 type="button"
                 onClick={onClick}
-                className={`h-10 px-2.5 lg:px-3 rounded cursor-pointer flex items-center justify-center transition-colors ${
+                className={`h-8 px-2 lg:px-2.5 rounded cursor-pointer flex items-center justify-center transition-colors ${
                     isDirty
                         ? "save-dirty-pulse"
                         : "bg-white/10 hover:bg-white/20"
@@ -24,7 +24,7 @@ export default function Save({ isDirty = false, onClick }: SaveProps) {
                 aria-label="Save"
                 data-dirty={isDirty}
             >
-                <LuSave size={20} />
+                <LuSave size={16} />
             </button>
         </div>
     );

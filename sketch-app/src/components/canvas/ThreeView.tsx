@@ -322,7 +322,7 @@ export default function ThreeView() {
             className="relative h-screen bg-neutral-900 select-none overflow-hidden"
             ref={frameRef}
         >
-            <div className="absolute left-1/2 -translate-x-1/2 w-max z-10 flex flex-wrap md:flex-nowrap items-center justify-center gap-2 lg:gap-2.5 px-3 lg:px-4 py-1.5 rounded bg-neutral-950/80 text-white text-sm lg:text-base font-mono border border-white/10">
+            <div className="absolute left-1/2 -translate-x-1/2 w-max z-10 flex flex-wrap md:flex-nowrap items-center justify-center gap-1.5 lg:gap-2 px-2.5 lg:px-3 py-1 rounded bg-neutral-950/80 text-white text-xs lg:text-sm font-mono border border-white/10">
                 <Projects
                     currentProjectId={currentProjectId}
                     projects={projects}
@@ -353,7 +353,7 @@ export default function ThreeView() {
                     onRotateRight={() => handleRotateBy(DEG_15)}
                 />
 
-                <div className="hidden md:flex items-center gap-2 pl-3 border-l border-white/15">
+                <div className="hidden md:flex items-center gap-1.5 pl-2 border-l border-white/15">
                     <Zoom size={viewState.zoom} onChange={handleZoomCenter} />
                     <Flip state={viewState.flipX} onClick={handleToggleFlipX} />
                     <Rotate

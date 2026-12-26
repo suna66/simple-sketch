@@ -48,11 +48,11 @@ export default function LayerPanel({
         .reverse();
 
     return (
-        <div ref={containerRef} className="fixed top-2.5 right-4 z-20">
+        <div ref={containerRef} className="fixed top-1.5 right-4 z-20">
             <button
                 type="button"
                 onClick={toggle}
-                className={`h-11 w-11 rounded-full border shadow-xl flex items-center justify-center cursor-pointer transition-colors ${
+                className={`h-9 w-9 rounded-full border shadow-xl flex items-center justify-center cursor-pointer transition-colors ${
                     isOpen
                         ? "bg-sky-600 border-sky-400 text-white"
                         : "bg-neutral-950/85 hover:bg-neutral-900 border-white/15 text-white"
@@ -62,7 +62,7 @@ export default function LayerPanel({
                 aria-haspopup="dialog"
                 aria-expanded={isOpen}
             >
-                <LuLayers size={20} />
+                <LuLayers size={16} />
             </button>
 
             {isOpen && (

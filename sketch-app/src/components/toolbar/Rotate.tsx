@@ -13,7 +13,7 @@ export default function Rotate(prop: RotateProp) {
             <button
                 type="button"
                 onClick={prop.onLeftClick}
-                className="h-10 min-w-9 px-2.5 btn-ghost rounded bg-white/10 hover:bg-white/20 cursor-pointer"
+                className="h-8 min-w-8 px-2 btn-ghost rounded bg-white/10 hover:bg-white/20 cursor-pointer text-sm"
                 title="Rotate Left(Shift+R)"
             >
                 ↺
@@ -24,7 +24,7 @@ export default function Rotate(prop: RotateProp) {
             <button
                 type="button"
                 onClick={prop.onRightClick}
-                className="h-10 min-w-9 px-2.5 btn-ghost rounded bg-white/10 hover:bg-white/20 cursor-pointer"
+                className="h-8 min-w-8 px-2 btn-ghost rounded bg-white/10 hover:bg-white/20 cursor-pointer text-sm"
                 title="Rotate Right(R)"
             >
                 ↻

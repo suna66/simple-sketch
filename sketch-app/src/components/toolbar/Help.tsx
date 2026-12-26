@@ -60,15 +60,15 @@ export default function Help() {
     };
 
     return (
-        <div className="flex items-center pl-2 lg:pl-3 border-l border-white/15">
+        <div className="flex items-center pl-1.5 lg:pl-2 border-l border-white/15">
             <button
                 type="button"
                 onClick={openModal}
-                className="h-10 px-2.5 lg:px-3.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer flex items-center justify-center"
+                className="h-8 px-2 lg:px-2.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer flex items-center justify-center"
                 title="Keyboard Shortcuts"
                 aria-label="Keyboard Shortcuts"
             >
-                <IoIosHelpCircleOutline size={22} />
+                <IoIosHelpCircleOutline size={18} />
             </button>
 
             <dialog ref={dialogRef} className="modal">

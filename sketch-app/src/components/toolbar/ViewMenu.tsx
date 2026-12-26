@@ -23,23 +23,23 @@ export default function ViewMenu(props: ViewMenuProps) {
     return (
         <div
             ref={containerRef}
-            className="relative flex md:hidden items-center pl-2 border-l border-white/15"
+            className="relative flex md:hidden items-center pl-1.5 border-l border-white/15"
         >
             <button
                 type="button"
                 onClick={toggle}
-                className="h-10 flex items-center gap-1.5 px-2.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
+                className="h-8 flex items-center gap-1 px-2 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
                 title="View Controls"
                 aria-label="View Controls"
                 aria-haspopup="dialog"
                 aria-expanded={isOpen}
             >
-                <LuSlidersHorizontal size={18} />
-                <span className="text-sm tabular-nums">
+                <LuSlidersHorizontal size={15} />
+                <span className="text-xs tabular-nums">
                     {Math.round(props.zoom * 100)}%
                 </span>
                 <LuChevronDown
-                    size={14}
+                    size={12}
                     className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
                 />
             </button>

@@ -1,0 +1,56 @@
+{
+    "schemaVersion": 1,
+    "id": "paint-brush",
+    "name": "Paint Brush",
+    "version": "1.0.0",
+    "category": "brush",
+    "defaultSize": 28,
+    "supportsGrade": false,
+    "stamp": "stamp.png",
+    "shader": {
+        "preset": "stamp",
+        "paperGrain": {
+            "enabled": true,
+            "scale": 0.8,
+            "min": 0.78
+        },
+        "threshold": {
+            "base": 0.35,
+            "pressureScale": 0.25,
+            "softness": 0.12
+        },
+        "opacity": {
+            "base": 0.82,
+            "pressureScale": 0.18
+        },
+        "alphaTest": 0.01
+    },
+    "stroke": {
+        "sizeScale": 1.0,
+        "minSize": 6.0,
+        "pressureAffectsSize": true,
+        "pressureAffectsOpacity": true,
+        "spacing": {
+            "min": 1.0,
+            "sizeRatio": 0.1
+        },
+        "jitter": {
+            "ratio": 0.02,
+            "max": 0.8
+        },
+        "rotation": {
+            "rangeRad": 0.18
+        },
+        "defaultGradeConfig": {
+            "gamma": 0.75,
+            "maxDensity": 1.0,
+            "minSizeRatio": 0.6
+        }
+    },
+    "tilt": {
+        "enabled": true,
+        "startAngleDeg": 20,
+        "maxWidthScale": 2.2,
+        "opacityScale": 0.85
+    }
+}

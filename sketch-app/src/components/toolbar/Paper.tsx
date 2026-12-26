@@ -49,20 +49,20 @@ export default function Paper({ value, onChange }: PaperProps) {
     return (
         <div
             ref={containerRef}
-            className="relative flex items-center pl-2 lg:pl-3 border-l border-white/15"
+            className="relative flex items-center pl-1.5 lg:pl-2 border-l border-white/15"
         >
             <button
                 type="button"
                 onClick={toggle}
-                className="h-10 flex items-center gap-1.5 px-2.5 lg:px-3 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
+                className="h-8 flex items-center gap-1 px-2 lg:px-2.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
                 title={`Paper Background: ${activeOption.label}`}
                 aria-label="Paper Background"
                 aria-haspopup="menu"
                 aria-expanded={isOpen}
             >
-                <ActiveIcon size={20} />
+                <ActiveIcon size={16} />
                 <LuChevronDown
-                    size={14}
+                    size={12}
                     className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
                 />
             </button>

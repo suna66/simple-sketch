@@ -23,20 +23,20 @@ export default function Export(prop: ExportProp) {
     return (
         <div
             ref={containerRef}
-            className="relative flex items-center pl-2 lg:pl-3 border-l border-white/15"
+            className="relative flex items-center pl-1.5 lg:pl-2 border-l border-white/15"
         >
             <button
                 type="button"
                 onClick={toggle}
-                className="h-10 flex items-center gap-1.5 px-2.5 lg:px-3 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
+                className="h-8 flex items-center gap-1 px-2 lg:px-2.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer"
                 title="Export"
                 aria-label="Export"
                 aria-haspopup="menu"
                 aria-expanded={isOpen}
             >
-                <LuDownload size={20} />
+                <LuDownload size={16} />
                 <LuChevronDown
-                    size={14}
+                    size={12}
                     className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
                 />
             </button>

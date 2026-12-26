@@ -169,11 +169,11 @@ export default function Projects({
             <button
                 type="button"
                 onClick={openModal}
-                className="h-10 px-2.5 lg:px-3.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer flex items-center justify-center"
+                className="h-8 px-2 lg:px-2.5 rounded bg-white/10 hover:bg-white/20 cursor-pointer flex items-center justify-center"
                 title="Projects"
                 aria-label="Projects"
             >
-                <LuFolderOpen size={20} />
+                <LuFolderOpen size={16} />
             </button>
 
             <dialog
