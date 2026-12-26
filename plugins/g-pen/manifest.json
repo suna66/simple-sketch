@@ -1,0 +1,44 @@
+{
+    "schemaVersion": 1,
+    "id": "g-pen",
+    "name": "G-Pen",
+    "version": "1.0.0",
+    "category": "brush",
+    "defaultSize": 8,
+    "supportsGrade": false,
+    "stamp": "stamp.png",
+    "shader": {
+        "preset": "stamp",
+        "paperGrain": {
+            "enabled": false,
+            "scale": 1.0,
+            "min": 1.0
+        },
+        "threshold": {
+            "base": 0.52,
+            "pressureScale": 0.05,
+            "softness": 0.03
+        },
+        "opacity": {
+            "base": 0.95,
+            "pressureScale": 0.05
+        },
+        "alphaTest": 0.02
+    },
+    "stroke": {
+        "sizeScale": 1.0,
+        "minSize": 0.8,
+        "pressureAffectsSize": true,
+        "pressureAffectsOpacity": false,
+        "spacing": {
+            "min": 0.5,
+            "sizeRatio": 0.05
+        },
+        "rotation": "none",
+        "defaultGradeConfig": {
+            "gamma": 1.35,
+            "maxDensity": 1.0,
+            "minSizeRatio": 0.12
+        }
+    }
+}
