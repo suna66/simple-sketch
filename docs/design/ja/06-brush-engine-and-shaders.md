@@ -46,6 +46,8 @@ Web Worker 内の描画処理は、`BrushEngine`、`StrokeQueue`、`ViewTransfor
   異方性 2D 回転スケール行列（`matrix[0] = cos(rot) * sizeX`, `matrix[1] = sin(rot) * sizeX`, `matrix[4] = -sin(rot) * sizeY`, `matrix[5] = cos(rot) * sizeY`）を組み立て、`stampMesh.instanceMatrix` と `aPressure` 属性に `addUpdateRange` で必要範囲のみマークして `layerTarget` へ `autoClear = false` で描画します。
 - **クイックシェイプ認識・ドラッグ調整 (`ShapeRecognizer.ts`, `DES-BRUSH-004`)**:
   ブラシ描画中に間引き点列（最大 `2048` 点）を保持し、`snapShape` 受信時に **直線・円（真円/楕円、縦横比 `< 1.18` で真円化）・三角形・四角形** を認識します。`TileHistoryManager.restoreActiveLayerFromShadow()` で手描きストロークを巻き戻して理想図形を現在のブラシ質感で再描画し、`pointerup` までの後続 `pointermove` で終点やサイズ・回転をリアルタイム調整します（1 バッファ内の最終点のみ再描画）。
+- **投げ縄範囲選択・フローティング移動 (`LassoSelectionManager.ts`, `DES-BRUSH-005`)**:
+  アクティブレイヤー上に閉ポリゴン選択枠（`canvasGroup` 上の `THREE.Line`、空領域も選択・移動可）を表示します。範囲内ドラッグ開始時に `shadowTarget` へ元状態を退避し、`OffscreenCanvas`（`ctx.clip()` + `destination-out`）で切り抜き＆穴あけを行い、他ツール切替または範囲外タップまで未確定のまま何度でも位置調整できます。確定前の `Escape` / `Undo` は破棄して元状態へ戻し、確定時は `TileHistoryManager` に Undo 1 手として記録します。
 
 ---
 

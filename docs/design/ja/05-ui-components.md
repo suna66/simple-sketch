@@ -83,9 +83,9 @@ graph LR
 | :--- | :--- | :--- |
 | `Projects` | 上部ツールバー左端のボタンからタブ切替モーダル（`Projects` / `Plugins`）を開く。`Projects` タブで OPFS 作品管理（`New Canvas`・サムネイル一覧・切替・2 段階削除）、`Plugins` タブでビルトイン/外部プラグイン一覧・`.zip` 取込・外部プラグイン 2 段階削除を提供 | `sketch-app/src/components/toolbar/Projects.tsx` |
 | `Toast` | 画面右上（`top-16 right-4`）の操作透過英語トースト（`Saved` / `Failed to save`、`1.8s` フェード表示） | `sketch-app/src/components/common/Toast.tsx` |
-| `BrushCtrl` | 画面左右端（`left-5` / `right-5`・垂直中央）に配置を切り替えられるフローティングパネル。`BrushMaterial` / `BrushSize` / `Undo` / Clear Canvas（`IoReload`）を集約 | `sketch-app/src/components/brush-panel/BrushCtrl.tsx` |
+| `BrushCtrl` | 画面左右端（`left-5` / `right-5`・垂直中央）に配置を切り替えられるコンパクトなフローティングパネル。`BrushMaterial` / `BrushSize` / `Undo` / Clear Canvas（`IoReload`）を集約（`DES-UI-003`） | `sketch-app/src/components/brush-panel/BrushCtrl.tsx` |
 | `LayerPanel` | 画面右上の丸ボタンから開くレイヤー管理ポップアップ。追加 (`+`、上限 16)、アクティブ透明度スライダー (`0–100%`)、逆順リスト（選択・目アイコンによる表示/非表示切替・`↑`/`↓` 順番入替・削除、最低 1 枚維持）を提供 | `sketch-app/src/components/layer-panel/LayerPanel.tsx` |
-| `BrushMaterial` | ペン (`B`)・消しゴム (`E`) 分離ボタン（非アクティブ時は各カテゴリの直前プラグインへ切替、アクティブ時再クリックでスクロール対応プラグイン一覧ポップオーバー展開）、硬度循環ボタン（`supportsGrade: true` 時のみ有効）、カラーピッカー | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` |
+| `BrushMaterial` | ペン (`B`)・消しゴム (`E`)・投げ縄 (`L`) 分離ボタン（`DES-UI-003`、ペン／消しゴムはアクティブ時再クリックでスクロール対応プラグイン一覧ポップオーバー展開）、硬度循環ボタン（`supportsGrade: true` 時のみ有効）、ダーク配色 `SketchPicker` カラーポップオーバー | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` |
 | `BrushSize` | `BrushCtrl` 内の縦型レンジスライダー（`range-vertical`、UI 上 `1–100px`、キーボード `[` / `]` では `1–200px` まで変更可能） | `sketch-app/src/components/brush-panel/BrushSize.tsx` |
 | `ViewMenu` | `md` 未満（`md:hidden`）の狭幅ビューポート向けに `Zoom` / `Rotate` / `Flip` をポップオーバーへ集約 | `sketch-app/src/components/toolbar/ViewMenu.tsx` |
 | `Paper` | `plain` / `grid` / `ruled` のドロップダウン選択メニュー | `sketch-app/src/components/toolbar/Paper.tsx` |

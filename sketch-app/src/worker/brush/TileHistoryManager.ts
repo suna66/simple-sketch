@@ -831,7 +831,7 @@ export class TileHistoryManager {
 
         this.blitMesh.scale.set(
             this.docWidth,
-            this.isWebGLBackend ? -this.docHeight : this.docHeight,
+            this.docHeight,
             1,
         );
 

@@ -46,6 +46,8 @@ Rendering inside the Web Worker is orchestrated by `BrushEngine`, `StrokeQueue`,
   Builds an anisotropic 2D rotation-scale matrix (`matrix[0] = cos(rot) * sizeX`, `matrix[1] = sin(rot) * sizeX`, `matrix[4] = -sin(rot) * sizeY`, `matrix[5] = cos(rot) * sizeY`), marks dirty ranges via `addUpdateRange` on `stampMesh.instanceMatrix` and `aPressure`, and renders onto `layerTarget` with `autoClear = false`.
 - **QuickShape Recognition & Live Adjustment (`ShapeRecognizer.ts`, `DES-BRUSH-004`)**:
   Records decimated stroke points (max `2048`) during brush drawing. On `snapShape`, recognizes **line**, **circle/ellipse** (snapping aspect ratio `< 1.18` to a perfect circle), **triangle**, or **rectangle**, restores the active layer from `shadowTarget` via `TileHistoryManager.restoreActiveLayerFromShadow()`, and redraws the ideal shape with the active brush material. Subsequent `pointermove` events before `pointerup` adjust the snapped shape in real time (line endpoint or closed-shape scale & rotation around center) using only the latest point per buffer.
+- **Lasso Selection & Floating Move (`LassoSelectionManager.ts`, `DES-BRUSH-005`)**:
+  Draws a closed polygon selection outline (`THREE.Line` on `canvasGroup`) on the active layer (supporting empty-space selection). Dragging inside the polygon lifts the masked pixels via `OffscreenCanvas` (`ctx.clip()` + `destination-out`), backs up pre-move state to `shadowTarget`, and previews repeated drag adjustments without finalizing until switching tools or tapping outside. Pressing `Escape` or `Undo` before commit discards the move and restores `shadowTarget`; committing records a single `TileHistoryManager` Undo step.
 
 ---
 

@@ -18,6 +18,14 @@ test.describe("Help Modal and Responsive Toolbar Layout", () => {
         await expect(modal).toContainText("Keyboard Shortcuts");
         await expect(modal).toContainText("Brush tool");
         await expect(modal).toContainText("Undo");
+        const githubLink = modal.getByRole("link", {
+            name: /GitHub/i,
+        });
+        await expect(githubLink).toHaveAttribute(
+            "href",
+            "https://github.com/suna66/simple-sketch",
+        );
+        await expect(githubLink).toHaveAttribute("target", "_blank");
 
         await modal.getByText("Close", { exact: true }).click();
         await expect(modal).toBeHidden();

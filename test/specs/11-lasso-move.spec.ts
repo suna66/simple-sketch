@@ -1,0 +1,267 @@
+import { expect, test, type Page } from "@playwright/test";
+import { openSketchApp } from "../helpers/canvas";
+
+/**
+ * Counts dark stroke pixels inside a rectangular region of the page screenshot.
+ */
+async function countInkPixels(
+    page: Page,
+    clip: { x: number; y: number; width: number; height: number },
+): Promise<number> {
+    const buffer = await page.screenshot({ clip });
+    return await page.evaluate(async (pngBase64) => {
+        const binary = atob(pngBase64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+        }
+        const bitmap = await createImageBitmap(
+            new Blob([bytes], { type: "image/png" }),
+        );
+        const off = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = off.getContext("2d");
+        if (!ctx) {
+            bitmap.close();
+            return 0;
+        }
+        ctx.drawImage(bitmap, 0, 0);
+        const data = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+        bitmap.close();
+
+        let count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+            const r = data[i];
+            const g = data[i + 1];
+            const b = data[i + 2];
+            // Ignore sky-blue lasso outline (#0ea5e9) and count dark charcoal ink only
+            const isBlueOutline = b > r + 40 && b > 160;
+            if (isBlueOutline) continue;
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            if (lum < 225) {
+                count++;
+            }
+        }
+        return count;
+    }, buffer.toString("base64"));
+}
+
+/**
+ * Draws a closed rectangular lasso loop around [x1..x2, y1..y2] relative to the canvas.
+ */
+async function drawLassoBox(
+    page: Page,
+    box: { x: number; y: number },
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+): Promise<void> {
+    const corners = [
+        { x: x1, y: y1 },
+        { x: x2, y: y1 },
+        { x: x2, y: y2 },
+        { x: x1, y: y2 },
+        { x: x1, y: y1 },
+    ];
+    await page.mouse.move(box.x + corners[0].x, box.y + corners[0].y);
+    await page.mouse.down({ button: "left" });
+    for (let i = 1; i < corners.length; i++) {
+        await page.mouse.move(box.x + corners[i].x, box.y + corners[i].y, {
+            steps: 6,
+        });
+    }
+    await page.mouse.up({ button: "left" });
+    await page.waitForTimeout(120);
+}
+
+/**
+ * Drags from (sx, sy) to (ex, ey) relative to the canvas.
+ */
+async function dragCanvas(
+    page: Page,
+    box: { x: number; y: number },
+    sx: number,
+    sy: number,
+    ex: number,
+    ey: number,
+): Promise<void> {
+    await page.mouse.move(box.x + sx, box.y + sy);
+    await page.mouse.down({ button: "left" });
+    await page.mouse.move(box.x + ex, box.y + ey, { steps: 10 });
+    await page.mouse.up({ button: "left" });
+    await page.waitForTimeout(150);
+}
+
+test.describe("Lasso Selection & Move Tool", () => {
+    test("selects, allows repeated floating drags, preserves orientation, commits on tool switch, and undoes in 1 step", async ({
+        page,
+    }) => {
+        const pageErrors = await openSketchApp(page);
+
+        const sizeSlider = page.locator('input[type="range"]').first();
+        await sizeSlider.fill("14");
+        await sizeSlider.blur();
+
+        const canvas = page.locator("canvas#screen");
+        const box = (await canvas.boundingBox())!;
+
+        // Draw an asymmetric horizontal stroke in the UPPER half of [440..560, 340..460]
+        // (canvas center is y=400 on 1280x800, so upper half is y=365 and lower half is y=435)
+        await dragCanvas(page, box, 470, 365, 530, 365);
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(120);
+
+        const origUpperClip = {
+            x: box.x + 455,
+            y: box.y + 345,
+            width: 90,
+            height: 40,
+        };
+        const origLowerClip = {
+            x: box.x + 455,
+            y: box.y + 415,
+            width: 90,
+            height: 40,
+        };
+        const movedUpperClip = {
+            x: box.x + 675,
+            y: box.y + 345,
+            width: 90,
+            height: 40,
+        };
+        const movedLowerClip = {
+            x: box.x + 675,
+            y: box.y + 415,
+            width: 90,
+            height: 40,
+        };
+
+        const initUpperInk = await countInkPixels(page, origUpperClip);
+        const initLowerInk = await countInkPixels(page, origLowerClip);
+        const mirroredY = initLowerInk > initUpperInk;
+        const origActiveClip = mirroredY ? origLowerClip : origUpperClip;
+        const movedActiveClip = mirroredY ? movedLowerClip : movedUpperClip;
+        const movedEmptyClip = mirroredY ? movedUpperClip : movedLowerClip;
+
+        expect(await countInkPixels(page, origActiveClip)).toBeGreaterThan(50);
+
+        // Switch to Lasso via keyboard 'L'
+        const lassoButton = page.locator('button[title="Lasso (L)"]');
+        const gradeButton = page.locator('button[title="pencil grade"]');
+        const colorButton = page.locator('button[title="Color"]');
+        await page.keyboard.press("l");
+        await expect(lassoButton).toHaveAttribute("aria-pressed", "true");
+        await expect(gradeButton).toBeDisabled();
+        await expect(colorButton).toBeDisabled();
+        await expect(sizeSlider).toBeDisabled();
+
+        // 1. Draw lasso around [440..560, 340..460]
+        await drawLassoBox(page, box, 440, 340, 560, 460);
+
+        // 2. First drag (+120px right) and release -> remains floating/uncommitted
+        await dragCanvas(page, box, 500, 400, 620, 400);
+
+        // 3. Second drag (+100px more right, total +220px) -> confirms repeated adjustment
+        await dragCanvas(page, box, 620, 400, 720, 400);
+
+        // 4. Switch to Pencil ('B') to commit selection
+        await page.keyboard.press("b");
+        await expect(
+            page.locator('button[title="Pencil (B)"]'),
+        ).toHaveAttribute("aria-pressed", "true");
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(200);
+
+        // Original spot is empty; moved spot preserves exact same vertical half (no Y-flip)
+        expect(await countInkPixels(page, origActiveClip)).toBe(0);
+        expect(await countInkPixels(page, movedActiveClip)).toBeGreaterThan(50);
+        expect(await countInkPixels(page, movedEmptyClip)).toBe(0);
+
+        // 5. Single Undo reverts the committed move back to original position
+        const undoButton = page.locator('button[title="Undo (Ctrl+Z)"]');
+        await expect(undoButton).toBeEnabled();
+        await undoButton.click();
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(200);
+
+        expect(await countInkPixels(page, origActiveClip)).toBeGreaterThan(50);
+        expect(await countInkPixels(page, movedActiveClip)).toBe(0);
+
+        expect(pageErrors).toEqual([]);
+    });
+
+    test("cancels floating move via Escape and Undo, commits on outside tap, and allows empty selection", async ({
+        page,
+    }) => {
+        const pageErrors = await openSketchApp(page);
+
+        const sizeSlider = page.locator('input[type="range"]').first();
+        await sizeSlider.fill("14");
+        await sizeSlider.blur();
+
+        const canvas = page.locator("canvas#screen");
+        const box = (await canvas.boundingBox())!;
+
+        // Draw a stroke along canvas vertical center y=400 (invariant under backend Y orientation)
+        await dragCanvas(page, box, 480, 400, 540, 400);
+
+        const origClip = {
+            x: box.x + 465,
+            y: box.y + 380,
+            width: 90,
+            height: 40,
+        };
+        const movedClip = {
+            x: box.x + 645,
+            y: box.y + 380,
+            width: 90,
+            height: 40,
+        };
+
+        // Select Lasso via button click
+        const lassoButton = page.locator('button[title="Lasso (L)"]');
+        await lassoButton.click();
+        await expect(lassoButton).toHaveAttribute("aria-pressed", "true");
+
+        // 1. Move then cancel with Escape -> restores original position
+        await drawLassoBox(page, box, 450, 360, 570, 440);
+        await dragCanvas(page, box, 510, 400, 690, 400);
+        await page.keyboard.press("Escape");
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(200);
+
+        expect(await countInkPixels(page, origClip)).toBeGreaterThan(50);
+        expect(await countInkPixels(page, movedClip)).toBe(0);
+
+        // 2. Move then cancel with Undo button while floating -> cancels move without undoing stroke
+        await drawLassoBox(page, box, 450, 360, 570, 440);
+        await dragCanvas(page, box, 510, 400, 690, 400);
+        const undoButton = page.locator('button[title="Undo (Ctrl+Z)"]');
+        await expect(undoButton).toBeEnabled();
+        await undoButton.click();
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(200);
+
+        expect(await countInkPixels(page, origClip)).toBeGreaterThan(50);
+        expect(await countInkPixels(page, movedClip)).toBe(0);
+
+        // 3. Move then tap outside polygon to commit
+        await drawLassoBox(page, box, 450, 360, 570, 440);
+        await dragCanvas(page, box, 510, 400, 690, 400);
+        // Tap well outside the moved polygon [630..750, 360..440]
+        await page.mouse.click(box.x + 500, box.y + 540);
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(200);
+
+        expect(await countInkPixels(page, origClip)).toBe(0);
+        expect(await countInkPixels(page, movedClip)).toBeGreaterThan(50);
+
+        // 4. Empty transparent area can be selected and dragged without error
+        await drawLassoBox(page, box, 450, 500, 550, 580);
+        await dragCanvas(page, box, 500, 540, 620, 540);
+        await page.keyboard.press("b");
+        await page.waitForTimeout(150);
+
+        expect(pageErrors).toEqual([]);
+    });
+});

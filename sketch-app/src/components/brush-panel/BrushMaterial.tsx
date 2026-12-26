@@ -3,6 +3,7 @@ import type { PluginSummary, ToolType } from "../../worker/brush.worker";
 import { PENCIL_GRADE_LIST } from "../../worker/brush/types";
 import { FaPencil } from "react-icons/fa6";
 import { BsEraserFill } from "react-icons/bs";
+import { LuLasso } from "react-icons/lu";
 import { useDropdown } from "../../hooks/useDropdown";
 
 const SKETCH_PRESET_COLORS = [
@@ -73,10 +74,10 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
     };
 
     /**
-     * Handles clicking a category tool button: switches category if inactive,
+     * Handles clicking a plugin tool button: switches category if inactive,
      * or toggles the plugin selection popover if already active.
      */
-    const handleCategoryClick = (category: ToolType): void => {
+    const handleCategoryClick = (category: "brush" | "eraser"): void => {
         colorDropdown.close();
         if (prop.activeTool !== category) {
             brushDropdown.close();
@@ -90,6 +91,18 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
         } else {
             brushDropdown.close();
             eraserDropdown.toggle();
+        }
+    };
+
+    /**
+     * Switches to the lasso selection tool and closes any open popovers.
+     */
+    const handleLassoClick = (): void => {
+        brushDropdown.close();
+        eraserDropdown.close();
+        colorDropdown.close();
+        if (prop.activeTool !== "lasso") {
+            prop.onToolChange("lasso");
         }
     };
 
@@ -110,7 +123,7 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
      * Renders a popover listing available plugins for the given tool category.
      */
     const renderPopover = (
-        category: ToolType,
+        category: "brush" | "eraser",
         items: readonly PluginSummary[],
         activeCategoryPluginId: string,
         close: () => void,
@@ -155,11 +168,11 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
     );
 
     return (
-        <div className="flex pt-1.5 pb-1.5 flex-col items-center justify-center">
+        <div className="flex pt-1 pb-1 flex-col items-center justify-center">
             <div className="relative" ref={brushDropdown.containerRef}>
                 <button
                     type="button"
-                    className={`btn btn-circle h-10 w-10 min-h-0 ${
+                    className={`btn btn-circle h-8 w-8 min-h-0 ${
                         prop.activeTool === "brush"
                             ? "bg-sky-600 hover:bg-sky-500 text-white border-sky-400"
                             : ""
@@ -168,7 +181,7 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                     title="Pencil (B)"
                     aria-pressed={prop.activeTool === "brush"}
                 >
-                    <FaPencil size={18} />
+                    <FaPencil size={15} />
                 </button>
                 {brushDropdown.isOpen &&
                     renderPopover(
@@ -179,12 +192,12 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                     )}
             </div>
 
-            <div className="flex pb-1.5"></div>
+            <div className="flex pb-1"></div>
 
             <div className="relative" ref={eraserDropdown.containerRef}>
                 <button
                     type="button"
-                    className={`btn btn-circle h-10 w-10 min-h-0 ${
+                    className={`btn btn-circle h-8 w-8 min-h-0 ${
                         prop.activeTool === "eraser"
                             ? "bg-sky-600 hover:bg-sky-500 text-white border-sky-400"
                             : ""
@@ -193,7 +206,7 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                     title="Eraser (E)"
                     aria-pressed={prop.activeTool === "eraser"}
                 >
-                    <BsEraserFill size={18} />
+                    <BsEraserFill size={15} />
                 </button>
                 {eraserDropdown.isOpen &&
                     renderPopover(
@@ -204,21 +217,37 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                     )}
             </div>
 
-            <div className="flex pb-1.5"></div>
+            <div className="flex pb-1"></div>
 
             <button
                 type="button"
-                className="btn btn-circle h-10 w-10 min-h-0"
+                className={`btn btn-circle h-8 w-8 min-h-0 ${
+                    prop.activeTool === "lasso"
+                        ? "bg-sky-600 hover:bg-sky-500 text-white border-sky-400"
+                        : ""
+                }`}
+                onClick={handleLassoClick}
+                title="Lasso (L)"
+                aria-pressed={prop.activeTool === "lasso"}
+            >
+                <LuLasso size={16} />
+            </button>
+
+            <div className="flex pb-1"></div>
+
+            <button
+                type="button"
+                className="btn btn-circle h-8 w-8 min-h-0 text-xs"
                 onClick={handleGradeChange}
                 title="pencil grade"
                 disabled={!isGradeSupported}
             >
                 {PENCIL_GRADE_LIST[prop.gradeIndex] ?? "HB"}
             </button>
-            <div className="flex pb-1.5"></div>
+            <div className="flex pb-1"></div>
 
             <div
-                className="relative flex pt-2.5 pb-2 items-center gap-2 border-t border-white/15"
+                className="relative flex pt-1.5 pb-1 items-center gap-2 border-t border-white/15"
                 ref={colorDropdown.containerRef}
             >
                 <button
@@ -229,7 +258,7 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                     aria-haspopup="dialog"
                     aria-expanded={colorDropdown.isOpen && isColorEnabled}
                     disabled={!isColorEnabled}
-                    className="w-8 h-8 rounded-full border border-white/40 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="w-7 h-7 rounded-full border border-white/40 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     style={{ backgroundColor: prop.color }}
                     data-color={prop.color}
                 />

@@ -1,6 +1,6 @@
 import type { PluginImportResult, PluginSummary } from "../plugins/types";
 
-export const TOOL_TYPES = ["brush", "eraser"] as const;
+export const TOOL_TYPES = ["brush", "eraser", "lasso"] as const;
 export type ToolType = (typeof TOOL_TYPES)[number];
 export type PaperType = "plain" | "ruled" | "grid";
 export type { PluginImportResult, PluginSummary };
@@ -65,6 +65,8 @@ export type WorkerInMessage =
     | { type: "redo" }
     | { type: "cancelStroke" }
     | { type: "snapShape" }
+    | { type: "commitSelection" }
+    | { type: "cancelSelection" }
     | { type: "clear" }
     | { type: "saveNow" }
     | { type: "newProject" }
