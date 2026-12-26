@@ -44,6 +44,8 @@ Rendering inside the Web Worker is orchestrated by `BrushEngine`, `StrokeQueue`,
   - Automatically flushes mid-stroke if the queue reaches `8192` stamps.
 - **GPU Batch Upload (`flushToLayer`)** (`sketch-app/src/worker/brush/StrokeQueue.ts`)
   Builds an anisotropic 2D rotation-scale matrix (`matrix[0] = cos(rot) * sizeX`, `matrix[1] = sin(rot) * sizeX`, `matrix[4] = -sin(rot) * sizeY`, `matrix[5] = cos(rot) * sizeY`), marks dirty ranges via `addUpdateRange` on `stampMesh.instanceMatrix` and `aPressure`, and renders onto `layerTarget` with `autoClear = false`.
+- **QuickShape Recognition & Live Adjustment (`ShapeRecognizer.ts`, `DES-BRUSH-004`)**:
+  Records decimated stroke points (max `2048`) during brush drawing. On `snapShape`, recognizes **line**, **circle/ellipse** (snapping aspect ratio `< 1.18` to a perfect circle), **triangle**, or **rectangle**, restores the active layer from `shadowTarget` via `TileHistoryManager.restoreActiveLayerFromShadow()`, and redraws the ideal shape with the active brush material. Subsequent `pointermove` events before `pointerup` adjust the snapped shape in real time (line endpoint or closed-shape scale & rotation around center) using only the latest point per buffer.
 
 ---
 

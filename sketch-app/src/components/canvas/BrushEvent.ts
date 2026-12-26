@@ -29,6 +29,37 @@ export default class BrushEvent {
     private _isThreeFingerMoved = false;
     private static readonly TAP_MOVE_THRESHOLD = 15;
 
+    private _holdTimer: ReturnType<typeof setTimeout> | null = null;
+    private _holdAnchor: Point = { x: 0, y: 0 };
+    private _isShapeSnapped = false;
+    private static readonly HOLD_DELAY_MS = 500;
+    private static readonly HOLD_MOVE_TOLERANCE_PX = 6;
+
+    /**
+     * Cancels any active QuickShape hold timer.
+     */
+    private clearHoldTimer(): void {
+        if (this._holdTimer !== null) {
+            clearTimeout(this._holdTimer);
+            this._holdTimer = null;
+        }
+    }
+
+    /**
+     * Resets the QuickShape stationary hold timer anchored at (clientX, clientY).
+     */
+    private scheduleHoldTimer(clientX: number, clientY: number): void {
+        this.clearHoldTimer();
+        this._holdAnchor = { x: clientX, y: clientY };
+        this._holdTimer = setTimeout(() => {
+            this._holdTimer = null;
+            if (this._mode === "draw" && !this._isShapeSnapped) {
+                this._isShapeSnapped = true;
+                this._sender({ type: "snapShape" });
+            }
+        }, BrushEvent.HOLD_DELAY_MS);
+    }
+
     /**
      * Creates a BrushEvent controller bound to the canvas, cursor overlay, and worker sender.
      */
@@ -113,6 +144,8 @@ export default class BrushEvent {
         const count = this._activePointers.size;
 
         if (count === 3) {
+            this.clearHoldTimer();
+            this._isShapeSnapped = false;
             this._mode = "three-finger";
             this._isMultiTouchLocked = true;
             this._isThreeFingerMoved = false;
@@ -121,6 +154,8 @@ export default class BrushEvent {
         }
 
         if (count === 2) {
+            this.clearHoldTimer();
+            this._isShapeSnapped = false;
             if (this._mode === "draw") {
                 this._sender({ type: "cancelStroke" });
                 this._activePointerId = 0;
@@ -153,7 +188,9 @@ export default class BrushEvent {
                 this._mode = "draw";
                 this._activePointerId = e.pointerId;
                 this._activePointerType = e.pointerType;
+                this._isShapeSnapped = false;
                 this.sendEvents(e, 0);
+                this.scheduleHoldTimer(e.clientX, e.clientY);
             }
         }
     };
@@ -266,6 +303,15 @@ export default class BrushEvent {
         }
 
         if (this._mode === "draw" && this._activePointerId === e.pointerId) {
+            if (
+                !this._isShapeSnapped &&
+                Math.hypot(
+                    e.clientX - this._holdAnchor.x,
+                    e.clientY - this._holdAnchor.y,
+                ) > BrushEvent.HOLD_MOVE_TOLERANCE_PX
+            ) {
+                this.scheduleHoldTimer(e.clientX, e.clientY);
+            }
             this.sendEvents(e, 1);
         }
     };
@@ -296,6 +342,8 @@ export default class BrushEvent {
         }
 
         if (this._mode === "draw" && this._activePointerId === e.pointerId) {
+            this.clearHoldTimer();
+            this._isShapeSnapped = false;
             this._activePointerId = 0;
             this._activePointerType = "";
             this._mode = "none";
@@ -345,6 +393,7 @@ export default class BrushEvent {
      * Removes all pointer and wheel event listeners from the canvas element.
      */
     public dispose() {
+        this.clearHoldTimer();
         this._canvas.removeEventListener("pointerdown", this.onPointerDown);
         this._canvas.removeEventListener("pointermove", this.onPointerMove);
         this._canvas.removeEventListener("pointerup", this.onPointerUp);

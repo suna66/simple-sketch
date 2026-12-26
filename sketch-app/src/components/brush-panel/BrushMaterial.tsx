@@ -1,5 +1,4 @@
-import type { CSSProperties } from "react";
-import Sketch from "@uiw/react-color-sketch";
+import { SketchPicker, type ColorResult } from "react-color";
 import type { PluginSummary, ToolType } from "../../worker/brush.worker";
 import { PENCIL_GRADE_LIST } from "../../worker/brush/types";
 import { FaPencil } from "react-icons/fa6";
@@ -23,16 +22,16 @@ const SKETCH_PRESET_COLORS = [
     "#4f46e5",
 ];
 
-const DARK_SKETCH_STYLE = {
-    "--sketch-background": "#171717",
-    "--sketch-box-shadow":
-        "0 0 0 1px rgba(255, 255, 255, 0.15), 0 10px 24px rgba(0, 0, 0, 0.55)",
-    "--sketch-swatch-box-shadow": "inset 0 0 0 1px rgba(255, 255, 255, 0.2)",
-    "--sketch-swatch-border-top": "1px solid rgba(255, 255, 255, 0.12)",
-    "--editable-input-label-color": "#a3a3a3",
-    "--editable-input-color": "#f5f5f5",
-    "--editable-input-box-shadow": "inset 0 0 0 1px rgba(255, 255, 255, 0.2)",
-} as CSSProperties;
+const DARK_SKETCH_STYLES = {
+    default: {
+        picker: {
+            background: "#171717",
+            boxShadow:
+                "0 0 0 1px rgba(255, 255, 255, 0.15), 0 10px 24px rgba(0, 0, 0, 0.55)",
+            borderRadius: "6px",
+        },
+    },
+};
 
 export interface BrushMaterialProps {
     activeTool: ToolType;
@@ -239,14 +238,14 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                     <div
                         role="dialog"
                         aria-label="Color Picker"
-                        className={`absolute bottom-0 ${popoverSideClass} z-20 max-h-[85dvh] overflow-y-auto rounded [&_input]:bg-neutral-800! [&_input]:text-neutral-100! [&_input]:border-white/20!`}
+                        className={`absolute bottom-0 ${popoverSideClass} z-20 max-h-[85dvh] overflow-y-auto rounded [&_input]:bg-neutral-800! [&_input]:text-neutral-100! [&_input]:shadow-none! [&_input]:border! [&_input]:border-white/20! [&_label]:text-neutral-400!`}
                     >
-                        <Sketch
+                        <SketchPicker
                             color={prop.color}
                             disableAlpha
                             presetColors={SKETCH_PRESET_COLORS}
-                            style={DARK_SKETCH_STYLE}
-                            onChange={(result) => {
+                            styles={DARK_SKETCH_STYLES}
+                            onChange={(result: ColorResult) => {
                                 if (/^#[0-9a-fA-F]{6}$/.test(result.hex)) {
                                     prop.onColorChange(
                                         result.hex.toLowerCase(),

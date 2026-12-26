@@ -15,6 +15,7 @@ To prevent blocking the UI thread and keep drawing latency low, the entire Three
     - Built-in Pencil (`000000`) and Eraser (`999999`, alpha-subtraction blending) packaged in `plugins/` and copied to `sketch-app/public/plugins/` (`dist/assets/plugin/` on build, with offline fallback), plus external `.zip` brush/eraser plugin import persisted in OPFS (Safari/iOS compatible, lazy stamp loading)
     - High-frequency pointer input via `PointerEvent` (`getCoalescedEvents()`), capturing coordinates, `pressure` (fixed to `1.0` for touch), `tiltX`, and `tiltY` into a transferable `Float32Array`
     - Touch gestures & palm rejection (`BrushEvent`): 2-finger pinch zoom/pan/rotate (canceling any in-progress stroke via `cancelStroke`), 3-finger tap Undo, and ignoring touch input while drawing with a stylus
+    - QuickShape hold-to-snap (`ShapeRecognizer`): hold stationary for `500ms` at the end of a brush stroke to snap into a clean line, circle/ellipse, triangle, or rectangle, then drag before lifting to adjust endpoint/scale/rotation (single-step Undo via `shadowTarget`)
     - Batched stroke stamp rendering with `InstancedMesh`, incrementally baked into the active layer `RenderTarget`
     - Left/right dockable floating brush panel (`BrushCtrl`) with separate Brush/Eraser buttons (scrollable popovers for plugin selection), pencil grade selector, color picker, vertical size slider (`1–100px`; `1–200px` via `[` / `]`), Undo / Redo, and Clear Canvas buttons
 - **Multi-Layer Support**

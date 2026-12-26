@@ -84,6 +84,9 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
         case "cancelStroke":
             engine.cancelStroke();
             break;
+        case "snapShape":
+            engine.snapShape();
+            break;
         case "clear":
             engine.clearLayer();
             break;

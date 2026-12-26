@@ -15,6 +15,7 @@ The main-thread React components consist of the canvas host (`ThreeView`), the c
    - **Stylus Palm Rejection**: Ignores `"touch"` pointerdown while actively drawing with a `"pen"` pointer.
    - **2-Finger Gesture**: Transitions to `"gesture"` mode for simultaneous pan, pinch zoom, and rotation; if a stroke was in progress, immediately posts `{ type: "cancelStroke" }` so the Worker reverts the partial stroke without polluting Undo history.
    - **3-Finger Tap Undo**: Posts `{ type: "undo" }` when a 3-finger tap lifts within `15px` movement threshold.
+   - **QuickShape Hold Detection (`DES-INPUT-003`)**: Starts a `500ms` stationary timer (`6px` tolerance) while drawing and posts `{ type: "snapShape" }` when held; clears the timer immediately on `pointerup`, `pointercancel`, or 2-finger gesture transition.
    - On `pointermove` (`phase = 1`), collects coalesced samples via `e.getCoalescedEvents()`, packs 6 floats per event into a `Float32Array` (fixing pressure to `1.0` for `"touch"`), and transfers its `ArrayBuffer`.
 3. **Global Keyboard Shortcuts (`useKeyboardShortcuts`)** (`sketch-app/src/hooks/useKeyboardShortcuts.ts`)
    Handles `Space` panning, `Ctrl/Cmd+Z/Y`, `[` / `]`, `B`/`E`/`H`/`R`/`0`/`+`/`-`, ignoring events when focus is inside `INPUT` or `TEXTAREA` elements.

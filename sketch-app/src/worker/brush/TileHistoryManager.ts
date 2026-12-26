@@ -334,6 +334,30 @@ export class TileHistoryManager {
     }
 
     /**
+     * Restores activeLayerTarget from shadowTarget and resets dirty bounds while
+     * keeping the stroke active for QuickShape redraw and live drag adjustments.
+     */
+    public async restoreActiveLayerFromShadow(
+        activeLayerTarget: THREE.RenderTarget,
+    ): Promise<boolean> {
+        this.assertNotDisposed();
+
+        if (!this.strokeActive) {
+            return false;
+        }
+
+        await this.strokeReady;
+
+        if (this.disposed || !this.strokeActive) {
+            return false;
+        }
+
+        this.currentBounds = createEmptyBounds();
+        this.copyFullTarget(this.shadowTarget, activeLayerTarget);
+        return true;
+    }
+
+    /**
      * Finalizes the active stroke and enqueues diff-based tile patch generation.
      * All queued stamps must be flushed before calling this method.
      */
@@ -741,7 +765,9 @@ export class TileHistoryManager {
 
                 const offsetX = tileX - beforeRegion.x;
 
-                const offsetY = tileY - beforeRegion.y;
+                const offsetY = this.isWebGLBackend
+                    ? beforeRegion.height - (tileY - beforeRegion.y + tileHeight)
+                    : tileY - beforeRegion.y;
 
                 const beforeRaw = extractRgbaRegion(
                     beforeRegion.pixels,
