@@ -104,8 +104,17 @@ test.describe("Brush Controls (Tool, Grade, Color, Size, Panel Dock)", () => {
         await page.keyboard.press("ControlOrMeta+a");
         await page.keyboard.type("cc3322");
         await expect(colorButton).toHaveAttribute("data-color", "#cc3322");
+        await expect(colorButton).toHaveAttribute("data-alpha", "1.00");
+
+        // Alpha input (last input in SketchPicker: A 0-100) updates brush opacity.
+        const alphaInput = pickerDialog.locator("input").last();
+        await alphaInput.click();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type("45");
+        await expect(colorButton).toHaveAttribute("data-alpha", "0.45");
 
         // Invalid hex input does not overwrite the active color.
+        await hexInput.click();
         await page.keyboard.press("ControlOrMeta+a");
         await page.keyboard.type("zz");
         await expect(colorButton).toHaveAttribute("data-color", "#cc3322");

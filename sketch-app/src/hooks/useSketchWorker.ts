@@ -26,6 +26,7 @@ export interface SketchWorkerCallbacks {
         activeBrushPluginId: string,
         activeEraserPluginId: string,
         activePluginId: string,
+        pluginSizes: Record<string, number>,
     ) => void;
     onPluginImportResult: (result: PluginImportResult) => void;
 }
@@ -168,6 +169,7 @@ export function useSketchWorker({
                         msg.activeBrushPluginId,
                         msg.activeEraserPluginId,
                         msg.activePluginId,
+                        msg.pluginSizes,
                     );
                     break;
                 case "pluginImportResult":

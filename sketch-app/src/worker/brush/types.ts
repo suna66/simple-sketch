@@ -50,8 +50,8 @@ export type WorkerInMessage =
     | { type: "resize"; width: number; height: number }
     | { type: "pointer"; data: Float32Array }
     | { type: "setTool"; tool: ToolType }
-    | { type: "setColor"; color: number }
-    | { type: "setSize"; size: number; tool?: ToolType }
+    | { type: "setColor"; color: number; alpha?: number }
+    | { type: "setSize"; size: number; tool?: ToolType; pluginId?: string }
     | { type: "setGrade"; grade: number }
     | { type: "setPaperType"; paperType: PaperType }
     | { type: "zoomAt"; factor: number; screenX: number; screenY: number }
@@ -87,6 +87,7 @@ export type WorkerInMessage =
 
 export interface RestoredAppState {
     brushColor: number;
+    brushAlpha: number;
     brushSize: number;
     eraserSize: number;
     paperType: PaperType;
@@ -119,6 +120,7 @@ export type WorkerOutMessage =
           activeBrushPluginId: string;
           activeEraserPluginId: string;
           activePluginId: string;
+          pluginSizes: Record<string, number>;
       }
     | { type: "pluginImportResult"; result: PluginImportResult };
 

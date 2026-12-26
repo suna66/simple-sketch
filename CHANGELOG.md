@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- 2026-12-26: Sync per-plugin brush sizes between Worker and UI slider/cursor when switching brushes (sketch-app, test/specs/08-brush-plugins.spec.ts)
+- 2026-12-26: Fix quadratic stamp spacing gap on large spacing-configured brushes by unifying pixel-distance spacing in Material and StrokeQueue (sketch-app/src/worker)
+- 2026-12-26: Enable alpha (opacity) selection in SketchPicker with brush shader uniform and OPFS persistence (sketch-app, test/specs/02-brush-controls.spec.ts)
 - 2026-12-26: Compact top toolbar buttons/icons and LayerPanel button to match BrushCtrl side panel sizing (sketch-app/src/components)
 - 2026-12-26: Add GitHub repository link to Help modal footer (sketch-app/src/components/toolbar/Help.tsx, test/specs/05-responsive-and-help.spec.ts)
 - 2026-12-26: Add freehand Lasso selection & floating move tool (`L`/`Esc`), compact BrushCtrl panel, fix WebGL2 shadowTarget Y-flip in TileHistoryManager, update design docs, and add E2E tests [CHG-0004] (sketch-app, test/specs/11-lasso-move.spec.ts, docs/design, README.md)

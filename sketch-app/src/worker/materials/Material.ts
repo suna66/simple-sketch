@@ -20,16 +20,22 @@ export interface MaterialStamp {
 export default abstract class Material {
     protected _material!: THREE.Material;
     protected _colorUniform: THREE.UniformNode<"color", THREE.Color>;
+    protected _alphaUniform: THREE.UniformNode<"float", number>;
     private _textures: THREE.Texture[];
     private _toolSize: number = 0;
     protected _grade: PencilGrade = "HB";
 
     /**
-     * Initializes the material with an initial hex color.
+     * Initializes the material with an initial hex color and alpha.
      */
-    constructor(initialColor = 0x222226, deferCreate = false) {
+    constructor(
+        initialColor = 0x222226,
+        deferCreate = false,
+        initialAlpha = 1.0,
+    ) {
         this._textures = [];
         this._colorUniform = uniform(new THREE.Color(initialColor));
+        this._alphaUniform = uniform(Math.min(1, Math.max(0, initialAlpha)));
         if (!deferCreate) {
             this._material = this.createMaterial();
         }
@@ -65,6 +71,22 @@ export default abstract class Material {
     }
 
     /**
+     * Returns the alpha uniform node bound to the shader.
+     */
+    public get alphaUniform(): THREE.UniformNode<"float", number> {
+        return this._alphaUniform;
+    }
+
+    /**
+     * Updates the brush alpha uniform, clamped between 0 and 1.
+     */
+    public set alphaUniform(value: number) {
+        if (this._alphaUniform) {
+            this._alphaUniform.value = Math.min(1, Math.max(0, value));
+        }
+    }
+
+    /**
      * Sets the base tool size, clamped between MIN_TOOL_SIZE and MAX_TOOL_SIZE.
      */
     public set toolSize(value: number) {
@@ -84,6 +106,14 @@ export default abstract class Material {
      */
     public set grade(pencilGrade: PencilGrade) {
         this._grade = pencilGrade;
+    }
+
+    /**
+     * Returns the desired pixel spacing between consecutive stamps for the given pressure.
+     */
+    public getStampSpacing(pressure: number): number {
+        const avgSize = this._toolSize * (0.3 + pressure * 0.7);
+        return Math.max(0.8, avgSize * 0.18);
     }
 
     /**

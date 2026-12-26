@@ -52,6 +52,7 @@ export default function ThreeView() {
     const [activeTool, setActiveTool] = useState<ToolType>("brush");
     const [paperType, setPaperType] = useState<PaperType>("plain");
     const [brushColor, setBrushColor] = useState<string>("#222226");
+    const [brushAlpha, setBrushAlpha] = useState<number>(1.0);
     const [pencilGradeIndex, setPencilGradeIndex] = useState<number>(0);
     const [currentProjectId, setCurrentProjectId] = useState<string>("");
     const [projects, setProjects] = useState<ProjectSummary[]>([]);
@@ -62,11 +63,9 @@ export default function ThreeView() {
         panX: 0.0,
         panY: 0.0,
     });
-    const [toolSizes, setToolSizes] = useState<
-        Record<"brush" | "eraser", number>
-    >({
-        brush: 4,
-        eraser: 24,
+    const [pluginSizes, setPluginSizes] = useState<Record<string, number>>({
+        [BUILTIN_BRUSH_PLUGIN_ID]: 4,
+        [BUILTIN_ERASER_PLUGIN_ID]: 24,
     });
     const [plugins, setPlugins] = useState<PluginSummary[]>([
         {
@@ -118,13 +117,14 @@ export default function ThreeView() {
     ): void => {
         setCurrentProjectId(projectId);
         setBrushColor(hexNumberToCss(state.brushColor));
+        setBrushAlpha(state.brushAlpha ?? 1.0);
         setPaperType(state.paperType);
         const gradeIdx = PENCIL_GRADE_LIST.indexOf(state.pencilGrade);
         setPencilGradeIndex(gradeIdx >= 0 ? gradeIdx : 0);
-        setToolSizes((prev) => ({
+        setPluginSizes((prev) => ({
             ...prev,
-            brush: Math.round(state.brushSize),
-            eraser: Math.round(state.eraserSize),
+            [BUILTIN_BRUSH_PLUGIN_ID]: Math.round(state.brushSize),
+            [BUILTIN_ERASER_PLUGIN_ID]: Math.round(state.eraserSize),
         }));
     };
 
@@ -152,11 +152,24 @@ export default function ThreeView() {
                 nextBrushId,
                 nextEraserId,
                 nextActiveId,
+                nextPluginSizes,
             ) => {
                 setPlugins(nextPlugins);
                 setActiveBrushPluginId(nextBrushId);
                 setActiveEraserPluginId(nextEraserId);
                 setActivePluginId(nextActiveId);
+                setPluginSizes((prev) => {
+                    const next: Record<string, number> = {};
+                    for (const plugin of nextPlugins) {
+                        const existing = prev[plugin.id];
+                        next[plugin.id] =
+                            existing !== undefined
+                                ? existing
+                                : (nextPluginSizes[plugin.id] ??
+                                  Math.round(plugin.defaultSize));
+                    }
+                    return next;
+                });
                 const activeMeta = nextPlugins.find(
                     (p) => p.id === nextActiveId,
                 );
@@ -166,12 +179,33 @@ export default function ThreeView() {
                     );
                 }
             },
-            onPluginImportResult: setPluginImportResult,
+            onPluginImportResult: (result) => {
+                setPluginImportResult(result);
+                if (result.ok && result.pluginId) {
+                    const importedId = result.pluginId;
+                    setPluginSizes((prev) => {
+                        if (!(importedId in prev)) return prev;
+                        const next = { ...prev };
+                        delete next[importedId];
+                        return next;
+                    });
+                }
+            },
         },
     });
 
     /**
-     * Clamps and updates the size for the specified tool, notifying the worker.
+     * Resolves the current UI size for the specified plugin ID.
+     */
+    const getPluginSize = (pluginId: string): number => {
+        const saved = pluginSizes[pluginId];
+        if (saved !== undefined) return saved;
+        const meta = plugins.find((p) => p.id === pluginId);
+        return meta ? Math.round(meta.defaultSize) : 4;
+    };
+
+    /**
+     * Clamps and updates the size for the active plugin of the specified tool, notifying the worker.
      */
     const updateToolSize = (
         nextSize: number,
@@ -179,11 +213,16 @@ export default function ThreeView() {
     ): void => {
         if (targetTool === "lasso") return;
         const clamped = Math.min(200, Math.max(1, Math.round(nextSize)));
-        setToolSizes((prev) => ({ ...prev, [targetTool]: clamped }));
+        const targetPluginId =
+            targetTool === "eraser"
+                ? activeEraserPluginId
+                : activeBrushPluginId;
+        setPluginSizes((prev) => ({ ...prev, [targetPluginId]: clamped }));
         postMessage({
             type: "setSize",
             size: clamped,
             tool: targetTool,
+            pluginId: targetPluginId,
         });
     };
 
@@ -236,21 +275,27 @@ export default function ThreeView() {
     };
 
     /**
-     * Updates the brush color in the worker and switches the active tool back to brush.
+     * Updates the brush color and alpha in the worker and switches the active tool back to brush.
      */
-    const handleColorChange = (hexNumber: number): void => {
+    const handleColorChange = (hexNumber: number, alpha: number): void => {
+        const clampedAlpha = Math.min(1, Math.max(0, alpha));
         setBrushColor(hexNumberToCss(hexNumber));
-        postMessage({ type: "setColor", color: hexNumber });
+        setBrushAlpha(clampedAlpha);
+        postMessage({
+            type: "setColor",
+            color: hexNumber,
+            alpha: clampedAlpha,
+        });
         selectTool("brush");
     };
 
     /**
-     * Validates a 6-digit hex color string and applies it to the brush.
+     * Validates a 6-digit hex color string and alpha, then applies them to the brush.
      */
-    const handleColorInput = (hex: string): void => {
+    const handleColorInput = (hex: string, alpha: number): void => {
         if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return;
         const hexNumber = Number.parseInt(hex.slice(1), 16);
-        handleColorChange(hexNumber);
+        handleColorChange(hexNumber, alpha);
     };
 
     /**
@@ -298,8 +343,9 @@ export default function ThreeView() {
         postMessage({ type: "resetView" });
     };
 
-    const activeToolSize =
-        activeTool === "eraser" ? toolSizes.eraser : toolSizes.brush;
+    const activeSizePluginId =
+        activeTool === "eraser" ? activeEraserPluginId : activeBrushPluginId;
+    const activeToolSize = getPluginSize(activeSizePluginId);
 
     useKeyboardShortcuts({
         onSpaceChange: setSpacePressed,
@@ -389,6 +435,7 @@ export default function ThreeView() {
                 activeEraserPluginId={activeEraserPluginId}
                 activePluginId={activePluginId}
                 color={brushColor}
+                alpha={brushAlpha}
                 gradeIndex={pencilGradeIndex}
                 onToolChange={selectTool}
                 onSelectPlugin={handleSelectPlugin}

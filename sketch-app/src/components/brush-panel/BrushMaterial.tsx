@@ -41,12 +41,29 @@ export interface BrushMaterialProps {
     activeEraserPluginId: string;
     activePluginId: string;
     color: string;
+    alpha: number;
     gradeIndex: number;
     panelPosition?: "left" | "right";
     onToolChange: (tool: ToolType) => void;
     onSelectPlugin: (pluginId: string) => void;
-    onColorChange: (hex: string) => void;
+    onColorChange: (hex: string, alpha: number) => void;
     onGradeChange?: (idx: number) => void;
+}
+
+/**
+ * Converts a 6-digit CSS hex string and alpha [0, 1] into an RGBA object for SketchPicker.
+ */
+function hexAndAlphaToRgba(
+    hex: string,
+    alpha: number,
+): { r: number; g: number; b: number; a: number } {
+    const clean = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : "#222226";
+    return {
+        r: Number.parseInt(clean.slice(1, 3), 16),
+        g: Number.parseInt(clean.slice(3, 5), 16),
+        b: Number.parseInt(clean.slice(5, 7), 16),
+        a: Math.min(1, Math.max(0, alpha)),
+    };
 }
 
 /**
@@ -258,10 +275,23 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                     aria-haspopup="dialog"
                     aria-expanded={colorDropdown.isOpen && isColorEnabled}
                     disabled={!isColorEnabled}
-                    className="w-7 h-7 rounded-full border border-white/40 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    style={{ backgroundColor: prop.color }}
+                    className="w-7 h-7 rounded-full border border-white/40 overflow-hidden cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{
+                        backgroundImage:
+                            "repeating-conic-gradient(#525252 0% 25%, #262626 0% 50%)",
+                        backgroundSize: "8px 8px",
+                    }}
                     data-color={prop.color}
-                />
+                    data-alpha={prop.alpha.toFixed(2)}
+                >
+                    <span
+                        className="block w-full h-full"
+                        style={{
+                            backgroundColor: prop.color,
+                            opacity: prop.alpha,
+                        }}
+                    />
+                </button>
 
                 {colorDropdown.isOpen && isColorEnabled && (
                     <div
@@ -270,14 +300,22 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                         className={`absolute bottom-0 ${popoverSideClass} z-20 max-h-[85dvh] overflow-y-auto rounded [&_input]:bg-neutral-800! [&_input]:text-neutral-100! [&_input]:shadow-none! [&_input]:border! [&_input]:border-white/20! [&_label]:text-neutral-400!`}
                     >
                         <SketchPicker
-                            color={prop.color}
-                            disableAlpha
+                            color={hexAndAlphaToRgba(prop.color, prop.alpha)}
                             presetColors={SKETCH_PRESET_COLORS}
                             styles={DARK_SKETCH_STYLES}
                             onChange={(result: ColorResult) => {
                                 if (/^#[0-9a-fA-F]{6}$/.test(result.hex)) {
+                                    const nextAlpha =
+                                        typeof result.rgb.a === "number" &&
+                                        Number.isFinite(result.rgb.a)
+                                            ? Math.min(
+                                                  1,
+                                                  Math.max(0, result.rgb.a),
+                                              )
+                                            : prop.alpha;
                                     prop.onColorChange(
                                         result.hex.toLowerCase(),
+                                        nextAlpha,
                                     );
                                 }
                             }}

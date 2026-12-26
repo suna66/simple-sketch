@@ -28,6 +28,8 @@ export class StrokeQueue {
 
     private isDrawing = false;
     private lastPoint: PointerPoint | null = null;
+    private distanceSinceLastStamp = 0;
+    private hasEmittedStrokeStamp = false;
     private _tileHistoryManager: TileHistoryManager | null = null;
     private rawPoints: PointerPoint[] = [];
     private snappedShape: RecognizedShape | null = null;
@@ -85,6 +87,8 @@ export class StrokeQueue {
         this.queuedCount = 0;
         this.isDrawing = false;
         this.lastPoint = null;
+        this.distanceSinceLastStamp = 0;
+        this.hasEmittedStrokeStamp = false;
         this.resetShapeState();
     }
 
@@ -120,6 +124,8 @@ export class StrokeQueue {
         flushCurrentStamps: () => Promise<void>,
     ): Promise<void> {
         if (!this.snapTemplate) return;
+        this.distanceSinceLastStamp = 0;
+        this.hasEmittedStrokeStamp = false;
         const pts = generateShapePoints(shape, this.snapTemplate);
         for (let i = 1; i < pts.length; i++) {
             await this.enqueueSegment(pts[i - 1], pts[i], flushCurrentStamps);
@@ -233,6 +239,8 @@ export class StrokeQueue {
                 }
                 this.resetShapeState();
                 this.isDrawing = true;
+                this.distanceSinceLastStamp = 0;
+                this.hasEmittedStrokeStamp = false;
                 this.lastPoint = { x, y, pressure, tiltX, tiltY };
                 this.recordRawPoint(this.lastPoint);
                 this._tileHistoryManager?.beginStroke(layerTarget);
@@ -330,8 +338,7 @@ export class StrokeQueue {
         if (!this._material) return;
 
         const avgPressure = (p1.pressure + p2.pressure) * 0.5;
-        const avgSize = this._material.toolSize * (0.3 + avgPressure * 0.7);
-        const step = Math.max(0.8, avgSize * 0.18);
+        const step = this._material.getStampSpacing(avgPressure);
         const materialStamp: MaterialStamp = {
             size: 0,
             sizeX: 0,
@@ -342,7 +349,13 @@ export class StrokeQueue {
             rotation: 0,
         };
 
-        for (let d = 0; d < dist; d += step) {
+        let d = this.hasEmittedStrokeStamp
+            ? Math.max(0, step - this.distanceSinceLastStamp)
+            : 0;
+        let emittedInSegment = false;
+        let lastEmittedD = 0;
+
+        while (d <= dist) {
             if (this.queuedCount >= MAX_STAMPS_PER_FRAME) {
                 await flushCurrentStamps();
             }
@@ -358,26 +371,35 @@ export class StrokeQueue {
                     ? materialStamp.sizeY
                     : materialStamp.size;
 
-            if (sizeX <= 0 || sizeY <= 0 || materialStamp.pressure <= 0) {
-                continue;
+            if (sizeX > 0 && sizeY > 0 && materialStamp.pressure > 0) {
+                const offset = this.queuedCount * STAMP_STRIDE;
+                this.queue[offset] = materialStamp.stampX;
+                this.queue[offset + 1] = materialStamp.stampY;
+                this.queue[offset + 2] = sizeX;
+                this.queue[offset + 3] = sizeY;
+                this.queue[offset + 4] = materialStamp.rotation;
+                this.queue[offset + 5] = materialStamp.pressure;
+                this.queuedCount++;
+
+                if (this._tileHistoryManager?.isStrokeActive) {
+                    this._tileHistoryManager.expandBounds(
+                        materialStamp.stampX,
+                        materialStamp.stampY,
+                        Math.max(sizeX, sizeY) * 0.75,
+                    );
+                }
             }
 
-            const offset = this.queuedCount * STAMP_STRIDE;
-            this.queue[offset] = materialStamp.stampX;
-            this.queue[offset + 1] = materialStamp.stampY;
-            this.queue[offset + 2] = sizeX;
-            this.queue[offset + 3] = sizeY;
-            this.queue[offset + 4] = materialStamp.rotation;
-            this.queue[offset + 5] = materialStamp.pressure;
-            this.queuedCount++;
+            emittedInSegment = true;
+            lastEmittedD = d;
+            this.hasEmittedStrokeStamp = true;
+            d += step;
+        }
 
-            if (this._tileHistoryManager?.isStrokeActive) {
-                this._tileHistoryManager.expandBounds(
-                    materialStamp.stampX,
-                    materialStamp.stampY,
-                    Math.max(sizeX, sizeY) * 0.75,
-                );
-            }
+        if (emittedInSegment) {
+            this.distanceSinceLastStamp = Math.max(0, dist - lastEmittedD);
+        } else {
+            this.distanceSinceLastStamp += dist;
         }
     }
 

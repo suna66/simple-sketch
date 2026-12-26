@@ -34,6 +34,7 @@ export interface AutosaveMetadata {
     docWidth: number;
     docHeight: number;
     brushColor: number;
+    brushAlpha?: number;
     brushSize: number;
     eraserSize: number;
     paperType?: PaperType;
@@ -299,6 +300,12 @@ function isValidLayerMeta(value: unknown): value is LayerMeta {
 function isValidAutosaveMetadata(value: unknown): value is AutosaveMetadata {
     if (typeof value !== "object" || value === null) return false;
     const obj = value as Record<string, unknown>;
+    const validBrushAlpha =
+        obj.brushAlpha === undefined ||
+        (typeof obj.brushAlpha === "number" &&
+            Number.isFinite(obj.brushAlpha) &&
+            obj.brushAlpha >= 0 &&
+            obj.brushAlpha <= 1);
     const validPaper =
         obj.paperType === undefined ||
         obj.paperType === "plain" ||
@@ -326,6 +333,7 @@ function isValidAutosaveMetadata(value: unknown): value is AutosaveMetadata {
         typeof obj.docHeight === "number" &&
         obj.docHeight > 0 &&
         typeof obj.brushColor === "number" &&
+        validBrushAlpha &&
         typeof obj.brushSize === "number" &&
         typeof obj.eraserSize === "number" &&
         typeof obj.savedAt === "number" &&

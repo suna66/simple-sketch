@@ -93,14 +93,14 @@ export async function decodeMaskPng(
 export default class PluginMaterial extends Material {
     private readonly manifest: BrushPluginManifest;
     private readonly decodedMask: DecodedMaskTexture | null;
-    private _accumDist = 0;
 
     private constructor(
         manifest: BrushPluginManifest,
         decodedMask: DecodedMaskTexture | null,
         initialColor: number,
+        initialAlpha: number,
     ) {
-        super(initialColor, true);
+        super(initialColor, true, initialAlpha);
         this.manifest = manifest;
         this.decodedMask = decodedMask;
         this._material = this.createMaterial();
@@ -113,11 +113,17 @@ export default class PluginMaterial extends Material {
         manifest: BrushPluginManifest,
         stampPngBytes: Uint8Array | null,
         initialColor = 0x222226,
+        initialAlpha = 1.0,
     ): Promise<PluginMaterial> {
         const decodedMask = stampPngBytes
             ? await decodeMaskPng(stampPngBytes)
             : null;
-        return new PluginMaterial(manifest, decodedMask, initialColor);
+        return new PluginMaterial(
+            manifest,
+            decodedMask,
+            initialColor,
+            initialAlpha,
+        );
     }
 
     /**
@@ -211,9 +217,35 @@ export default class PluginMaterial extends Material {
             alphaTest: shader.alphaTest,
         });
         material.colorNode = this._colorUniform;
-        material.opacityNode = alpha;
+        material.opacityNode = alpha.mul(this._alphaUniform);
         this.toolSize = this.manifest.defaultSize;
         return material;
+    }
+
+    /**
+     * Returns the exact pixel spacing between stamps based on manifest stroke settings.
+     */
+    public override getStampSpacing(rawPressure: number): number {
+        const { stroke, supportsGrade } = this.manifest;
+        const config = supportsGrade
+            ? PENCIL_CONFIGS[this._grade]
+            : stroke.defaultGradeConfig;
+        const pressure = Math.pow(Math.max(0, rawPressure), config.gamma);
+        const sizeFactor = stroke.pressureAffectsSize
+            ? config.minSizeRatio + pressure * (1 - config.minSizeRatio)
+            : 1.0;
+        const effectiveSize = Math.max(
+            stroke.minSize,
+            this.toolSize * stroke.sizeScale * sizeFactor,
+        );
+        if (!stroke.spacing) {
+            return Math.max(0.8, effectiveSize * 0.18);
+        }
+        return Math.max(
+            0.5,
+            stroke.spacing.min,
+            effectiveSize * stroke.spacing.sizeRatio,
+        );
     }
 
     /**
@@ -245,25 +277,6 @@ export default class PluginMaterial extends Material {
             stroke.minSize,
             this.toolSize * stroke.sizeScale * sizeFactor,
         );
-
-        if (stroke.spacing) {
-            const stepInterval = Math.max(
-                stroke.spacing.min,
-                size * stroke.spacing.sizeRatio,
-            );
-            this._accumDist += 1;
-            if (this._accumDist < stepInterval) {
-                stamp.stampX = p1.x;
-                stamp.stampY = p1.y;
-                stamp.size = 0;
-                stamp.sizeX = 0;
-                stamp.sizeY = 0;
-                stamp.pressure = 0;
-                stamp.rotation = 0;
-                return;
-            }
-            this._accumDist -= stepInterval;
-        }
 
         let jitterX = 0;
         let jitterY = 0;

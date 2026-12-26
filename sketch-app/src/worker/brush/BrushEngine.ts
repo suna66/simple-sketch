@@ -97,6 +97,10 @@ export class BrushEngine {
     private activeToolCategory: ToolType = "brush";
     private brushSize = DEFAULT_PENCIL_SIZE;
     private eraserSize = DEFAULT_ERASER_SIZE;
+    private readonly pluginSizes = new Map<string, number>([
+        [BUILTIN_BRUSH_PLUGIN_ID, DEFAULT_PENCIL_SIZE],
+        [BUILTIN_ERASER_PLUGIN_ID, DEFAULT_ERASER_SIZE],
+    ]);
 
     private viewWidth = 1024;
     private viewHeight = 1024;
@@ -113,6 +117,7 @@ export class BrushEngine {
     private isSaveDirty = false;
     private saveCountSinceThumbnail = 0;
     private brushColor = 0x222226;
+    private brushAlpha = 1.0;
     private paperType: PaperType = "plain";
     private pencilGrade: PencilGrade = "HB";
 
@@ -340,18 +345,28 @@ export class BrushEngine {
 
         const initialColor =
             record.manifest.category === "brush" ? this.brushColor : 0;
+        const initialAlpha =
+            record.manifest.category === "brush" ? this.brushAlpha : 1.0;
         const stampPngBytes =
             await this.pluginRegistry.resolveStampPngBytes(pluginId);
         const mat = await PluginMaterial.create(
             record.manifest,
             stampPngBytes,
             initialColor,
+            initialAlpha,
         );
         mat.grade = this.pencilGrade;
-        if (pluginId === BUILTIN_BRUSH_PLUGIN_ID) {
+        const storedSize = this.pluginSizes.get(pluginId);
+        if (storedSize !== undefined) {
+            mat.toolSize = storedSize;
+        } else if (pluginId === BUILTIN_BRUSH_PLUGIN_ID) {
             mat.toolSize = this.brushSize;
+            this.pluginSizes.set(pluginId, mat.toolSize);
         } else if (pluginId === BUILTIN_ERASER_PLUGIN_ID) {
             mat.toolSize = this.eraserSize;
+            this.pluginSizes.set(pluginId, mat.toolSize);
+        } else {
+            this.pluginSizes.set(pluginId, mat.toolSize);
         }
         this._materialMap.set(pluginId, mat);
         return mat;
@@ -432,6 +447,10 @@ export class BrushEngine {
                     oldMat.dispose();
                     this._materialMap.delete(record.manifest.id);
                 }
+                this.pluginSizes.set(
+                    record.manifest.id,
+                    record.manifest.defaultSize,
+                );
                 if (this.activePluginId === record.manifest.id) {
                     await this.flushStampsAsync();
                     const nextMat = await this.getOrCreatePluginMaterial(
@@ -465,6 +484,7 @@ export class BrushEngine {
                 oldMat.dispose();
                 this._materialMap.delete(pluginId);
             }
+            this.pluginSizes.delete(pluginId);
 
             if (this.activeBrushPluginId === pluginId) {
                 this.activeBrushPluginId = BUILTIN_BRUSH_PLUGIN_ID;
@@ -495,17 +515,23 @@ export class BrushEngine {
     }
 
     /**
-     * Sets the active material color after flushing any pending stamps.
+     * Sets the active brush color and optional alpha after flushing any pending stamps.
      */
-    setColor(hexColor: number): void {
+    setColor(hexColor: number, alpha?: number): void {
         if (!this.isInitialized) return;
         this.brushColor = hexColor;
+        const nextAlpha =
+            alpha !== undefined && Number.isFinite(alpha)
+                ? Math.min(1, Math.max(0, alpha))
+                : this.brushAlpha;
+        this.brushAlpha = nextAlpha;
         this.enqueueGpuTask(async () => {
             await this.flushStampsAsync();
             for (const [id, mat] of this._materialMap.entries()) {
                 const record = this.pluginRegistry.getPlugin(id);
                 if (record?.manifest.category === "brush") {
                     mat.colorUniform = hexColor;
+                    mat.alphaUniform = nextAlpha;
                 }
             }
             if (this.hasSavedOrDrawn) {
@@ -515,33 +541,34 @@ export class BrushEngine {
     }
 
     /**
-     * Sets the tool size for the target (or active) material after flushing any pending stamps.
+     * Sets the tool size for the target (or active) plugin material after flushing any pending stamps.
      */
-    setToolSize(size: number, tool?: ToolType): void {
+    setToolSize(size: number, tool?: ToolType, pluginId?: string): void {
         if (!this.isInitialized || tool === "lasso") return;
         this.enqueueGpuTask(async () => {
             await this.flushStampsAsync();
-            if (tool === "brush") {
-                this.brushSize = size;
-                const target = this._materialMap.get(this.activeBrushPluginId);
-                if (target) target.toolSize = size;
-            } else if (tool === "eraser") {
-                this.eraserSize = size;
-                const target = this._materialMap.get(
-                    this.activeEraserPluginId,
-                );
-                if (target) target.toolSize = size;
-            } else if (this._currentMaterial) {
+            const targetPluginId =
+                pluginId ??
+                (tool === "brush"
+                    ? this.activeBrushPluginId
+                    : tool === "eraser"
+                      ? this.activeEraserPluginId
+                      : this.activePluginId);
+
+            this.pluginSizes.set(targetPluginId, size);
+            const target = this._materialMap.get(targetPluginId);
+            if (target) {
+                target.toolSize = size;
+            } else if (!pluginId && !tool && this._currentMaterial) {
                 this._currentMaterial.toolSize = size;
-                const activeRecord = this.pluginRegistry.getPlugin(
-                    this.activePluginId,
-                );
-                if (activeRecord?.manifest.category === "eraser") {
-                    this.eraserSize = size;
-                } else {
-                    this.brushSize = size;
-                }
             }
+
+            if (targetPluginId === BUILTIN_BRUSH_PLUGIN_ID) {
+                this.brushSize = size;
+            } else if (targetPluginId === BUILTIN_ERASER_PLUGIN_ID) {
+                this.eraserSize = size;
+            }
+
             if (this.hasSavedOrDrawn) {
                 this.setSaveDirty(true);
             }
@@ -1166,6 +1193,7 @@ export class BrushEngine {
             docWidth: this.docWidth,
             docHeight: this.docHeight,
             brushColor: this.brushColor,
+            brushAlpha: this.brushAlpha,
             brushSize,
             eraserSize,
             paperType: this.paperType,
@@ -1242,19 +1270,29 @@ export class BrushEngine {
         this.saveCountSinceThumbnail = 1;
 
         this.brushColor = metadata.brushColor;
+        this.brushAlpha =
+            metadata.brushAlpha !== undefined
+                ? Math.min(1, Math.max(0, metadata.brushAlpha))
+                : 1.0;
         this.brushSize = metadata.brushSize;
         this.eraserSize = metadata.eraserSize;
+        this.pluginSizes.set(BUILTIN_BRUSH_PLUGIN_ID, this.brushSize);
+        this.pluginSizes.set(BUILTIN_ERASER_PLUGIN_ID, this.eraserSize);
         this.paperType = metadata.paperType ?? "plain";
         this.pencilGrade = metadata.pencilGrade ?? "HB";
 
         for (const [id, mat] of this._materialMap.entries()) {
             const record = this.pluginRegistry.getPlugin(id);
             mat.grade = this.pencilGrade;
-            if (record?.manifest.category === "eraser") {
+            if (id === BUILTIN_ERASER_PLUGIN_ID) {
                 mat.toolSize = this.eraserSize;
-            } else {
+            } else if (id === BUILTIN_BRUSH_PLUGIN_ID) {
                 mat.colorUniform = this.brushColor;
+                mat.alphaUniform = this.brushAlpha;
                 mat.toolSize = this.brushSize;
+            } else if (record?.manifest.category === "brush") {
+                mat.colorUniform = this.brushColor;
+                mat.alphaUniform = this.brushAlpha;
             }
         }
 
@@ -1356,6 +1394,7 @@ export class BrushEngine {
     private postRestoredState(): void {
         const state: RestoredAppState = {
             brushColor: this.brushColor,
+            brushAlpha: this.brushAlpha,
             brushSize:
                 this._materialMap.get(this.activeBrushPluginId)?.toolSize ??
                 this.brushSize,
@@ -1373,15 +1412,25 @@ export class BrushEngine {
     }
 
     /**
-     * Notifies the main thread of registered plugins and active selections.
+     * Notifies the main thread of registered plugins, active selections, and per-plugin sizes.
      */
     private postPluginsUpdated(): void {
+        const summaries = this.pluginRegistry.getSummaries();
+        const pluginSizes: Record<string, number> = {};
+        for (const summary of summaries) {
+            const matSize = this._materialMap.get(summary.id)?.toolSize;
+            const savedSize = this.pluginSizes.get(summary.id);
+            pluginSizes[summary.id] = Math.round(
+                matSize ?? savedSize ?? summary.defaultSize,
+            );
+        }
         this.postMessage({
             type: "pluginsUpdated",
-            plugins: this.pluginRegistry.getSummaries(),
+            plugins: summaries,
             activeBrushPluginId: this.activeBrushPluginId,
             activeEraserPluginId: this.activeEraserPluginId,
             activePluginId: this.activePluginId,
+            pluginSizes,
         });
     }
 

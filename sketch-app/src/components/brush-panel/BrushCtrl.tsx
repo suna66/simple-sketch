@@ -14,11 +14,12 @@ export interface BrushCtrlProps {
     activeEraserPluginId: string;
     activePluginId: string;
     color: string;
+    alpha: number;
     gradeIndex: number;
     position?: "left" | "right";
     onToolChange: (tool: ToolType) => void;
     onSelectPlugin: (pluginId: string) => void;
-    onColorChange: (hex: string) => void;
+    onColorChange: (hex: string, alpha: number) => void;
     onSizeChange: (nextSize: number, targetTool: ToolType) => void;
     onGradeChange?: (idx: number) => void;
     canUndo: boolean;
@@ -72,6 +73,7 @@ export default function BrushCtrl(prop: BrushCtrlProps) {
                 activeEraserPluginId={prop.activeEraserPluginId}
                 activePluginId={prop.activePluginId}
                 color={prop.color}
+                alpha={prop.alpha}
                 gradeIndex={prop.gradeIndex}
                 panelPosition={position}
                 onToolChange={prop.onToolChange}

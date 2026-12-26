@@ -42,6 +42,14 @@ test.describe("Brush Plugins (Built-in, Import, Select, Delete Fallback)", () =>
         await modal.getByRole("button", { name: "Close" }).first().click();
         await expect(modal).toBeHidden();
 
+        // Change Pencil size to 40px, then switch to Tattoo Dot (defaultSize: 4px) and verify
+        // the size slider immediately reflects each brush plugin's independent size.
+        const sizeSlider = page.locator('input[type="range"]').first();
+        const sizeLabel = page.getByText(/^\d+px$/);
+        await sizeSlider.fill("40");
+        await sizeSlider.blur();
+        await expect(sizeLabel).toHaveText("40px");
+
         // Click active Pencil button to open Brush Plugins popover and select Tattoo Dot.
         const pencilButton = page.locator('button[title="Pencil (B)"]');
         await pencilButton.click();
@@ -49,6 +57,20 @@ test.describe("Brush Plugins (Built-in, Import, Select, Delete Fallback)", () =>
         await expect(brushMenu).toBeVisible();
         await brushMenu.getByRole("menuitem", { name: "Tattoo Dot" }).click();
         await expect(brushMenu).toBeHidden();
+        await expect(sizeLabel).toHaveText("4px");
+
+        // Adjust Tattoo Dot to 22px, switch back to Pencil (40px), then back to Tattoo Dot (22px).
+        await sizeSlider.fill("22");
+        await sizeSlider.blur();
+        await expect(sizeLabel).toHaveText("22px");
+
+        await pencilButton.click();
+        await brushMenu.getByRole("menuitem", { name: "Pencil" }).click();
+        await expect(sizeLabel).toHaveText("40px");
+
+        await pencilButton.click();
+        await brushMenu.getByRole("menuitem", { name: "Tattoo Dot" }).click();
+        await expect(sizeLabel).toHaveText("22px");
 
         // Draw a stroke using the imported plugin.
         await drawStroke(page, { x: 400, y: 300 }, { x: 520, y: 420 });

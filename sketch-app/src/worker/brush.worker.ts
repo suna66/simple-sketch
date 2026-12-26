@@ -43,10 +43,10 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
             engine.setTool(msg.tool);
             break;
         case "setColor":
-            engine.setColor(msg.color);
+            engine.setColor(msg.color, msg.alpha);
             break;
         case "setSize":
-            engine.setToolSize(msg.size, msg.tool);
+            engine.setToolSize(msg.size, msg.tool, msg.pluginId);
             break;
         case "setGrade":
             engine.setPencilGrade(msg.grade);
