@@ -1,2 +1,16 @@
 @import "tailwindcss";
 @plugin "daisyui";
+
+@keyframes save-dirty-pulse {
+    0%,
+    100% {
+        background-color: rgba(255, 255, 255, 0.1);
+    }
+    50% {
+        background-color: rgba(2, 132, 199, 0.85);
+    }
+}
+
+.save-dirty-pulse {
+    animation: save-dirty-pulse 2.4s ease-in-out infinite;
+}

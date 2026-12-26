@@ -107,6 +107,7 @@ test.describe("Brush Plugins (Built-in, Import, Select, Delete Fallback)", () =>
         await modal.getByRole("button", { name: "Close" }).first().click();
 
         await drawStroke(page, { x: 420, y: 280 }, { x: 560, y: 380 });
+        await page.locator('button[aria-label="Save"]').click();
         const toast = page.locator('[role="status"][aria-live="polite"]');
         await expect(toast).toContainText("Saved", { timeout: 10_000 });
 
@@ -123,7 +124,8 @@ test.describe("Brush Plugins (Built-in, Import, Select, Delete Fallback)", () =>
         await expect(
             page.locator('button[title="Undo (Ctrl+Z)"]'),
         ).toBeEnabled();
-        // Autosave recreates OPFS directories and persists the project again without errors.
+        // Manual save recreates OPFS directories and persists the project again without errors.
+        await page.locator('button[aria-label="Save"]').click();
         await expect
             .poll(
                 () =>
@@ -159,11 +161,12 @@ test.describe("Brush Plugins (Built-in, Import, Select, Delete Fallback)", () =>
         );
         await modal.getByRole("button", { name: "Close" }).first().click();
 
-        // Drawing and autosaving after OPFS eviction + reload continue to work cleanly.
+        // Drawing and saving after OPFS eviction + reload continue to work cleanly.
         await drawStroke(page, { x: 460, y: 300 }, { x: 620, y: 420 });
         await expect(
             page.locator('button[title="Undo (Ctrl+Z)"]'),
         ).toBeEnabled();
+        await page.locator('button[aria-label="Save"]').click();
         await expect(toast).toContainText("Saved", { timeout: 10_000 });
 
         expect(pageErrors).toEqual([]);

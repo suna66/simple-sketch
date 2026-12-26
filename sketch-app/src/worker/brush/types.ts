@@ -107,6 +107,7 @@ export type WorkerOutMessage =
     | { type: "exportedPsd"; blob: Blob; filename: string }
     | { type: "restored"; projectId: string; state: RestoredAppState }
     | { type: "saveStatus"; status: SaveStatus; savedAt?: number }
+    | { type: "saveDirtyChanged"; isDirty: boolean }
     | { type: "projectsListed"; projects: ProjectSummary[] }
     | { type: "projectDeleted"; projectId: string }
     | { type: "layersChanged"; layers: LayerMeta[]; activeLayerId: string }

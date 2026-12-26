@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- 2026-12-26: Update README for manual Save button, unsaved indicator, and full-layer reset (README.md)
+- 2026-12-26: Reset all layers to a single blank Layer 1 and clear history on Clear Canvas (sketch-app/src/worker/brush/BrushEngine.ts, test/specs/07-layers.spec.ts)
+- 2026-12-26: Pulse Save button background between blue and gray when project has unsaved changes (sketch-app/src, test/specs/06-autosave-and-projects.spec.ts)
+- 2026-12-26: Replace OPFS autosave with manual toolbar Save button and cache blit texture in TileHistoryManager.copyFullTarget (sketch-app/src, test/specs)
 - 2026-12-26: Add Procreate-style QuickShape hold-to-snap (line, circle/ellipse, triangle, rectangle) with live drag adjustment, fix WebGL multi-tile Undo Y-offset, and add E2E tests [CHG-0003] (sketch-app, test/specs/10-quick-shape.spec.ts, docs/design)
 
 - 2026-12-26: Switch color picker from @uiw/react-color-sketch to react-color SketchPicker (sketch-app)

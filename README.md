@@ -21,8 +21,8 @@ To prevent blocking the UI thread and keep drawing latency low, the entire Three
 - **Multi-Layer Support**
     - Up to 16 transparent layers (`LayerManager`) managed from the top-right round `LayerPanel` popup (add, select, delete, `↑`/`↓` reorder, visibility toggle, and `0–100%` opacity slider)
     - Cross-layer `256×256` tile-diff Undo / Redo, multi-layer OPFS v2 persistence (backward-compatible with v1), and multi-layer PNG / PSD export
-- **OPFS Autosave & Project Management**
-    - Automatic debounced OPFS persistence (1.5s idle + immediate flush on `visibilitychange` / `pagehide`) storing RLE32-compressed RGBA pixels, tool/paper settings, and throttled lightweight WebP thumbnails (`160px`, every 15 saves)
+- **OPFS Save & Project Management**
+    - Manual OPFS saving via the toolbar `Save` button (slowly pulses between blue and gray when there are unsaved changes), storing RLE32-compressed RGBA pixels, tool/paper settings, and lightweight WebP thumbnails (`160px`)
     - Automatic restoration of the last opened project (`state.json`) on startup, with top-right English save status toasts (`Saved` / `Failed to save`)
     - `Projects` modal (leftmost button in the top toolbar) with `Projects` and `Plugins` tabs for browsing saved sketches with thumbnails, creating/switching/deleting projects, and importing or deleting external `.zip` brush plugins
 - **Paper Background & View Controls**
@@ -32,7 +32,7 @@ To prevent blocking the UI thread and keep drawing latency low, the entire Three
     - 15° incremental canvas rotation and horizontal flip
 - **History & Reset**
     - Memory-efficient Undo / Redo via `TileHistoryManager`, storing RLE-compressed dirty `256×256` pixel tile diffs
-    - One-click canvas clear in `BrushCtrl`
+    - One-click reset in `BrushCtrl` (deletes all extra layers, restores a single blank `Layer 1`, and clears Undo / Redo history)
 - **Export**
     - **PNG**: Exports all visible layers composited with opacity onto a paper background (`#f8f7f3`)
     - **PSD**: Exports a multi-layer PSD (`Paper` + all layers with names, opacity, and visibility) using `ag-psd`
@@ -94,7 +94,7 @@ simple-sketch/
         ├── hooks/                # Custom hooks (useSketchWorker, useKeyboardShortcuts, useSaveToast, useDropdown)
         ├── components/           # React UI components (no Three.js imports)
         │   ├── canvas/           # ThreeView, BrushCursor, BrushEvent pointer/gesture controller
-        │   ├── toolbar/          # Top toolbar (Projects, ViewMenu, Zoom, Flip, Rotate, Paper, Export, Help)
+        │   ├── toolbar/          # Top toolbar (Projects, ViewMenu, Zoom, Flip, Rotate, Paper, Save, Export, Help)
         │   ├── brush-panel/      # Dockable BrushCtrl panel (BrushMaterial, BrushSize, Undo)
         │   ├── layer-panel/      # Top-right LayerPanel popup (add, reorder, visibility, opacity, delete)
         │   └── common/           # Toast notifications

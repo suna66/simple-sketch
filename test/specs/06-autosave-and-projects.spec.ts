@@ -34,10 +34,18 @@ test.describe("OPFS Autosave, Restore, and Project Management", () => {
         await page.keyboard.press("Escape");
         await expect(colorButton).toHaveAttribute("data-color", "#cc3322");
 
-        // Draw a stroke and wait for the debounced OPFS autosave toast ("Saved").
+        // Draw a stroke -> Save button enters dirty pulsing state; clicking Save clears it.
+        const saveButton = page.locator('button[aria-label="Save"]');
         await drawStroke(page, { x: 460, y: 300 }, { x: 740, y: 460 });
+        await expect(saveButton).toHaveAttribute("data-dirty", "true", {
+            timeout: 10_000,
+        });
+        await expect(saveButton).toHaveClass(/\bsave-dirty-pulse\b/);
+        await saveButton.click();
         const toast = page.locator('[role="status"]');
         await expect(toast).toContainText("Saved", { timeout: 10_000 });
+        await expect(saveButton).toHaveAttribute("data-dirty", "false");
+        await expect(saveButton).not.toHaveClass(/\bsave-dirty-pulse\b/);
 
         // Reload the page and verify last opened project settings are restored.
         await page.reload();

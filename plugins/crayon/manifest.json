@@ -1,0 +1,54 @@
+{
+    "schemaVersion": 1,
+    "id": "crayon",
+    "name": "Crayon",
+    "version": "1.0.0",
+    "category": "brush",
+    "defaultSize": 16,
+    "supportsGrade": false,
+    "stamp": "stamp.png",
+    "shader": {
+        "preset": "stamp",
+        "paperGrain": {
+            "enabled": true,
+            "scale": 1.6,
+            "min": 0.3
+        },
+        "threshold": {
+            "base": 0.58,
+            "pressureScale": 0.32,
+            "softness": 0.02
+        },
+        "opacity": {
+            "base": 0.78,
+            "pressureScale": 0.22
+        },
+        "alphaTest": 0.02
+    },
+    "stroke": {
+        "sizeScale": 1.0,
+        "minSize": 4.0,
+        "pressureAffectsSize": true,
+        "pressureAffectsOpacity": true,
+        "spacing": {
+            "min": 1.5,
+            "sizeRatio": 0.14
+        },
+        "jitter": {
+            "ratio": 0.04,
+            "max": 1.2
+        },
+        "rotation": "random",
+        "defaultGradeConfig": {
+            "gamma": 0.85,
+            "maxDensity": 0.95,
+            "minSizeRatio": 0.65
+        }
+    },
+    "tilt": {
+        "enabled": true,
+        "startAngleDeg": 28,
+        "maxWidthScale": 2.4,
+        "opacityScale": 0.75
+    }
+}

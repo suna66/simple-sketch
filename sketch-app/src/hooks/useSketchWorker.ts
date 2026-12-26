@@ -19,6 +19,7 @@ export interface SketchWorkerCallbacks {
     onLayersChanged: (layers: LayerMeta[], activeLayerId: string) => void;
     onRestored: (projectId: string, state: RestoredAppState) => void;
     onSaveStatus: (status: SaveStatus) => void;
+    onSaveDirtyChanged: (isDirty: boolean) => void;
     onProjectsListed: (projects: ProjectSummary[]) => void;
     onPluginsUpdated: (
         plugins: PluginSummary[],
@@ -147,6 +148,9 @@ export function useSketchWorker({
                 case "saveStatus":
                     callbacksRef.current.onSaveStatus(msg.status);
                     break;
+                case "saveDirtyChanged":
+                    callbacksRef.current.onSaveDirtyChanged(msg.isDirty);
+                    break;
                 case "projectsListed":
                     callbacksRef.current.onProjectsListed(msg.projects);
                     break;
@@ -218,35 +222,12 @@ export function useSketchWorker({
             e.preventDefault();
         };
 
-        /**
-         * Flushes any pending autosave when the tab becomes hidden.
-         */
-        const onVisibilityChange = (): void => {
-            if (document.visibilityState === "hidden") {
-                workerRef.current?.postMessage({ type: "saveNow" });
-            }
-        };
-
-        /**
-         * Flushes any pending autosave when the page is being unloaded or hidden.
-         */
-        const onPageHide = (): void => {
-            workerRef.current?.postMessage({ type: "saveNow" });
-        };
-
-        window.addEventListener("pagehide", onPageHide);
-        document.addEventListener("visibilitychange", onVisibilityChange);
         document.addEventListener("contextmenu", onDisableContextMenu);
 
         return () => {
             resizeObserver.disconnect();
             brushEvent.dispose();
             brushEventRef.current = null;
-            window.removeEventListener("pagehide", onPageHide);
-            document.removeEventListener(
-                "visibilitychange",
-                onVisibilityChange,
-            );
             document.removeEventListener("contextmenu", onDisableContextMenu);
             worker.postMessage({ type: "dispose" });
             worker.terminate();

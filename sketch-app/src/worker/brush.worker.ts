@@ -91,7 +91,7 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
             engine.clearLayer();
             break;
         case "saveNow":
-            engine.saveNow();
+            engine.saveNow(true);
             break;
         case "newProject":
             engine.newProject();

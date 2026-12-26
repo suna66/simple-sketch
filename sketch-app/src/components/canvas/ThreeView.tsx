@@ -20,6 +20,7 @@ import Flip from "../toolbar/Flip";
 import Rotate from "../toolbar/Rotate";
 import Paper from "../toolbar/Paper";
 import ViewMenu from "../toolbar/ViewMenu";
+import Save from "../toolbar/Save";
 import Export from "../toolbar/Export";
 import Help from "../toolbar/Help";
 import Projects from "../toolbar/Projects";
@@ -102,6 +103,7 @@ export default function ThreeView() {
         { id: "layer_1", name: "Layer 1", opacity: 1.0, visible: true },
     ]);
     const [activeLayerId, setActiveLayerId] = useState<string>("layer_1");
+    const [isSaveDirty, setIsSaveDirty] = useState(false);
 
     const { toastStatus, toastVisible, showToast } = useSaveToast();
 
@@ -141,6 +143,7 @@ export default function ThreeView() {
             },
             onRestored: handleRestored,
             onSaveStatus: showToast,
+            onSaveDirtyChanged: setIsSaveDirty,
             onProjectsListed: setProjects,
             onPluginsUpdated: (
                 nextPlugins,
@@ -349,6 +352,10 @@ export default function ThreeView() {
                     />
                 </div>
                 <Paper value={paperType} onChange={handlePaperTypeChange} />
+                <Save
+                    isDirty={isSaveDirty}
+                    onClick={() => postMessage({ type: "saveNow" })}
+                />
                 <Export
                     onClick={(type) => {
                         if (type === "png") {

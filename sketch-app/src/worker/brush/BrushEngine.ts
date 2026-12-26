@@ -108,13 +108,11 @@ export class BrushEngine {
     private currentProjectTitle = formatProjectTitle();
     private hasSavedOrDrawn = false;
     private isSaveDirty = false;
-    private saveTimerId: ReturnType<typeof setTimeout> | null = null;
     private saveCountSinceThumbnail = 0;
     private brushColor = 0x222226;
     private paperType: PaperType = "plain";
     private pencilGrade: PencilGrade = "HB";
 
-    private static readonly AUTOSAVE_DEBOUNCE_MS = 1500;
     private static readonly THUMBNAIL_SAVE_INTERVAL = 15;
 
     private readonly strokeQueue = new StrokeQueue();
@@ -466,7 +464,7 @@ export class BrushEngine {
                 }
             }
             if (this.hasSavedOrDrawn) {
-                this.scheduleAutosave();
+                this.setSaveDirty(true);
             }
         });
     }
@@ -500,7 +498,7 @@ export class BrushEngine {
                 }
             }
             if (this.hasSavedOrDrawn) {
-                this.scheduleAutosave();
+                this.setSaveDirty(true);
             }
         });
     }
@@ -518,7 +516,7 @@ export class BrushEngine {
                 mat.grade = nextGrade;
             }
             if (this.hasSavedOrDrawn) {
-                this.scheduleAutosave();
+                this.setSaveDirty(true);
             }
         });
     }
@@ -532,7 +530,7 @@ export class BrushEngine {
         this.paperMaterial.setType(paperType);
         this.isDisplayDirty = true;
         if (this.hasSavedOrDrawn) {
-            this.scheduleAutosave();
+            this.setSaveDirty(true);
         }
     }
 
@@ -621,7 +619,7 @@ export class BrushEngine {
     }
 
     /**
-     * Clears only the active drawing layer and removes its undo/redo history.
+     * Resets all layers back to a single blank default layer and clears undo/redo history.
      */
     clearLayer(): void {
         if (!this.isInitialized) return;
@@ -632,17 +630,15 @@ export class BrushEngine {
             }
             await history?.flush();
             this.strokeQueue.clear();
-            const activeLayer = this.layerManager?.getActiveLayer();
-            if (activeLayer) {
-                this.layerManager?.clearLayerTarget(activeLayer.renderTarget);
-                this.isDisplayDirty = true;
-                if (history && !history.isStrokeActive) {
-                    history.removeLayerHistory(activeLayer.meta.id);
-                    this.postHistoryChanged();
-                }
+            this.layerManager?.initDefaultLayer();
+            this.isDisplayDirty = true;
+            if (history && !history.isStrokeActive) {
+                history.clearHistory();
+                this.postHistoryChanged();
             }
+            this.postLayersChanged();
             if (this.hasSavedOrDrawn) {
-                this.scheduleAutosave();
+                this.setSaveDirty(true);
             }
         });
     }
@@ -660,7 +656,7 @@ export class BrushEngine {
                 this.isDisplayDirty = true;
                 this.postLayersChanged();
                 if (this.hasSavedOrDrawn) {
-                    this.scheduleAutosave();
+                    this.setSaveDirty(true);
                 }
             }
         });
@@ -683,7 +679,7 @@ export class BrushEngine {
                 this.postLayersChanged();
                 this.postHistoryChanged();
                 if (this.hasSavedOrDrawn) {
-                    this.scheduleAutosave();
+                    this.setSaveDirty(true);
                 }
             }
         });
@@ -700,7 +696,7 @@ export class BrushEngine {
             if (this.layerManager.selectLayer(layerId)) {
                 this.postLayersChanged();
                 if (this.hasSavedOrDrawn) {
-                    this.scheduleAutosave();
+                    this.setSaveDirty(true);
                 }
             }
         });
@@ -718,7 +714,7 @@ export class BrushEngine {
                 this.isDisplayDirty = true;
                 this.postLayersChanged();
                 if (this.hasSavedOrDrawn) {
-                    this.scheduleAutosave();
+                    this.setSaveDirty(true);
                 }
             }
         });
@@ -735,7 +731,7 @@ export class BrushEngine {
                 this.isDisplayDirty = true;
                 this.postLayersChanged();
                 if (this.hasSavedOrDrawn) {
-                    this.scheduleAutosave();
+                    this.setSaveDirty(true);
                 }
             }
         });
@@ -752,18 +748,17 @@ export class BrushEngine {
                 this.isDisplayDirty = true;
                 this.postLayersChanged();
                 if (this.hasSavedOrDrawn) {
-                    this.scheduleAutosave();
+                    this.setSaveDirty(true);
                 }
             }
         });
     }
 
     /**
-     * Immediately flushes any pending autosave changes to OPFS.
+     * Immediately saves pending changes to OPFS.
      */
     saveNow(forceThumbnail = false): void {
         if (!this.isInitialized) return;
-        this.clearAutosaveTimer();
         this.enqueueGpuTask(async () => {
             await this.performSave(forceThumbnail, true);
         });
@@ -774,7 +769,6 @@ export class BrushEngine {
      */
     newProject(): void {
         if (!this.isInitialized) return;
-        this.clearAutosaveTimer();
         this.enqueueGpuTask(async () => {
             if (!this.hasSavedOrDrawn) {
                 return;
@@ -796,7 +790,6 @@ export class BrushEngine {
                 this.hasSavedOrDrawn &&
                 (this.isSaveDirty || this.saveCountSinceThumbnail === 0)
             ) {
-                this.clearAutosaveTimer();
                 await this.performSave(true, false);
             }
             const projects = await listOpfsProjects();
@@ -809,7 +802,6 @@ export class BrushEngine {
      */
     loadProject(projectId: string): void {
         if (!this.isInitialized) return;
-        this.clearAutosaveTimer();
         this.enqueueGpuTask(async () => {
             if (projectId === this.currentProjectId && this.hasSavedOrDrawn) {
                 return;
@@ -859,9 +851,6 @@ export class BrushEngine {
     deleteProject(projectId: string): void {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
-            if (projectId === this.currentProjectId) {
-                this.clearAutosaveTimer();
-            }
             await deleteOpfsProject(projectId);
 
             if (projectId === this.currentProjectId) {
@@ -950,7 +939,6 @@ export class BrushEngine {
      */
     dispose(): void {
         this.isInitialized = false;
-        this.clearAutosaveTimer();
         this.layerManager?.dispose();
         this.layerManager = null;
         this.stampMesh?.geometry.dispose();
@@ -993,35 +981,20 @@ export class BrushEngine {
     }
 
     /**
-     * Marks the active project as containing content and schedules a debounced autosave.
+     * Updates the unsaved-changes flag and notifies the UI when it changes.
+     */
+    private setSaveDirty(dirty: boolean): void {
+        if (this.isSaveDirty === dirty) return;
+        this.isSaveDirty = dirty;
+        this.postMessage({ type: "saveDirtyChanged", isDirty: dirty });
+    }
+
+    /**
+     * Marks the active project as containing unsaved content.
      */
     private markProjectDirty(): void {
         this.hasSavedOrDrawn = true;
-        this.scheduleAutosave();
-    }
-
-    /**
-     * Schedules a debounced OPFS autosave after idle delay.
-     */
-    private scheduleAutosave(): void {
-        this.isSaveDirty = true;
-        this.clearAutosaveTimer();
-        this.saveTimerId = setTimeout(() => {
-            this.saveTimerId = null;
-            this.enqueueGpuTask(async () => {
-                await this.performSave(false, true);
-            });
-        }, BrushEngine.AUTOSAVE_DEBOUNCE_MS);
-    }
-
-    /**
-     * Cancels any pending autosave debounce timer.
-     */
-    private clearAutosaveTimer(): void {
-        if (this.saveTimerId !== null) {
-            clearTimeout(this.saveTimerId);
-            this.saveTimerId = null;
-        }
+        this.setSaveDirty(true);
     }
 
     /**
@@ -1032,17 +1005,16 @@ export class BrushEngine {
         notifyToast: boolean,
     ): Promise<void> {
         if (!this.renderer || !this.layerManager) return;
-        if (!this.hasSavedOrDrawn) return;
-        if (!this.isSaveDirty && !forceThumbnail) return;
-
         const history = this.strokeQueue.tileHistoryManager;
         if (history?.isStrokeActive) {
-            this.scheduleAutosave();
             return;
         }
 
         await this.flushStampsAsync();
         await history?.flush();
+
+        if (!this.hasSavedOrDrawn) return;
+        if (!this.isSaveDirty && !forceThumbnail) return;
 
         const shouldIncludeThumb =
             forceThumbnail ||
@@ -1081,7 +1053,7 @@ export class BrushEngine {
         );
 
         if (ok) {
-            this.isSaveDirty = false;
+            this.setSaveDirty(false);
             this.saveCountSinceThumbnail = shouldIncludeThumb
                 ? 1
                 : this.saveCountSinceThumbnail + 1;
@@ -1135,7 +1107,7 @@ export class BrushEngine {
         this.currentProjectId = metadata.projectId;
         this.currentProjectTitle = metadata.title;
         this.hasSavedOrDrawn = true;
-        this.isSaveDirty = false;
+        this.setSaveDirty(false);
         this.saveCountSinceThumbnail = 1;
 
         this.brushColor = metadata.brushColor;
@@ -1178,7 +1150,7 @@ export class BrushEngine {
         this.currentProjectId = createProjectId();
         this.currentProjectTitle = formatProjectTitle();
         this.hasSavedOrDrawn = false;
-        this.isSaveDirty = false;
+        this.setSaveDirty(false);
         this.saveCountSinceThumbnail = 0;
     }
 
