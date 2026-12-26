@@ -38,8 +38,8 @@ sequenceDiagram
    Snaps stroke bounds to `256×256` tile boundaries, reads the bounding region from `shadowTarget` (before) and `layerTarget` (after), skips unchanged tiles via `isRgbaEqual()`, and compresses modified tiles with `encodeRgba()`.
 3. **Restore (`undo` / `redo` / `applyTilePatches`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts:360-446`, `785-851`)
    Decodes each tile with `decodeRgba()`, uploads it to a temporary `THREE.DataTexture`, blits it onto `target` with `NoBlending`, and immediately disposes the texture.
-4. **Stroke Cancellation (`revertStroke`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts:307-335`)
-   Triggered by `cancelStroke` (e.g. when a 2-finger gesture interrupts drawing): awaits `strokeReady`, copies `shadowTarget` back onto `activeLayerTarget` via `copyFullTarget()`, and clears stroke state without recording an undo entry.
+4. **Stroke Cancellation & QuickShape Shadow Restore (`revertStroke` / `restoreActiveLayerFromShadow`, `DES-HIST-002`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts`)
+   Triggered by `cancelStroke` (e.g. when a 2-finger gesture interrupts drawing): awaits `strokeReady`, copies `shadowTarget` back onto `activeLayerTarget` via `copyFullTarget()`, and clears stroke state without recording an undo entry. For QuickShape snapping and live drag redraws, `restoreActiveLayerFromShadow()` restores `activeLayerTarget` from `shadowTarget` and resets `currentBounds` while keeping `strokeActive` true so `pointerup` records a single atomic Undo entry.
 5. **Multi-Layer Support**
    Because `PixelPatchCommand` stores `layerId`, resolving `getLayerTarget(layerId)` via `LayerManager` enables cross-layer Undo/Redo. When a layer is deleted, `removeLayerHistory(layerId)` purges its entries from both undo and redo stacks and recalculates `historyBytes`.
 

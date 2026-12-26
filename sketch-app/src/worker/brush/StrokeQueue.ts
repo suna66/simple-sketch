@@ -6,11 +6,22 @@ import {
     type PointerPoint,
 } from "./types";
 import { TileHistoryManager } from "./TileHistoryManager";
+import {
+    generateShapePoints,
+    recognizeShape,
+    transformSnappedShape,
+    type Point2D,
+    type RecognizedShape,
+} from "./ShapeRecognizer";
 import Material from "../materials/Material";
 import type { MaterialStamp } from "../materials/Material";
 
+const MAX_RECORDED_STROKE_POINTS = 2048;
+const MIN_RECORD_POINT_DIST = 2.0;
+
 /**
- * Manages stroke interpolation and a zero-allocation fixed-length stamp queue.
+ * Manages stroke interpolation, QuickShape stroke recording/snapping,
+ * and a zero-allocation fixed-length stamp queue.
  */
 export class StrokeQueue {
     private _material: Material | null = null;
@@ -18,6 +29,14 @@ export class StrokeQueue {
     private isDrawing = false;
     private lastPoint: PointerPoint | null = null;
     private _tileHistoryManager: TileHistoryManager | null = null;
+    private rawPoints: PointerPoint[] = [];
+    private snappedShape: RecognizedShape | null = null;
+    private snapAnchor: Point2D | null = null;
+    private snapTemplate: {
+        pressure: number;
+        tiltX: number;
+        tiltY: number;
+    } | null = null;
 
     private readonly queue = new Float32Array(
         MAX_STAMPS_PER_FRAME * STAMP_STRIDE,
@@ -66,6 +85,112 @@ export class StrokeQueue {
         this.queuedCount = 0;
         this.isDrawing = false;
         this.lastPoint = null;
+        this.resetShapeState();
+    }
+
+    /**
+     * Clears recorded QuickShape points and active snapped shape state.
+     */
+    private resetShapeState(): void {
+        this.rawPoints.length = 0;
+        this.snappedShape = null;
+        this.snapAnchor = null;
+        this.snapTemplate = null;
+    }
+
+    /**
+     * Records a stroke point if it moved far enough and fits within the point cap.
+     */
+    private recordRawPoint(pt: PointerPoint): void {
+        if (this.rawPoints.length >= MAX_RECORDED_STROKE_POINTS) return;
+        const prev = this.rawPoints[this.rawPoints.length - 1];
+        if (
+            !prev ||
+            Math.hypot(pt.x - prev.x, pt.y - prev.y) >= MIN_RECORD_POINT_DIST
+        ) {
+            this.rawPoints.push({ ...pt });
+        }
+    }
+
+    /**
+     * Enqueues all segments of a snapped geometric shape using the active brush material.
+     */
+    private async renderShapeToQueue(
+        shape: RecognizedShape,
+        flushCurrentStamps: () => Promise<void>,
+    ): Promise<void> {
+        if (!this.snapTemplate) return;
+        const pts = generateShapePoints(shape, this.snapTemplate);
+        for (let i = 1; i < pts.length; i++) {
+            await this.enqueueSegment(pts[i - 1], pts[i], flushCurrentStamps);
+        }
+    }
+
+    /**
+     * Recognizes the active stroke as a geometric shape, restores the layer from shadowTarget,
+     * and redraws the clean shape with the active brush material.
+     * @returns True if a shape was recognized and redrawn.
+     */
+    async snapActiveStroke(
+        layerTarget: THREE.RenderTarget,
+        flushCurrentStamps: () => Promise<void>,
+        allowSnap: boolean,
+    ): Promise<boolean> {
+        if (
+            !this.isDrawing ||
+            !allowSnap ||
+            this.snappedShape ||
+            !this._tileHistoryManager
+        ) {
+            return false;
+        }
+
+        if (this.lastPoint) {
+            const prev = this.rawPoints[this.rawPoints.length - 1];
+            if (
+                !prev ||
+                Math.hypot(
+                    this.lastPoint.x - prev.x,
+                    this.lastPoint.y - prev.y,
+                ) >= 0.5
+            ) {
+                this.rawPoints.push({ ...this.lastPoint });
+            }
+        }
+
+        const shape = recognizeShape(this.rawPoints);
+        if (!shape) return false;
+
+        let sumPressure = 0;
+        let sumTiltX = 0;
+        let sumTiltY = 0;
+        for (const p of this.rawPoints) {
+            sumPressure += p.pressure;
+            sumTiltX += p.tiltX;
+            sumTiltY += p.tiltY;
+        }
+        const n = Math.max(1, this.rawPoints.length);
+
+        this.queuedCount = 0;
+        const restored =
+            await this._tileHistoryManager.restoreActiveLayerFromShadow(
+                layerTarget,
+            );
+        if (!restored) return false;
+
+        const anchorPt =
+            this.lastPoint ?? this.rawPoints[this.rawPoints.length - 1];
+        this.snappedShape = shape;
+        this.snapAnchor = { x: anchorPt.x, y: anchorPt.y };
+        this.snapTemplate = {
+            pressure: sumPressure / n,
+            tiltX: sumTiltX / n,
+            tiltY: sumTiltY / n,
+        };
+
+        await this.renderShapeToQueue(shape, flushCurrentStamps);
+        await flushCurrentStamps();
+        return true;
     }
 
     /**
@@ -87,6 +212,8 @@ export class StrokeQueue {
         flushCurrentStamps: () => Promise<void>,
         onHistoryUpdated?: () => void,
     ): Promise<void> {
+        let pendingSnapDragPoint: Point2D | null = null;
+
         for (let i = 0; i < buffer.length; i += POINTER_STRIDE) {
             const phase = buffer[i];
             const x = buffer[i + 1];
@@ -104,20 +231,45 @@ export class StrokeQueue {
                         onHistoryUpdated,
                     );
                 }
+                this.resetShapeState();
                 this.isDrawing = true;
                 this.lastPoint = { x, y, pressure, tiltX, tiltY };
+                this.recordRawPoint(this.lastPoint);
                 this._tileHistoryManager?.beginStroke(layerTarget);
             } else if (phase === 1 && this.isDrawing && this.lastPoint) {
                 const current = { x, y, pressure, tiltX, tiltY };
-                await this.enqueueSegment(
-                    this.lastPoint,
-                    current,
-                    flushCurrentStamps,
-                );
+                if (this.snappedShape && this.snapAnchor) {
+                    pendingSnapDragPoint = { x, y };
+                } else {
+                    this.recordRawPoint(current);
+                    await this.enqueueSegment(
+                        this.lastPoint,
+                        current,
+                        flushCurrentStamps,
+                    );
+                }
                 this.lastPoint = current;
             } else if (phase === 2) {
                 if (this.isDrawing) {
-                    if (this.lastPoint) {
+                    if (pendingSnapDragPoint && this.snappedShape && this.snapAnchor) {
+                        const transformed = transformSnappedShape(
+                            this.snappedShape,
+                            this.snapAnchor,
+                            pendingSnapDragPoint,
+                        );
+                        this.queuedCount = 0;
+                        const restored =
+                            await this._tileHistoryManager?.restoreActiveLayerFromShadow(
+                                layerTarget,
+                            );
+                        if (restored) {
+                            await this.renderShapeToQueue(
+                                transformed,
+                                flushCurrentStamps,
+                            );
+                        }
+                        pendingSnapDragPoint = null;
+                    } else if (!this.snappedShape && this.lastPoint) {
                         const current = { x, y, pressure, tiltX, tiltY };
                         await this.enqueueSegment(
                             this.lastPoint,
@@ -127,6 +279,7 @@ export class StrokeQueue {
                     }
                     this.isDrawing = false;
                     this.lastPoint = null;
+                    this.resetShapeState();
                     await flushCurrentStamps();
                     this._tileHistoryManager?.commitStroke(
                         layerId,
@@ -134,6 +287,29 @@ export class StrokeQueue {
                         onHistoryUpdated,
                     );
                 }
+            }
+        }
+
+        // Apply only the latest drag coordinate in this buffer for live QuickShape adjustment
+        if (
+            pendingSnapDragPoint &&
+            this.isDrawing &&
+            this.snappedShape &&
+            this.snapAnchor
+        ) {
+            const transformed = transformSnappedShape(
+                this.snappedShape,
+                this.snapAnchor,
+                pendingSnapDragPoint,
+            );
+            this.queuedCount = 0;
+            const restored =
+                await this._tileHistoryManager?.restoreActiveLayerFromShadow(
+                    layerTarget,
+                );
+            if (restored) {
+                await this.renderShapeToQueue(transformed, flushCurrentStamps);
+                await flushCurrentStamps();
             }
         }
     }

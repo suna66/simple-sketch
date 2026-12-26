@@ -38,8 +38,8 @@ sequenceDiagram
    ストロークのバウンディングボックスを `256×256` タイル境界にスナップし、`shadowTarget`（before）と `layerTarget`（after）から該当領域を一括リードバックします。`isRgbaEqual()` で未変更タイルをスキップし、変更タイルのみ `encodeRgba()` で圧縮して `PixelPatchCommand` を作成します。
 3. **復元 (`undo` / `redo` / `applyTilePatches`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts:360-446`, `785-851`)
    `decodeRgba()` で展開したタイルピクセルを一時 `THREE.DataTexture` に流し込み、`blitMat`（`NoBlending`）で対象タイルの位置のみへ上書き描画した後、即座に `tileTexture.dispose()` します。
-4. **ストローク取消 (`revertStroke`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts:307-335`)
-   Triggered / 2 本指ジェスチャー割り込み等の `cancelStroke` 受信時に呼ばれ、`strokeReady` 完了後に `copyFullTarget()` で `shadowTarget` から `activeLayerTarget` へ即時復元し、Undo 履歴を積まずにストローク状態を解除します。
+4. **ストローク取消とクイックシェイプ復元 (`revertStroke` / `restoreActiveLayerFromShadow`, `DES-HIST-002`)** (`sketch-app/src/worker/brush/TileHistoryManager.ts`)
+   2 本指ジェスチャー割り込み等の `cancelStroke` 受信時は `revertStroke()` で `shadowTarget` から `activeLayerTarget` へ即時復元し、Undo 履歴を積まずにストローク状態を解除します。クイックシェイプのスナップ・ドラッグ再描画時は `restoreActiveLayerFromShadow()` で `strokeActive` を維持したまま巻き戻し＋`currentBounds` リセットを行い、`pointerup` 時に Undo 1 件として確定します。
 5. **マルチレイヤー対応**
    `PixelPatchCommand` が `layerId` を保持しており、`getLayerTarget(layerId)` が `LayerManager` から該当 `RenderTarget` を返すことで複数レイヤーを跨ぐ Undo/Redo に対応しています。レイヤー削除時は `removeLayerHistory(layerId)` で対象レイヤーの履歴エントリを両スタックから除外し、`historyBytes` を再計算します。
 

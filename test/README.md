@@ -65,7 +65,9 @@ test/
     ├── 05-responsive-and-help.spec.ts        # Keyboard shortcuts modal, tablet single-row toolbar, narrow ViewMenu popover
     ├── 06-autosave-and-projects.spec.ts      # OPFS autosave/restore, Projects modal thumbnails, switching & two-step delete
     ├── 07-layers.spec.ts                     # LayerPanel popup, multi-layer add/reorder/opacity/visibility/delete & OPFS v2
-    └── 08-brush-plugins.spec.ts              # Plugin ZIP import, built-in protection, popover select, delete & OPFS wipe recovery
+    ├── 08-brush-plugins.spec.ts              # Plugin ZIP import, built-in protection, popover select, delete & OPFS wipe recovery
+    ├── 09-pencil-tilt.spec.ts                # Stylus tilt anisotropic width shading, touch ignore & rotation/flip inverse transform
+    └── 10-quick-shape.spec.ts                # Hold-to-snap QuickShape (line/circle/triangle), post-snap drag adjust & 1-step Undo
 ```
 
 ## Notes

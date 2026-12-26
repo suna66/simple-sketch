@@ -51,6 +51,7 @@ Defined in `sketch-app/src/worker/brush/types.ts:27-53` and dispatched in `sketc
 | `exportPsd` | — | — | Export canvas as multi-layer PSD |
 | `undo` / `redo` | — | — | Undo or redo one stroke from tile history |
 | `cancelStroke` | — | — | Abort active stroke, clear queued stamps, and revert `layerTarget` from `shadowTarget` |
+| `snapShape` | — | — | Recognize active brush stroke as line/circle/ellipse/triangle/rectangle and redraw from `shadowTarget` (`DES-INPUT-003`) |
 | `clear` | — | — | Clear layer and reset history |
 | `saveNow` | — | — | Immediately flush pending OPFS autosave |
 | `newProject` | — | — | Save active non-empty project and switch to a fresh blank canvas |

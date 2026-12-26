@@ -15,6 +15,7 @@
    - **パームリジェクション**: スタイラス（`"pen"`）で描画中に発生した `"touch"` 入力を無視します。
    - **2 本指ジェスチャー**: 2 本目の指が着地すると `"gesture"` モードへ移行してパン・ピンチズーム・回転を同時処理します。描画中だった場合は即座に `{ type: "cancelStroke" }` を送信し、Undo 履歴を汚さずに描きかけストロークを取り消します。
    - **3 本指タップ Undo**: 3 本指が `15px` 以内の移動で離された際に `{ type: "undo" }` を送信します。
+   - **クイックシェイプ静止検知 (`DES-INPUT-003`)**: 描画中に `500ms`・許容ブレ `6px` のホールドタイマーを監視し、静止時に `{ type: "snapShape" }` を送信します（`pointerup` / `pointercancel` / 2 本指ジェスチャー時は即時解除）。
    - `pointermove`（`phase = 1`）では `e.getCoalescedEvents()` でサンプル点を取得し、1点あたり 6 要素の `Float32Array`（`"touch"` は筆圧 `1.0` 固定）で Transferable 転送します。
 3. **キーボードショートカット (`useKeyboardShortcuts`)** (`sketch-app/src/hooks/useKeyboardShortcuts.ts`)
    `Space` パン、`Ctrl/Cmd+Z/Y`、`[` / `]`、`B`/`E`/`H`/`R`/`0`/`+`/`-` を処理し、`INPUT` / `TEXTAREA` フォーカス時は自動で無効化します。

@@ -44,6 +44,8 @@ Web Worker 内の描画処理は、`BrushEngine`、`StrokeQueue`、`ViewTransfor
   - キューが `8192` 件に達した場合はストローク途中でも `flushCurrentStamps()` を呼び出して溢れを防ぎます。
 - **GPU バッチ転送 (`flushToLayer`)** (`sketch-app/src/worker/brush/StrokeQueue.ts`)
   異方性 2D 回転スケール行列（`matrix[0] = cos(rot) * sizeX`, `matrix[1] = sin(rot) * sizeX`, `matrix[4] = -sin(rot) * sizeY`, `matrix[5] = cos(rot) * sizeY`）を組み立て、`stampMesh.instanceMatrix` と `aPressure` 属性に `addUpdateRange` で必要範囲のみマークして `layerTarget` へ `autoClear = false` で描画します。
+- **クイックシェイプ認識・ドラッグ調整 (`ShapeRecognizer.ts`, `DES-BRUSH-004`)**:
+  ブラシ描画中に間引き点列（最大 `2048` 点）を保持し、`snapShape` 受信時に **直線・円（真円/楕円、縦横比 `< 1.18` で真円化）・三角形・四角形** を認識します。`TileHistoryManager.restoreActiveLayerFromShadow()` で手描きストロークを巻き戻して理想図形を現在のブラシ質感で再描画し、`pointerup` までの後続 `pointermove` で終点やサイズ・回転をリアルタイム調整します（1 バッファ内の最終点のみ再描画）。
 
 ---
 

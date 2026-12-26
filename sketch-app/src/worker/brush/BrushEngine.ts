@@ -596,6 +596,31 @@ export class BrushEngine {
     }
 
     /**
+     * Snaps the active brush stroke into a clean geometric shape (QuickShape)
+     * when the pointer is held stationary. Disabled for eraser tools.
+     */
+    snapShape(): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            const activeLayer = this.layerManager?.getActiveLayer();
+            if (!activeLayer) return;
+            const activeRecord = this.pluginRegistry.getPlugin(
+                this.activePluginId,
+            );
+            const isBrushTool =
+                !activeRecord || activeRecord.manifest.category === "brush";
+            const snapped = await this.strokeQueue.snapActiveStroke(
+                activeLayer.renderTarget,
+                () => this.flushStampsAsync(),
+                isBrushTool,
+            );
+            if (snapped) {
+                this.isDisplayDirty = true;
+            }
+        });
+    }
+
+    /**
      * Clears only the active drawing layer and removes its undo/redo history.
      */
     clearLayer(): void {

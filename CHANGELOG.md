@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 2026-12-26: Add Procreate-style QuickShape hold-to-snap (line, circle/ellipse, triangle, rectangle) with live drag adjustment, fix WebGL multi-tile Undo Y-offset, and add E2E tests [CHG-0003] (sketch-app, test/specs/10-quick-shape.spec.ts, docs/design)
+
 - 2026-12-26: Switch color picker from @uiw/react-color-sketch to react-color SketchPicker (sketch-app)
 
 - 2026-12-26: Move plugins workspace to repository root with standalone build/copy scripts and copy built-in ZIPs to sketch-app/public/plugins (plugins, sketch-app, test, docs)

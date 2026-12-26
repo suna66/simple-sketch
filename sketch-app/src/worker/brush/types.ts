@@ -64,6 +64,7 @@ export type WorkerInMessage =
     | { type: "undo" }
     | { type: "redo" }
     | { type: "cancelStroke" }
+    | { type: "snapShape" }
     | { type: "clear" }
     | { type: "saveNow" }
     | { type: "newProject" }

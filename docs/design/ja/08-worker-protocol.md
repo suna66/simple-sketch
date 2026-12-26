@@ -51,6 +51,7 @@ sequenceDiagram
 | `exportPsd` | — | — | マルチレイヤー PSD 書き出しを実行 |
 | `undo` / `redo` | — | — | タイル履歴から 1 手戻す / やり直す |
 | `cancelStroke` | — | — | 進行中ストロークを破棄し、`shadowTarget` から `layerTarget` を復元 |
+| `snapShape` | — | — | 進行中ブラシストロークを直線・円/楕円・三角形・四角形へ認識補正し `shadowTarget` から再描画（`DES-INPUT-003`） |
 | `clear` | — | — | レイヤー消去および履歴リセット |
 | `saveNow` | — | — | 未保存の OPFS 自動保存を即時フラッシュ |
 | `newProject` | — | — | 描画済みプロジェクトを保存して新規白紙キャンバスへ切替 |
