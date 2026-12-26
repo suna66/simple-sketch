@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 2026-12-26: Move plugins workspace to repository root with standalone build/copy scripts and copy built-in ZIPs to sketch-app/public/plugins (plugins, sketch-app, test, docs)
+
 - 2026-12-20: Replace native color input with dark-themed @uiw/react-color-sketch popover picker and update E2E tests (sketch-app/src/components, test/specs)
 
 ## [Released]

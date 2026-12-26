@@ -27,6 +27,5 @@ dev-dist
 .serena/
 .wrangler/
 docs/.spec/
-sketch-app/public/plugin/
-sketch-app/plugins/dist/
+plugins/dist/
 .agents

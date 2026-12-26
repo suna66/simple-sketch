@@ -12,7 +12,7 @@ To prevent blocking the UI thread and keep drawing latency low, the entire Three
 
 - **Pencil, Eraser & Plugin System**
     - Manifest-driven (`manifest.json` + monochrome PNG mask) `PluginMaterial` using Three.js Shading Language (TSL) node materials, pressure-sensitive grain, paper tooth noise, and 6 pencil hardness grades (`2H`, `H`, `HB`, `B`, `2B`, `4B`)
-    - Built-in Pencil (`000000`) and Eraser (`999999`, alpha-subtraction blending) packaged as ZIP plugins into `public/plugin/` (`dist/assets/plugin/` on build, with offline fallback), plus external `.zip` brush/eraser plugin import persisted in OPFS (Safari/iOS compatible, lazy stamp loading)
+    - Built-in Pencil (`000000`) and Eraser (`999999`, alpha-subtraction blending) packaged in `plugins/` and copied to `sketch-app/public/plugins/` (`dist/assets/plugin/` on build, with offline fallback), plus external `.zip` brush/eraser plugin import persisted in OPFS (Safari/iOS compatible, lazy stamp loading)
     - High-frequency pointer input via `PointerEvent` (`getCoalescedEvents()`), capturing coordinates, `pressure` (fixed to `1.0` for touch), `tiltX`, and `tiltY` into a transferable `Float32Array`
     - Touch gestures & palm rejection (`BrushEvent`): 2-finger pinch zoom/pan/rotate (canceling any in-progress stroke via `cancelStroke`), 3-finger tap Undo, and ignoring touch input while drawing with a stylus
     - Batched stroke stamp rendering with `InstancedMesh`, incrementally baked into the active layer `RenderTarget`
@@ -74,6 +74,12 @@ simple-sketch/
 ├── README.md                 # Project overview (this file)
 ├── docs/                     # Specifications and design documentation
 │   └── design/              # Bilingual (en/ja) architecture & module wiki
+├── plugins/                  # Brush/eraser plugin workspace (sources, build & copy scripts)
+│   ├── package.json
+│   ├── scripts/              # build.mjs (ZIP packaging) & copy.mjs (copy built-ins to sketch-app/public/plugins/)
+│   ├── builtin-pencil/       # Built-in Pencil plugin (000000)
+│   ├── builtin-eraser/       # Built-in Eraser plugin (999999)
+│   └── sample-tattoo-dot/    # Sample external stamp plugin
 ├── test/                     # Playwright feature-based E2E test suite
 │   ├── README.md             # E2E setup & execution guide
 │   └── specs/                # Functional E2E specs (drawing, controls, view, export, OPFS)
@@ -81,9 +87,7 @@ simple-sketch/
     ├── index.html
     ├── package.json
     ├── vite.config.ts
-    ├── public/               # Favicon, SVG sprite, PWA icons (plugin/*.zip generated at build, gitignored)
-    ├── plugins/              # Unpacked built-in & sample plugin sources (builtin-pencil, builtin-eraser, sample-tattoo-dot)
-    ├── scripts/              # Build helpers (build-plugins.mjs)
+    ├── public/               # Favicon, SVG sprite, PWA icons, and built-in plugin ZIPs (plugins/)
     └── src/
         ├── App.tsx
         ├── hooks/                # Custom hooks (useSketchWorker, useKeyboardShortcuts, useSaveToast, useDropdown)
@@ -125,8 +129,9 @@ pnpm --dir sketch-app tsc --noEmit
 # Run ESLint
 pnpm --dir sketch-app lint
 
-# Build built-in & sample plugin ZIPs
-pnpm --dir sketch-app build:plugins
+# Build plugin ZIPs in plugins/ and copy built-in ZIPs to sketch-app/public/plugins/
+pnpm --dir plugins install
+pnpm --dir plugins build:copy
 
 # Build for production
 pnpm --dir sketch-app build

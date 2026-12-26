@@ -115,7 +115,7 @@ my-brush-plugin.zip
 
 ## 📋 サンプル `manifest.json`
 
-### ビルトイン鉛筆 (`sketch-app/plugins/builtin-pencil/manifest.json`)
+### ビルトイン鉛筆 (`plugins/builtin-pencil/manifest.json`)
 
 ```json
 {
@@ -152,7 +152,7 @@ my-brush-plugin.zip
 }
 ```
 
-### 外部サンプルスタンプブラシ (`sketch-app/plugins/sample-tattoo-dot/manifest.json`)
+### 外部サンプルスタンプブラシ (`plugins/sample-tattoo-dot/manifest.json`)
 
 ```json
 {
@@ -188,10 +188,10 @@ my-brush-plugin.zip
 
 ## 🛠️ ビルトイン・サンプル ZIP の生成
 
-`pnpm --dir sketch-app build:plugins`（`dev` / `build` 実行時にも自動実行）を実行すると、`sketch-app/scripts/build-plugins.mjs` により以下が生成されます（出力先ディレクトリはビルド成果物のため `.gitignore` で Git 管理外）：
-- `sketch-app/plugins/builtin-pencil/` → `sketch-app/public/plugin/builtin-pencil.zip`
-- `sketch-app/plugins/builtin-eraser/` → `sketch-app/public/plugin/builtin-eraser.zip`
-- `sketch-app/plugins/sample-tattoo-dot/` → `sketch-app/plugins/dist/sample-tattoo-dot.zip`
+プラグインのビルドはルート直下の `plugins/` 内で独立して実行します（`sketch-app` のビルド時にはプラグインのビルドは行いません）：
+- `pnpm --dir plugins build`: `plugins/` 配下の各プラグインディレクトリを `plugins/dist/*.zip`（Git 管理外）へパッケージング。
+- `pnpm --dir plugins copy`: ビルトイン ZIP（`builtin-pencil.zip`, `builtin-eraser.zip`）を `sketch-app/public/plugins/` へコピー。
+- `pnpm --dir plugins build:copy`: `build` と `copy` を連続実行。
 
 ---
 

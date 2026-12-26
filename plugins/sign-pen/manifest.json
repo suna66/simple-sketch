@@ -1,0 +1,44 @@
+{
+    "schemaVersion": 1,
+    "id": "sign-pen",
+    "name": "Sign Pen",
+    "version": "1.0.0",
+    "category": "brush",
+    "defaultSize": 5,
+    "supportsGrade": false,
+    "stamp": "stamp.png",
+    "shader": {
+        "preset": "stamp",
+        "paperGrain": {
+            "enabled": false,
+            "scale": 1.0,
+            "min": 1.0
+        },
+        "threshold": {
+            "base": 0.5,
+            "pressureScale": 0.1,
+            "softness": 0.04
+        },
+        "opacity": {
+            "base": 0.9,
+            "pressureScale": 0.1
+        },
+        "alphaTest": 0.02
+    },
+    "stroke": {
+        "sizeScale": 1.0,
+        "minSize": 1.0,
+        "pressureAffectsSize": false,
+        "pressureAffectsOpacity": false,
+        "spacing": {
+            "min": 0.5,
+            "sizeRatio": 0.08
+        },
+        "rotation": "none",
+        "defaultGradeConfig": {
+            "gamma": 1.0,
+            "maxDensity": 1.0,
+            "minSizeRatio": 1.0
+        }
+    }
+}

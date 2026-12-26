@@ -9,11 +9,11 @@ import { VitePWA } from "vite-plugin-pwa";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /**
- * Serves `public/plugin/*.zip` and generated `index.json` under `/assets/plugin/`
+ * Serves `public/plugins/*.zip` and generated `index.json` under `/assets/plugin/`
  * in dev mode and emits them under `dist/assets/plugin/` during production builds.
  */
 function builtinPluginsAssetPlugin(): Plugin {
-    const publicPluginDir = path.resolve(__dirname, "public", "plugin");
+    const publicPluginDir = path.resolve(__dirname, "public", "plugins");
     const distDir = path.resolve(__dirname, "dist");
     const listZipFiles = (): string[] => {
         if (!fs.existsSync(publicPluginDir)) return [];
@@ -66,7 +66,7 @@ function builtinPluginsAssetPlugin(): Plugin {
             });
         },
         closeBundle() {
-            const redundantDir = path.join(distDir, "plugin");
+            const redundantDir = path.join(distDir, "plugins");
             if (fs.existsSync(redundantDir)) {
                 fs.rmSync(redundantDir, { recursive: true, force: true });
             }

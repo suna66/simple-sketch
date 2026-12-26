@@ -115,7 +115,7 @@ my-brush-plugin.zip
 
 ## 📋 Example Manifests
 
-### Built-in Pencil (`sketch-app/plugins/builtin-pencil/manifest.json`)
+### Built-in Pencil (`plugins/builtin-pencil/manifest.json`)
 
 ```json
 {
@@ -152,7 +152,7 @@ my-brush-plugin.zip
 }
 ```
 
-### Sample External Stamp Brush (`sketch-app/plugins/sample-tattoo-dot/manifest.json`)
+### Sample External Stamp Brush (`plugins/sample-tattoo-dot/manifest.json`)
 
 ```json
 {
@@ -188,10 +188,10 @@ my-brush-plugin.zip
 
 ## 🛠️ Packaging Built-in & Sample Plugins
 
-Run `pnpm --dir sketch-app build:plugins` (invoked automatically by `dev` and `build`) to run `sketch-app/scripts/build-plugins.mjs`, which packages (output directories are gitignored as build artifacts):
-- `sketch-app/plugins/builtin-pencil/` → `sketch-app/public/plugin/builtin-pencil.zip`
-- `sketch-app/plugins/builtin-eraser/` → `sketch-app/public/plugin/builtin-eraser.zip`
-- `sketch-app/plugins/sample-tattoo-dot/` → `sketch-app/plugins/dist/sample-tattoo-dot.zip`
+Build plugins independently under `plugins/` (the `sketch-app` build does not rebuild plugins):
+- `pnpm --dir plugins build`: packages all plugin directories under `plugins/` into `plugins/dist/*.zip` (gitignored).
+- `pnpm --dir plugins copy`: copies built-in ZIPs (`builtin-pencil.zip`, `builtin-eraser.zip`) to `sketch-app/public/plugins/`.
+- `pnpm --dir plugins build:copy`: runs `build` and `copy` sequentially.
 
 ---
 

@@ -88,7 +88,7 @@ Replaces hardcoded brush/eraser classes with a single manifest-driven TSL materi
   - Sets `sizeX = Math.min(MAX_TOOL_SIZE, baseSize * (1 + (maxWidthScale - 1) * tiltFactor))` and `sizeY = baseSize`.
   - Scales `pressure = density * (1 - (1 - opacityScale) * tiltFactor)` so the existing `threshold = base - vPressure * pressureScale` naturally lowers opacity and emphasizes paper tooth without extra shader branches.
   - When `tiltFactor > 0`, aligns `rotation = Math.atan2(tiltY, tiltX)`.
-- **Built-in & Sample Plugins (`sketch-app/plugins/`)**:
+- **Built-in & Sample Plugins (`plugins/`)**:
   - `builtin-pencil` (`000000`): Built-in graphite pencil with `stamp.png`, paper tooth noise, and hardness grade support.
   - `builtin-eraser` (`999999`): Built-in radial alpha-subtraction eraser.
   - `sample-tattoo-dot`: External sample ZIP packaged from the 4-needle stipple brush.

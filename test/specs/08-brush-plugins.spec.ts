@@ -4,11 +4,11 @@ import { drawStroke, openSketchApp } from "../helpers/canvas";
 
 const sampleZipPath = path.resolve(
     process.cwd(),
-    "../sketch-app/plugins/dist/sample-tattoo-dot.zip",
+    "../plugins/dist/sample-tattoo-dot.zip",
 );
 const builtinPencilZipPath = path.resolve(
     process.cwd(),
-    "../sketch-app/public/plugin/builtin-pencil.zip",
+    "../sketch-app/public/plugins/builtin-pencil.zip",
 );
 
 test.describe("Brush Plugins (Built-in, Import, Select, Delete Fallback)", () => {

@@ -1,0 +1,14 @@
+{
+    "name": "sketch-plugins",
+    "private": true,
+    "version": "0.1.0",
+    "type": "module",
+    "scripts": {
+        "build": "node scripts/build.mjs",
+        "copy": "node scripts/copy.mjs",
+        "build:copy": "node scripts/build.mjs && node scripts/copy.mjs"
+    },
+    "devDependencies": {
+        "fflate": "^0.8.4"
+    }
+}

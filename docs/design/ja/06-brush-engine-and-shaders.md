@@ -88,7 +88,7 @@ flowchart LR
   - `sizeX = Math.min(MAX_TOOL_SIZE, baseSize * (1 + (maxWidthScale - 1) * tiltFactor))`、`sizeY = baseSize`。
   - `pressure = density * (1 - (1 - opacityScale) * tiltFactor)` とすることで、既存の `threshold = base - vPressure * pressureScale` によりシェーダー分岐を増やさず濃度減衰＋紙目強調（かすれ）を実現。
   - `tiltFactor > 0` のときは `rotation = Math.atan2(tiltY, tiltX)` に揃える。
-- **ビルトイン・サンプルプラグイン (`sketch-app/plugins/`)**:
+- **ビルトイン・サンプルプラグイン (`plugins/`)**:
   - `builtin-pencil`（`000000`）: `stamp.png`・紙目ノイズ・6段階硬度対応を備えたビルトイン鉛筆。
   - `builtin-eraser`（`999999`）: 放射状アルファ減算のビルトイン消しゴム。
   - `sample-tattoo-dot`: 4 針点描ブラシを切り出した外部サンプル ZIP。
