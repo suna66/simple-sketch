@@ -122,6 +122,7 @@ export class TileHistoryManager {
     private readonly blitScene: THREE.Scene;
     private readonly blitMesh: THREE.Mesh;
     private readonly blitMat: THREE.MeshBasicNodeMaterial;
+    private lastBlitTexture: THREE.Texture | null = null;
 
     private readonly isWebGLBackend: boolean;
 
@@ -649,6 +650,7 @@ export class TileHistoryManager {
         this.shadowTarget.dispose();
         this.blitMesh.geometry.dispose();
         this.blitMat.dispose();
+        this.lastBlitTexture = null;
     }
 
     /**
@@ -815,9 +817,11 @@ export class TileHistoryManager {
         source: THREE.RenderTarget,
         destination: THREE.RenderTarget,
     ): void {
-        this.blitMat.colorNode = texture(source.texture, uv());
-
-        this.blitMat.needsUpdate = true;
+        if (this.lastBlitTexture !== source.texture) {
+            this.blitMat.colorNode = texture(source.texture, uv());
+            this.blitMat.needsUpdate = true;
+            this.lastBlitTexture = source.texture;
+        }
 
         this.blitMesh.position.set(
             this.docWidth * 0.5,
@@ -933,6 +937,7 @@ export class TileHistoryManager {
                 tileTexture.needsUpdate = true;
 
                 try {
+                    this.lastBlitTexture = null;
                     this.blitMat.colorNode = texture(tileTexture, uv());
 
                     this.blitMat.needsUpdate = true;

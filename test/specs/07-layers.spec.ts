@@ -72,7 +72,7 @@ test.describe("Multi-Layer Popup, Reorder, Opacity, Visibility, and Persistence"
             .click();
         await expect(layerRows.nth(0)).toContainText("Layer 2");
 
-        // Close popup with Escape, draw a stroke on Layer 2, and wait for autosave.
+        // Close popup with Escape, draw a stroke on Layer 2, and save manually.
         await page.keyboard.press("Escape");
         await expect(layerPopup).toBeHidden();
 
@@ -81,6 +81,7 @@ test.describe("Multi-Layer Popup, Reorder, Opacity, Visibility, and Persistence"
             page.locator('button[title="Undo (Ctrl+Z)"]'),
         ).toBeEnabled();
 
+        await page.locator('button[aria-label="Save"]').click();
         const toast = page.locator('[role="status"]');
         await expect(toast).toContainText("Saved", { timeout: 10_000 });
 
@@ -126,6 +127,25 @@ test.describe("Multi-Layer Popup, Reorder, Opacity, Visibility, and Persistence"
             .click();
         await expect(layerRows).toHaveCount(1);
         await expect(layerRows.first()).toContainText("Layer 1");
+
+        // Add Layer 2 again, draw, then Clear Canvas resets to a single blank Layer 1.
+        await layerPopup.locator('button[aria-label="Add Layer"]').click();
+        await expect(layerRows).toHaveCount(2);
+        await page.keyboard.press("Escape");
+        await drawStroke(page, { x: 460, y: 300 }, { x: 640, y: 400 });
+        await expect(
+            page.locator('button[title="Undo (Ctrl+Z)"]'),
+        ).toBeEnabled();
+
+        await page.locator('button[title="Clear Canvas"]').click();
+        await expect(
+            page.locator('button[title="Undo (Ctrl+Z)"]'),
+        ).toBeDisabled();
+        await layersButton.click();
+        await expect(layerRows).toHaveCount(1);
+        await expect(layerRows.first()).toContainText("Layer 1");
+        await expect(layerRows.first()).toContainText("100%");
+        await expect(layerRows.first()).toHaveAttribute("aria-selected", "true");
 
         expect(pageErrors).toEqual([]);
     });
