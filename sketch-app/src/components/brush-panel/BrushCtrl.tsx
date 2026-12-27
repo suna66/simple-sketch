@@ -1,4 +1,8 @@
-import type { PluginSummary, ToolType } from "../../worker/brush.worker";
+import type {
+    LassoMode,
+    PluginSummary,
+    ToolType,
+} from "../../worker/brush.worker";
 import { useState } from "react";
 import { BsArrowLeftSquare, BsArrowRightSquare } from "react-icons/bs";
 import { IoReload } from "react-icons/io5";
@@ -9,6 +13,7 @@ import BrushMaterial from "./BrushMaterial";
 export interface BrushCtrlProps {
     size: number;
     activeTool: ToolType;
+    lassoMode: LassoMode;
     plugins: readonly PluginSummary[];
     activeBrushPluginId: string;
     activeEraserPluginId: string;
@@ -18,6 +23,7 @@ export interface BrushCtrlProps {
     gradeIndex: number;
     position?: "left" | "right";
     onToolChange: (tool: ToolType) => void;
+    onSelectLassoMode: (mode: LassoMode) => void;
     onSelectPlugin: (pluginId: string) => void;
     onColorChange: (hex: string, alpha: number) => void;
     onSizeChange: (nextSize: number, targetTool: ToolType) => void;
@@ -68,6 +74,7 @@ export default function BrushCtrl(prop: BrushCtrlProps) {
 
             <BrushMaterial
                 activeTool={prop.activeTool}
+                lassoMode={prop.lassoMode}
                 plugins={prop.plugins}
                 activeBrushPluginId={prop.activeBrushPluginId}
                 activeEraserPluginId={prop.activeEraserPluginId}
@@ -77,6 +84,7 @@ export default function BrushCtrl(prop: BrushCtrlProps) {
                 gradeIndex={prop.gradeIndex}
                 panelPosition={position}
                 onToolChange={prop.onToolChange}
+                onSelectLassoMode={prop.onSelectLassoMode}
                 onSelectPlugin={prop.onSelectPlugin}
                 onColorChange={prop.onColorChange}
                 onGradeChange={prop.onGradeChange}

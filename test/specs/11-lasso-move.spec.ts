@@ -264,4 +264,153 @@ test.describe("Lasso Selection & Move Tool", () => {
 
         expect(pageErrors).toEqual([]);
     });
+
+    test("switches to Lasso Fill via popover, fills with color and alpha, supports Undo/Redo, Escape cancel, and commits pending cut move", async ({
+        page,
+    }) => {
+        const pageErrors = await openSketchApp(page);
+
+        const canvas = page.locator("canvas#screen");
+        const box = (await canvas.boundingBox())!;
+
+        const lassoButton = page.locator("button[data-lasso-mode]");
+        const gradeButton = page.locator('button[title="pencil grade"]');
+        const colorButton = page.locator('button[title="Color"]');
+        const sizeSlider = page.locator('input[type="range"]').first();
+        const undoButton = page.locator('button[title="Undo (Ctrl+Z)"]');
+        const redoButton = page.locator(
+            'button[title="Redo (Ctrl+Y / Ctrl+Shift+Z)"]',
+        );
+
+        // AC-001: First click switches to Lasso (Cut / Move) without opening popover.
+        await expect(lassoButton).toHaveAttribute("data-lasso-mode", "cut");
+        await lassoButton.click();
+        await expect(lassoButton).toHaveAttribute("aria-pressed", "true");
+        const lassoMenu = page.getByRole("menu", { name: "Lasso Modes" });
+        await expect(lassoMenu).toBeHidden();
+        await expect(colorButton).toBeDisabled();
+
+        // Second click on active Lasso button opens Lasso Modes popover -> select Fill.
+        await lassoButton.click();
+        await expect(lassoMenu).toBeVisible();
+        await lassoMenu.getByRole("menuitem", { name: "Fill" }).click();
+        await expect(lassoMenu).toBeHidden();
+        await expect(lassoButton).toHaveAttribute("data-lasso-mode", "fill");
+        await expect(lassoButton).toHaveAttribute("title", "Lasso Fill (L)");
+
+        // AC-002: Color enabled in Fill mode, grade & size disabled; changing color/alpha keeps Fill active.
+        await expect(colorButton).toBeEnabled();
+        await expect(gradeButton).toBeDisabled();
+        await expect(sizeSlider).toBeDisabled();
+
+        await colorButton.click();
+        const pickerDialog = page.getByRole("dialog", { name: "Color Picker" });
+        await expect(pickerDialog).toBeVisible();
+        const hexInput = pickerDialog.locator("input").first();
+        await hexInput.click();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type("cc3322");
+        await expect(colorButton).toHaveAttribute("data-color", "#cc3322");
+        await expect(lassoButton).toHaveAttribute("aria-pressed", "true");
+        await expect(lassoButton).toHaveAttribute("data-lasso-mode", "fill");
+        await page.keyboard.press("Escape");
+        await expect(pickerDialog).toBeHidden();
+
+        // AC-003: Draw a lasso fill polygon centered on y=400 -> inside fills, outside stays blank.
+        const fillInsideClip = {
+            x: box.x + 560,
+            y: box.y + 380,
+            width: 40,
+            height: 40,
+        };
+        const fillOutsideClip = {
+            x: box.x + 700,
+            y: box.y + 380,
+            width: 40,
+            height: 40,
+        };
+        await drawLassoBox(page, box, 530, 350, 630, 450);
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(150);
+
+        expect(await countInkPixels(page, fillInsideClip)).toBeGreaterThan(
+            1200,
+        );
+        expect(await countInkPixels(page, fillOutsideClip)).toBe(0);
+
+        // AC-004: Single Undo removes fill completely; Redo restores it.
+        await expect(undoButton).toBeEnabled();
+        await undoButton.click();
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(150);
+        expect(await countInkPixels(page, fillInsideClip)).toBe(0);
+
+        await expect(redoButton).toBeEnabled();
+        await redoButton.click();
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(150);
+        expect(await countInkPixels(page, fillInsideClip)).toBeGreaterThan(
+            1200,
+        );
+
+        // Undo back to clean canvas, then verify Escape cancels in-progress fill drag (AC-005).
+        await undoButton.click();
+        await page.waitForTimeout(150);
+        await page.mouse.move(box.x + 530, box.y + 350);
+        await page.mouse.down({ button: "left" });
+        await page.mouse.move(box.x + 630, box.y + 350, { steps: 5 });
+        await page.mouse.move(box.x + 630, box.y + 450, { steps: 5 });
+        await page.keyboard.press("Escape");
+        await page.mouse.up({ button: "left" });
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(150);
+        expect(await countInkPixels(page, fillInsideClip)).toBe(0);
+
+        // Tiny < 4px tap does not fill or push history.
+        await page.mouse.click(box.x + 580, box.y + 400);
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(100);
+        expect(await countInkPixels(page, fillInsideClip)).toBe(0);
+
+        // AC-007: Self-intersecting figure-8 & canvas-edge clipping fills without errors.
+        const fig8 = [
+            { x: 540, y: 360 },
+            { x: 640, y: 440 },
+            { x: 640, y: 360 },
+            { x: 540, y: 440 },
+            { x: 540, y: 360 },
+        ];
+        await page.mouse.move(box.x + fig8[0].x, box.y + fig8[0].y);
+        await page.mouse.down({ button: "left" });
+        for (let i = 1; i < fig8.length; i++) {
+            await page.mouse.move(box.x + fig8[i].x, box.y + fig8[i].y, {
+                steps: 6,
+            });
+        }
+        await page.mouse.up({ button: "left" });
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(150);
+        expect(await countInkPixels(page, fillInsideClip)).toBeGreaterThan(200);
+
+        // AC-006: Switch to Cut / Move, drag selection (uncommitted), then switch back to Fill -> commits move.
+        await lassoButton.click();
+        await lassoMenu.getByRole("menuitem", { name: "Cut / Move" }).click();
+        await expect(lassoButton).toHaveAttribute("data-lasso-mode", "cut");
+        await expect(colorButton).toBeDisabled();
+
+        await drawLassoBox(page, box, 520, 340, 660, 460);
+        await dragCanvas(page, box, 590, 400, 720, 400);
+
+        // Switching to Fill commits the pending cut move.
+        await lassoButton.click();
+        await lassoMenu.getByRole("menuitem", { name: "Fill" }).click();
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(200);
+        expect(await countInkPixels(page, fillInsideClip)).toBe(0);
+        expect(await countInkPixels(page, fillOutsideClip)).toBeGreaterThan(
+            150,
+        );
+
+        expect(pageErrors).toEqual([]);
+    });
 });

@@ -2,9 +2,15 @@
 
 ## [Unreleased]
 
+- 2026-12-27: Add zoom-independent marching-ants dash animation to active Lasso Cut selection outlines (sketch-app/src/worker/brush)
+- 2026-12-27: Apply active brush plugin paperGrain texture to Lasso Fill shader on commit (sketch-app/src/worker, docs/design)
+- 2026-12-27: Implement Lasso Fill mode with Lasso Modes popover (`Cut / Move` / `Fill`), color/alpha fill rendering, design docs (DES-UI-004, DES-BRUSH-006, DES-PROTO-003), and E2E tests [CHG-0005] (sketch-app, test/specs/11-lasso-move.spec.ts, docs/design, README.md)
 - 2026-12-26: Sync per-plugin brush sizes between Worker and UI slider/cursor when switching brushes (sketch-app, test/specs/08-brush-plugins.spec.ts)
 - 2026-12-26: Fix quadratic stamp spacing gap on large spacing-configured brushes by unifying pixel-distance spacing in Material and StrokeQueue (sketch-app/src/worker)
 - 2026-12-26: Enable alpha (opacity) selection in SketchPicker with brush shader uniform and OPFS persistence (sketch-app, test/specs/02-brush-controls.spec.ts)
+
+## [Released]
+
 - 2026-12-26: Compact top toolbar buttons/icons and LayerPanel button to match BrushCtrl side panel sizing (sketch-app/src/components)
 - 2026-12-26: Add GitHub repository link to Help modal footer (sketch-app/src/components/toolbar/Help.tsx, test/specs/05-responsive-and-help.spec.ts)
 - 2026-12-26: Add freehand Lasso selection & floating move tool (`L`/`Esc`), compact BrushCtrl panel, fix WebGL2 shadowTarget Y-flip in TileHistoryManager, update design docs, and add E2E tests [CHG-0004] (sketch-app, test/specs/11-lasso-move.spec.ts, docs/design, README.md)
@@ -13,15 +19,9 @@
 - 2026-12-26: Pulse Save button background between blue and gray when project has unsaved changes (sketch-app/src, test/specs/06-autosave-and-projects.spec.ts)
 - 2026-12-26: Replace OPFS autosave with manual toolbar Save button and cache blit texture in TileHistoryManager.copyFullTarget (sketch-app/src, test/specs)
 - 2026-12-26: Add Procreate-style QuickShape hold-to-snap (line, circle/ellipse, triangle, rectangle) with live drag adjustment, fix WebGL multi-tile Undo Y-offset, and add E2E tests [CHG-0003] (sketch-app, test/specs/10-quick-shape.spec.ts, docs/design)
-
 - 2026-12-26: Switch color picker from @uiw/react-color-sketch to react-color SketchPicker (sketch-app)
-
 - 2026-12-26: Move plugins workspace to repository root with standalone build/copy scripts and copy built-in ZIPs to sketch-app/public/plugins (plugins, sketch-app, test, docs)
-
 - 2026-12-20: Replace native color input with dark-themed @uiw/react-color-sketch popover picker and update E2E tests (sketch-app/src/components, test/specs)
-
-## [Released]
-
 - 2026-12-19: Implement stylus tilt shading with anisotropic width scaling, view-inverse tilt transform, optional manifest tilt config, and E2E test [CHG-0002] (sketch-app, test/specs/09-pencil-tilt.spec.ts)
 - 2026-12-19: Add pencil tilt shading design updates (DES-INPUT-002, DES-BRUSH-002/003, DES-PLUGIN-002) and CHG-0002 change history (docs/design)
 - 2026-12-19: Fix Zoom control turning dark in dark-scheme browsers like Brave by replacing daisyUI theme-dependent input class with explicit colors (sketch-app/src/components/toolbar/Zoom.tsx)
