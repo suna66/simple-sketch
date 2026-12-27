@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 2026-12-27: Inject google-site-verification meta tag from .env / VITE_GOOGLE_SITE_VERIFICATION at build time and add .env.example (sketch-app/vite.config.ts, sketch-app/index.html, sketch-app/.env.example, .gitignore)
+
 ## [Released]
 
 - 2026-12-27: Update meta description in sketch-app/index.html to reflect current sketchbook features (sketch-app/index.html)

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
@@ -74,54 +74,89 @@ function builtinPluginsAssetPlugin(): Plugin {
     };
 }
 
+/**
+ * Injects the google-site-verification meta tag into index.html when
+ * VITE_GOOGLE_SITE_VERIFICATION is provided in the build environment.
+ */
+function googleSiteVerificationPlugin(token?: string): Plugin {
+    const trimmed = token?.trim();
+    return {
+        name: "google-site-verification",
+        transformIndexHtml() {
+            if (!trimmed) return [];
+            return [
+                {
+                    tag: "meta",
+                    attrs: {
+                        name: "google-site-verification",
+                        content: trimmed,
+                    },
+                    injectTo: "head",
+                },
+            ];
+        },
+    };
+}
+
 // https://vite.dev/config/
-export default defineConfig({
-    plugins: [
-        builtinPluginsAssetPlugin(),
-        react(),
-        tailwindcss(),
-        VitePWA({
-            registerType: "autoUpdate",
-            devOptions: {
-                enabled: true,
-            },
-            includeAssets: ["favicon.svg", "icons.svg"],
-            manifest: {
-                name: "Simple Sketch Book App",
-                short_name: "SimpleSketch",
-                description: "Simple sketch book application",
-                theme_color: "#222226",
-                background_color: "#222226",
-                display: "standalone",
-                start_url: "/",
-                icons: [
-                    {
-                        src: "icon-192x192.png",
-                        sizes: "192x192",
-                        type: "image/png",
-                        purpose: "any",
-                    },
-                    {
-                        src: "icon-512x512.png",
-                        sizes: "512x512",
-                        type: "image/png",
-                        purpose: "any",
-                    },
-                ],
-            },
-            workbox: {
-                globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,json,zip}"],
-                navigateFallback: "index.html",
-            },
-        }),
-    ],
-    build: {
-        minify: "terser",
-        terserOptions: {
-            compress: {
-                drop_console: true,
-                drop_debugger: true,
+export default defineConfig(({ mode }) => {
+    const rootEnv = loadEnv(mode, path.resolve(__dirname, ".."), "");
+    const appEnv = loadEnv(mode, __dirname, "");
+    const siteVerification =
+        appEnv.VITE_GOOGLE_SITE_VERIFICATION ||
+        rootEnv.VITE_GOOGLE_SITE_VERIFICATION;
+
+    return {
+        plugins: [
+            builtinPluginsAssetPlugin(),
+            googleSiteVerificationPlugin(siteVerification),
+            react(),
+            tailwindcss(),
+            VitePWA({
+                registerType: "autoUpdate",
+                devOptions: {
+                    enabled: true,
+                },
+                includeAssets: ["favicon.svg", "icons.svg"],
+                manifest: {
+                    name: "Simple Sketch Book App",
+                    short_name: "SimpleSketch",
+                    description: "Simple sketch book application",
+                    theme_color: "#222226",
+                    background_color: "#222226",
+                    display: "standalone",
+                    start_url: "/",
+                    icons: [
+                        {
+                            src: "icon-192x192.png",
+                            sizes: "192x192",
+                            type: "image/png",
+                            purpose: "any",
+                        },
+                        {
+                            src: "icon-512x512.png",
+                            sizes: "512x512",
+                            type: "image/png",
+                            purpose: "any",
+                        },
+                    ],
+                },
+                workbox: {
+                    globPatterns: [
+                        "**/*.{js,css,html,ico,png,svg,woff2,json,zip}",
+                    ],
+                    navigateFallback: "index.html",
+                },
+            }),
+        ],
+        build: {
+            minify: "terser",
+            terserOptions: {
+                compress: {
+                    drop_console: true,
+                    drop_debugger: true,
+                },
             },
         },
-    },
+    };
 });
