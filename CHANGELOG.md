@@ -2,15 +2,15 @@
 
 ## [Unreleased]
 
+## [Released]
+
+- 2026-12-27: Update meta description in sketch-app/index.html to reflect current sketchbook features (sketch-app/index.html)
 - 2026-12-27: Add zoom-independent marching-ants dash animation to active Lasso Cut selection outlines (sketch-app/src/worker/brush)
 - 2026-12-27: Apply active brush plugin paperGrain texture to Lasso Fill shader on commit (sketch-app/src/worker, docs/design)
 - 2026-12-27: Implement Lasso Fill mode with Lasso Modes popover (`Cut / Move` / `Fill`), color/alpha fill rendering, design docs (DES-UI-004, DES-BRUSH-006, DES-PROTO-003), and E2E tests [CHG-0005] (sketch-app, test/specs/11-lasso-move.spec.ts, docs/design, README.md)
 - 2026-12-26: Sync per-plugin brush sizes between Worker and UI slider/cursor when switching brushes (sketch-app, test/specs/08-brush-plugins.spec.ts)
 - 2026-12-26: Fix quadratic stamp spacing gap on large spacing-configured brushes by unifying pixel-distance spacing in Material and StrokeQueue (sketch-app/src/worker)
 - 2026-12-26: Enable alpha (opacity) selection in SketchPicker with brush shader uniform and OPFS persistence (sketch-app, test/specs/02-brush-controls.spec.ts)
-
-## [Released]
-
 - 2026-12-26: Compact top toolbar buttons/icons and LayerPanel button to match BrushCtrl side panel sizing (sketch-app/src/components)
 - 2026-12-26: Add GitHub repository link to Help modal footer (sketch-app/src/components/toolbar/Help.tsx, test/specs/05-responsive-and-help.spec.ts)
 - 2026-12-26: Add freehand Lasso selection & floating move tool (`L`/`Esc`), compact BrushCtrl panel, fix WebGL2 shadowTarget Y-flip in TileHistoryManager, update design docs, and add E2E tests [CHG-0004] (sketch-app, test/specs/11-lasso-move.spec.ts, docs/design, README.md)
