@@ -68,7 +68,7 @@ test/
     ├── 08-brush-plugins.spec.ts              # Plugin ZIP import, built-in protection, popover select, delete & OPFS wipe recovery
     ├── 09-pencil-tilt.spec.ts                # Stylus tilt anisotropic width shading, touch ignore & rotation/flip inverse transform
     ├── 10-quick-shape.spec.ts                # Hold-to-snap QuickShape (line/circle/triangle), post-snap drag adjust & 1-step Undo
-    └── 11-lasso-move.spec.ts                 # Lasso selection, multi-drag floating move, commit/cancel (Esc/Undo/outside tap) & 1-step Undo
+    └── 11-lasso-move.spec.ts                 # Lasso Cut/Move & Lasso Fill popover, floating move, color/alpha fill, cancel & 1-step Undo
 ```
 
 ## Notes

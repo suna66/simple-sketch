@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type {
+    LassoMode,
     LayerMeta,
     PaperType,
     PluginImportResult,
@@ -50,6 +51,7 @@ export default function ThreeView() {
     const brushCursorRef = useRef<HTMLDivElement>(null);
 
     const [activeTool, setActiveTool] = useState<ToolType>("brush");
+    const [lassoMode, setLassoMode] = useState<LassoMode>("cut");
     const [paperType, setPaperType] = useState<PaperType>("plain");
     const [brushColor, setBrushColor] = useState<string>("#222226");
     const [brushAlpha, setBrushAlpha] = useState<number>(1.0);
@@ -240,6 +242,16 @@ export default function ThreeView() {
     };
 
     /**
+     * Switches the active lasso mode ("cut" or "fill") and activates the lasso tool.
+     */
+    const handleSelectLassoMode = (nextMode: LassoMode): void => {
+        setLassoMode(nextMode);
+        setActiveTool("lasso");
+        postMessage({ type: "setLassoMode", mode: nextMode });
+        postMessage({ type: "setTool", tool: "lasso" });
+    };
+
+    /**
      * Selects a specific plugin by ID and notifies the worker.
      */
     const handleSelectPlugin = (pluginId: string): void => {
@@ -275,7 +287,7 @@ export default function ThreeView() {
     };
 
     /**
-     * Updates the brush color and alpha in the worker and switches the active tool back to brush.
+     * Updates the brush color and alpha in the worker, keeping lasso fill active when in fill mode.
      */
     const handleColorChange = (hexNumber: number, alpha: number): void => {
         const clampedAlpha = Math.min(1, Math.max(0, alpha));
@@ -286,7 +298,9 @@ export default function ThreeView() {
             color: hexNumber,
             alpha: clampedAlpha,
         });
-        selectTool("brush");
+        if (!(activeTool === "lasso" && lassoMode === "fill")) {
+            selectTool("brush");
+        }
     };
 
     /**
@@ -430,6 +444,7 @@ export default function ThreeView() {
             <BrushCtrl
                 size={activeToolSize}
                 activeTool={activeTool}
+                lassoMode={lassoMode}
                 plugins={plugins}
                 activeBrushPluginId={activeBrushPluginId}
                 activeEraserPluginId={activeEraserPluginId}
@@ -438,6 +453,7 @@ export default function ThreeView() {
                 alpha={brushAlpha}
                 gradeIndex={pencilGradeIndex}
                 onToolChange={selectTool}
+                onSelectLassoMode={handleSelectLassoMode}
                 onSelectPlugin={handleSelectPlugin}
                 onColorChange={handleColorInput}
                 onSizeChange={updateToolSize}

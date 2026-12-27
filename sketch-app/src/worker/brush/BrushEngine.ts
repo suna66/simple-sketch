@@ -19,6 +19,7 @@ import {
     MAX_STAMPS_PER_FRAME,
     PENCIL_GRADE_LIST,
     POINTER_STRIDE,
+    type LassoMode,
     type PaperType,
     type PencilGrade,
     type RestoredAppState,
@@ -300,10 +301,16 @@ export class BrushEngine {
             if (this.activeToolCategory === "lasso" && this.lassoManager) {
                 const history = this.strokeQueue.tileHistoryManager;
                 if (!history) return;
+                const activeBrushRecord = this.pluginRegistry.getPlugin(
+                    this.activeBrushPluginId,
+                );
                 const dirty = await this.lassoManager.processPointerBuffer(
                     buffer,
                     activeLayer,
                     history,
+                    this.brushColor,
+                    this.brushAlpha,
+                    activeBrushRecord?.manifest.shader.paperGrain,
                     () => {
                         this.postHistoryChanged();
                         this.markProjectDirty();
@@ -389,6 +396,30 @@ export class BrushEngine {
                 ? this.activeEraserPluginId
                 : this.activeBrushPluginId;
         this.setPlugin(targetPluginId);
+    }
+
+    /**
+     * Switches the active lasso mode ("cut" or "fill"), committing any pending
+     * floating cut move when transitioning to fill mode.
+     */
+    setLassoMode(mode: LassoMode): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            if (!this.lassoManager) return;
+            const prevMode = this.lassoManager.getMode();
+            if (prevMode === mode) return;
+            if (prevMode === "cut" && this.lassoManager.isActive()) {
+                await this.commitActiveLassoIfNeeded();
+            } else if (prevMode === "fill" && this.lassoManager.isActive()) {
+                await this.lassoManager.cancel(
+                    this.layerManager?.getActiveLayer(),
+                    this.strokeQueue.tileHistoryManager,
+                );
+                this.isDisplayDirty = true;
+                this.postHistoryChanged();
+            }
+            this.lassoManager.setMode(mode);
+        });
     }
 
     /**
@@ -1522,6 +1553,15 @@ export class BrushEngine {
 
         if (this.pendingGpuTasks === 0 && this.strokeQueue.hasQueuedStamps()) {
             this.enqueueGpuTask(() => this.flushStampsAsync());
+        }
+
+        if (
+            this.lassoManager?.updateAnimation(
+                performance.now() * 0.001,
+                this.viewTransform.getState().zoom,
+            )
+        ) {
+            this.isDisplayDirty = true;
         }
 
         if (this.isDisplayDirty) {

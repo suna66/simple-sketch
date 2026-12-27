@@ -2,6 +2,7 @@ import { BrushEngine } from "./brush/BrushEngine";
 import type { WorkerInMessage } from "./brush/types";
 
 export type {
+    LassoMode,
     LayerMeta,
     PaperType,
     PencilGrade,
@@ -41,6 +42,9 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
             break;
         case "setTool":
             engine.setTool(msg.tool);
+            break;
+        case "setLassoMode":
+            engine.setLassoMode(msg.mode);
             break;
         case "setColor":
             engine.setColor(msg.color, msg.alpha);

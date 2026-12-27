@@ -1,9 +1,13 @@
 import { SketchPicker, type ColorResult } from "react-color";
-import type { PluginSummary, ToolType } from "../../worker/brush.worker";
+import type {
+    LassoMode,
+    PluginSummary,
+    ToolType,
+} from "../../worker/brush.worker";
 import { PENCIL_GRADE_LIST } from "../../worker/brush/types";
 import { FaPencil } from "react-icons/fa6";
 import { BsEraserFill } from "react-icons/bs";
-import { LuLasso } from "react-icons/lu";
+import { LuLasso, LuPaintBucket } from "react-icons/lu";
 import { useDropdown } from "../../hooks/useDropdown";
 
 const SKETCH_PRESET_COLORS = [
@@ -36,6 +40,7 @@ const DARK_SKETCH_STYLES = {
 
 export interface BrushMaterialProps {
     activeTool: ToolType;
+    lassoMode: LassoMode;
     plugins: readonly PluginSummary[];
     activeBrushPluginId: string;
     activeEraserPluginId: string;
@@ -45,6 +50,7 @@ export interface BrushMaterialProps {
     gradeIndex: number;
     panelPosition?: "left" | "right";
     onToolChange: (tool: ToolType) => void;
+    onSelectLassoMode: (mode: LassoMode) => void;
     onSelectPlugin: (pluginId: string) => void;
     onColorChange: (hex: string, alpha: number) => void;
     onGradeChange?: (idx: number) => void;
@@ -73,6 +79,7 @@ function hexAndAlphaToRgba(
 export default function BrushMaterial(prop: BrushMaterialProps) {
     const brushDropdown = useDropdown();
     const eraserDropdown = useDropdown();
+    const lassoDropdown = useDropdown();
     const colorDropdown = useDropdown();
 
     const brushPlugins = prop.plugins.filter((p) => p.category === "brush");
@@ -80,7 +87,9 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
     const activePlugin = prop.plugins.find((p) => p.id === prop.activePluginId);
     const isGradeSupported =
         prop.activeTool === "brush" && (activePlugin?.supportsGrade ?? true);
-    const isColorEnabled = prop.activeTool === "brush";
+    const isColorEnabled =
+        prop.activeTool === "brush" ||
+        (prop.activeTool === "lasso" && prop.lassoMode === "fill");
 
     /**
      * Advances to the next pencil hardness grade in PENCIL_GRADE_LIST and notifies the parent.
@@ -96,6 +105,7 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
      */
     const handleCategoryClick = (category: "brush" | "eraser"): void => {
         colorDropdown.close();
+        lassoDropdown.close();
         if (prop.activeTool !== category) {
             brushDropdown.close();
             eraserDropdown.close();
@@ -112,24 +122,28 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
     };
 
     /**
-     * Switches to the lasso selection tool and closes any open popovers.
+     * Switches to the lasso tool if inactive, or toggles the lasso mode popover if already active.
      */
     const handleLassoClick = (): void => {
         brushDropdown.close();
         eraserDropdown.close();
         colorDropdown.close();
         if (prop.activeTool !== "lasso") {
+            lassoDropdown.close();
             prop.onToolChange("lasso");
+            return;
         }
+        lassoDropdown.toggle();
     };
 
     /**
-     * Toggles the color picker popover when a brush tool is active.
+     * Toggles the color picker popover when brush or lasso fill mode is active.
      */
     const handleColorButtonClick = (): void => {
         if (!isColorEnabled) return;
         brushDropdown.close();
         eraserDropdown.close();
+        lassoDropdown.close();
         colorDropdown.toggle();
     };
 
@@ -236,19 +250,73 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
 
             <div className="flex pb-1"></div>
 
-            <button
-                type="button"
-                className={`btn btn-circle h-8 w-8 min-h-0 ${
-                    prop.activeTool === "lasso"
-                        ? "bg-sky-600 hover:bg-sky-500 text-white border-sky-400"
-                        : ""
-                }`}
-                onClick={handleLassoClick}
-                title="Lasso (L)"
-                aria-pressed={prop.activeTool === "lasso"}
-            >
-                <LuLasso size={16} />
-            </button>
+            <div className="relative" ref={lassoDropdown.containerRef}>
+                <button
+                    type="button"
+                    className={`btn btn-circle h-8 w-8 min-h-0 ${
+                        prop.activeTool === "lasso"
+                            ? "bg-sky-600 hover:bg-sky-500 text-white border-sky-400"
+                            : ""
+                    }`}
+                    onClick={handleLassoClick}
+                    title={
+                        prop.lassoMode === "fill"
+                            ? "Lasso Fill (L)"
+                            : "Lasso (L)"
+                    }
+                    aria-pressed={prop.activeTool === "lasso"}
+                    data-lasso-mode={prop.lassoMode}
+                >
+                    {prop.lassoMode === "fill" ? (
+                        <LuPaintBucket size={15} />
+                    ) : (
+                        <LuLasso size={16} />
+                    )}
+                </button>
+                {lassoDropdown.isOpen && (
+                    <div
+                        role="menu"
+                        aria-label="Lasso Modes"
+                        className={`absolute top-0 ${popoverSideClass} z-20 min-w-40 rounded bg-neutral-950/95 border border-white/15 p-1.5 shadow-xl text-white`}
+                    >
+                        <div className="px-2 py-1 text-[11px] font-semibold text-neutral-400 border-b border-white/10 mb-1">
+                            Lasso Modes
+                        </div>
+                        <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                                prop.onSelectLassoMode("cut");
+                                lassoDropdown.close();
+                            }}
+                            className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-xs text-left cursor-pointer transition ${
+                                prop.lassoMode === "cut"
+                                    ? "bg-sky-600 text-white"
+                                    : "hover:bg-white/10 text-neutral-200"
+                            }`}
+                        >
+                            <LuLasso size={13} className="shrink-0" />
+                            <span>Cut / Move</span>
+                        </button>
+                        <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                                prop.onSelectLassoMode("fill");
+                                lassoDropdown.close();
+                            }}
+                            className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-xs text-left cursor-pointer transition ${
+                                prop.lassoMode === "fill"
+                                    ? "bg-sky-600 text-white"
+                                    : "hover:bg-white/10 text-neutral-200"
+                            }`}
+                        >
+                            <LuPaintBucket size={13} className="shrink-0" />
+                            <span>Fill</span>
+                        </button>
+                    </div>
+                )}
+            </div>
 
             <div className="flex pb-1"></div>
 

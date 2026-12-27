@@ -1,10 +1,31 @@
 import * as THREE from "three/webgpu";
-import { texture, uv } from "three/tsl";
-import { POINTER_STRIDE } from "./types";
+import {
+    attribute,
+    dot,
+    float,
+    floor,
+    fract,
+    mix,
+    positionWorld,
+    sin,
+    step,
+    texture,
+    uniform,
+    uv,
+    vec2,
+    vec3,
+} from "three/tsl";
+import { POINTER_STRIDE, type LassoMode } from "./types";
 import type { LayerEntry } from "./LayerManager";
 import type { TileHistoryManager } from "./TileHistoryManager";
 
 export type LassoState = "idle" | "drawing" | "selected" | "moving";
+
+export interface LassoFillGrainConfig {
+    enabled: boolean;
+    scale: number;
+    min: number;
+}
 
 interface Point2D {
     x: number;
@@ -20,7 +41,8 @@ interface IntRect {
 
 const MIN_POINT_DIST_SQ = 4.0; // 2px decimation threshold
 const MAX_POLYGON_POINTS = 2048;
-const MIN_SELECTION_EXTENT = 8; // px
+const MIN_SELECTION_EXTENT = 8; // px (cut/move)
+const MIN_FILL_EXTENT = 4; // px (fill)
 
 /**
  * Vertically flips an RGBA pixel buffer in place to convert between WebGL
@@ -86,9 +108,14 @@ export class LassoSelectionManager {
     // Outline overlay rendered on top of layers inside canvasGroup
     private readonly outlinePositions: Float32Array;
     private readonly outlinePositionAttr: THREE.BufferAttribute;
+    private readonly outlineDistances: Float32Array;
+    private readonly outlineDistAttr: THREE.BufferAttribute;
     private readonly outlineGeo: THREE.BufferGeometry;
     private readonly outlineMat: THREE.LineBasicNodeMaterial;
     private readonly outlineLine: THREE.Line;
+    private readonly outlineDashPhaseUniform: THREE.UniformNode<"float", number>;
+    private readonly outlineDashPeriodUniform: THREE.UniformNode<"float", number>;
+    private readonly outlineAnimatedUniform: THREE.UniformNode<"float", number>;
 
     // Reusable quad resources for blitting cutBase and floating textures onto RenderTarget
     private readonly blitGeo: THREE.PlaneGeometry;
@@ -98,7 +125,14 @@ export class LassoSelectionManager {
     private readonly blitFloatMat: THREE.MeshBasicNodeMaterial;
     private readonly blitFloatMesh: THREE.Mesh;
     private readonly blitFloatScene: THREE.Scene;
+    private readonly blitFillMat: THREE.MeshBasicNodeMaterial;
+    private readonly blitFillMesh: THREE.Mesh;
+    private readonly blitFillScene: THREE.Scene;
+    private readonly fillGrainEnabledUniform: THREE.UniformNode<"float", number>;
+    private readonly fillGrainScaleUniform: THREE.UniformNode<"float", number>;
+    private readonly fillGrainMinUniform: THREE.UniformNode<"float", number>;
 
+    private mode: LassoMode = "cut";
     private state: LassoState = "idle";
     private polygon: Point2D[] = [];
     private bbox: IntRect | null = null;
@@ -139,17 +173,46 @@ export class LassoSelectionManager {
         );
         this.outlinePositionAttr.setUsage(THREE.DynamicDrawUsage);
 
+        this.outlineDistances = new Float32Array(MAX_POLYGON_POINTS + 1);
+        this.outlineDistAttr = new THREE.BufferAttribute(
+            this.outlineDistances,
+            1,
+        );
+        this.outlineDistAttr.setUsage(THREE.DynamicDrawUsage);
+
         this.outlineGeo = new THREE.BufferGeometry();
         this.outlineGeo.setAttribute("position", this.outlinePositionAttr);
+        this.outlineGeo.setAttribute("aLineDist", this.outlineDistAttr);
         this.outlineGeo.setDrawRange(0, 0);
 
+        this.outlineDashPhaseUniform = uniform(0.0);
+        this.outlineDashPeriodUniform = uniform(12.0);
+        this.outlineAnimatedUniform = uniform(0.0);
+
+        const vLineDist = attribute("aLineDist", "float");
+        const dashPhase = fract(
+            vLineDist
+                .div(this.outlineDashPeriodUniform)
+                .sub(this.outlineDashPhaseUniform),
+        );
+        const isWhiteDash = step(float(0.5), dashPhase);
+        const marchingAntsColor = mix(
+            vec3(0.067, 0.094, 0.153), // dark charcoal (#111827)
+            vec3(1.0, 1.0, 1.0), // white (#ffffff)
+            isWhiteDash,
+        );
+
         this.outlineMat = new THREE.LineBasicNodeMaterial({
-            color: 0x0ea5e9,
             depthTest: false,
             depthWrite: false,
             transparent: true,
             opacity: 0.95,
         });
+        this.outlineMat.colorNode = mix(
+            vec3(0.055, 0.647, 0.914), // solid sky-blue (#0ea5e9) while drawing
+            marchingAntsColor,
+            this.outlineAnimatedUniform,
+        );
 
         this.outlineLine = new THREE.Line(this.outlineGeo, this.outlineMat);
         this.outlineLine.visible = false;
@@ -182,6 +245,54 @@ export class LassoSelectionManager {
         this.blitFloatMesh = new THREE.Mesh(this.blitGeo, this.blitFloatMat);
         this.blitFloatScene = new THREE.Scene();
         this.blitFloatScene.add(this.blitFloatMesh);
+
+        this.fillGrainEnabledUniform = uniform(0.0);
+        this.fillGrainScaleUniform = uniform(1.0);
+        this.fillGrainMinUniform = uniform(1.0);
+        this.blitFillMat = new THREE.MeshBasicNodeMaterial({
+            transparent: true,
+            depthTest: false,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            blending: THREE.NormalBlending,
+        });
+        this.blitFillMesh = new THREE.Mesh(this.blitGeo, this.blitFillMat);
+        this.blitFillScene = new THREE.Scene();
+        this.blitFillScene.add(this.blitFillMesh);
+    }
+
+    /**
+     * Returns the current lasso mode ("cut" or "fill").
+     */
+    public getMode(): LassoMode {
+        return this.mode;
+    }
+
+    /**
+     * Switches the active lasso mode ("cut" or "fill").
+     */
+    public setMode(mode: LassoMode): void {
+        this.mode = mode;
+        this.suppressUntilUp = false;
+    }
+
+    /**
+     * Advances the marching-ants dash animation while a cut selection is active.
+     * Returns true when the display scene should be re-rendered.
+     */
+    public updateAnimation(timeSec: number, zoom: number): boolean {
+        if (
+            this.disposed ||
+            this.mode !== "cut" ||
+            (this.state !== "selected" && this.state !== "moving")
+        ) {
+            return false;
+        }
+        const safeZoom = Math.max(0.1, zoom);
+        this.outlineDashPeriodUniform.value = 12.0 / safeZoom;
+        this.outlineDashPhaseUniform.value = (timeSec * 2.0) % 1.0;
+        this.outlineAnimatedUniform.value = 1.0;
+        return true;
     }
 
     /**
@@ -206,11 +317,27 @@ export class LassoSelectionManager {
         buffer: Float32Array,
         activeLayer: LayerEntry,
         tileHistoryManager: TileHistoryManager,
+        brushColor: number,
+        brushAlpha: number,
+        paperGrain: LassoFillGrainConfig | undefined,
         onCommitted: () => void,
         onSelectionStateChanged: () => void,
     ): Promise<boolean> {
         if (this.disposed || buffer.length < POINTER_STRIDE) {
             return false;
+        }
+
+        if (this.mode === "fill") {
+            return this.processFillPointerBuffer(
+                buffer,
+                activeLayer,
+                tileHistoryManager,
+                brushColor,
+                brushAlpha,
+                paperGrain,
+                onCommitted,
+                onSelectionStateChanged,
+            );
         }
 
         let dirty = false;
@@ -439,6 +566,207 @@ export class LassoSelectionManager {
         this.blitGeo.dispose();
         this.blitCutMat.dispose();
         this.blitFloatMat.dispose();
+        this.blitFillMat.dispose();
+    }
+
+    private async processFillPointerBuffer(
+        buffer: Float32Array,
+        activeLayer: LayerEntry,
+        tileHistoryManager: TileHistoryManager,
+        brushColor: number,
+        brushAlpha: number,
+        paperGrain: LassoFillGrainConfig | undefined,
+        onCommitted: () => void,
+        onSelectionStateChanged: () => void,
+    ): Promise<boolean> {
+        let dirty = false;
+
+        for (let i = 0; i < buffer.length; i += POINTER_STRIDE) {
+            const phase = buffer[i];
+            const x = buffer[i + 1];
+            const y = buffer[i + 2];
+
+            if (phase === 0) {
+                this.startDrawing(x, y);
+                dirty = true;
+            } else if (phase === 1) {
+                if (this.state === "drawing" && this.appendDrawingPoint(x, y)) {
+                    dirty = true;
+                }
+            } else if (phase === 2) {
+                if (this.state === "drawing") {
+                    await this.finishFillDrawing(
+                        activeLayer,
+                        tileHistoryManager,
+                        brushColor,
+                        brushAlpha,
+                        paperGrain,
+                        onCommitted,
+                    );
+                    onSelectionStateChanged();
+                    dirty = true;
+                }
+            }
+        }
+
+        return dirty;
+    }
+
+    private async finishFillDrawing(
+        activeLayer: LayerEntry,
+        tileHistoryManager: TileHistoryManager,
+        brushColor: number,
+        brushAlpha: number,
+        paperGrain: LassoFillGrainConfig | undefined,
+        onCommitted: () => void,
+    ): Promise<void> {
+        if (this.polygon.length < 3) {
+            this.resetState();
+            return;
+        }
+
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const pt of this.polygon) {
+            if (pt.x < minX) minX = pt.x;
+            if (pt.y < minY) minY = pt.y;
+            if (pt.x > maxX) maxX = pt.x;
+            if (pt.y > maxY) maxY = pt.y;
+        }
+
+        if (
+            maxX - minX < MIN_FILL_EXTENT &&
+            maxY - minY < MIN_FILL_EXTENT
+        ) {
+            this.resetState();
+            return;
+        }
+
+        const clampedMinX = Math.max(0, Math.floor(minX));
+        const clampedMinY = Math.max(0, Math.floor(minY));
+        const clampedMaxX = Math.min(this.docWidth, Math.ceil(maxX));
+        const clampedMaxY = Math.min(this.docHeight, Math.ceil(maxY));
+
+        if (clampedMinX >= clampedMaxX || clampedMinY >= clampedMaxY) {
+            this.resetState();
+            return;
+        }
+
+        const clampedAlpha = Math.min(1, Math.max(0, brushAlpha));
+        if (clampedAlpha <= 0) {
+            this.resetState();
+            return;
+        }
+
+        const bbox: IntRect = {
+            x: clampedMinX,
+            y: clampedMinY,
+            width: clampedMaxX - clampedMinX,
+            height: clampedMaxY - clampedMinY,
+        };
+
+        const fillCanvas = new OffscreenCanvas(bbox.width, bbox.height);
+        const ctx = fillCanvas.getContext("2d");
+        if (!ctx) {
+            this.resetState();
+            return;
+        }
+
+        const r = (brushColor >> 16) & 0xff;
+        const g = (brushColor >> 8) & 0xff;
+        const b = brushColor & 0xff;
+
+        ctx.beginPath();
+        for (let i = 0; i < this.polygon.length; i++) {
+            const lx = this.polygon[i].x - bbox.x;
+            const ly = this.polygon[i].y - bbox.y;
+            if (i === 0) {
+                ctx.moveTo(lx, ly);
+            } else {
+                ctx.lineTo(lx, ly);
+            }
+        }
+        ctx.closePath();
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${clampedAlpha})`;
+        ctx.fill("nonzero");
+
+        const rgba = new Uint8Array(
+            ctx.getImageData(0, 0, bbox.width, bbox.height).data,
+        );
+        if (this.isWebGLBackend) {
+            flipRowsInPlace(rgba, bbox.width, bbox.height);
+        }
+
+        tileHistoryManager.beginStroke(activeLayer.renderTarget);
+        await tileHistoryManager.waitUntilStrokeReady();
+        if (this.disposed) {
+            return;
+        }
+
+        const fillTex = this.createPixelTexture(rgba, bbox.width, bbox.height);
+        const prevTarget = this.renderer.getRenderTarget();
+        const prevAutoClear = this.renderer.autoClear;
+        const scaleY = this.isWebGLBackend ? -bbox.height : bbox.height;
+
+        const useGrain = Boolean(paperGrain?.enabled);
+        this.fillGrainEnabledUniform.value = useGrain ? 1.0 : 0.0;
+        this.fillGrainScaleUniform.value = paperGrain?.scale ?? 1.0;
+        this.fillGrainMinUniform.value = paperGrain?.min ?? 1.0;
+
+        try {
+            const fillSample = texture(fillTex, uv());
+            const paperCell = floor(
+                positionWorld.xy.mul(this.fillGrainScaleUniform),
+            );
+            const paperHash = fract(
+                sin(dot(paperCell, vec2(127.1, 311.7))).mul(43758.5453123),
+            );
+            const paper = mix(
+                this.fillGrainMinUniform,
+                float(1.0),
+                paperHash,
+            );
+            const grainFactor = mix(
+                float(1.0),
+                paper,
+                this.fillGrainEnabledUniform,
+            );
+
+            this.blitFillMat.colorNode = fillSample.rgb;
+            this.blitFillMat.opacityNode = fillSample.a.mul(grainFactor);
+            this.blitFillMat.needsUpdate = true;
+
+            this.blitFillMesh.position.set(
+                bbox.x + bbox.width * 0.5,
+                bbox.y + bbox.height * 0.5,
+                0,
+            );
+            this.blitFillMesh.scale.set(bbox.width, scaleY, 1);
+
+            this.renderer.setRenderTarget(activeLayer.renderTarget);
+            this.renderer.autoClear = false;
+            this.renderer.render(this.blitFillScene, this.bakeCamera);
+        } finally {
+            this.renderer.setRenderTarget(prevTarget);
+            this.renderer.autoClear = prevAutoClear;
+            fillTex.dispose();
+        }
+
+        tileHistoryManager.expandBounds(bbox.x, bbox.y, 0);
+        tileHistoryManager.expandBounds(
+            bbox.x + bbox.width,
+            bbox.y + bbox.height,
+            0,
+        );
+        tileHistoryManager.commitStroke(
+            activeLayer.meta.id,
+            activeLayer.renderTarget,
+            onCommitted,
+        );
+
+        this.resetState();
     }
 
     private startDrawing(x: number, y: number): void {
@@ -450,6 +778,7 @@ export class LassoSelectionManager {
         this.offsetX = 0;
         this.offsetY = 0;
         this.outlineLine.position.set(0, 0, 0.2);
+        this.outlineAnimatedUniform.value = 0.0;
         this.updateOutlineGeometry(false);
     }
 
@@ -514,6 +843,7 @@ export class LassoSelectionManager {
         }
 
         this.state = "selected";
+        this.outlineAnimatedUniform.value = 1.0;
         this.updateOutlineGeometry(true);
     }
 
@@ -527,26 +857,36 @@ export class LassoSelectionManager {
 
         const halfW = this.docWidth * 0.5;
         const halfH = this.docHeight * 0.5;
+        let accumDist = 0;
 
         for (let i = 0; i < count; i++) {
             const pt = this.polygon[i];
+            if (i > 0) {
+                const prev = this.polygon[i - 1];
+                accumDist += Math.hypot(pt.x - prev.x, pt.y - prev.y);
+            }
             const idx = i * 3;
             this.outlinePositions[idx] = pt.x - halfW;
             this.outlinePositions[idx + 1] = pt.y - halfH;
             this.outlinePositions[idx + 2] = 0;
+            this.outlineDistances[i] = accumDist;
         }
 
         let drawCount = count;
         if (closed) {
             const first = this.polygon[0];
+            const last = this.polygon[count - 1];
+            accumDist += Math.hypot(first.x - last.x, first.y - last.y);
             const idx = count * 3;
             this.outlinePositions[idx] = first.x - halfW;
             this.outlinePositions[idx + 1] = first.y - halfH;
             this.outlinePositions[idx + 2] = 0;
+            this.outlineDistances[count] = accumDist;
             drawCount = count + 1;
         }
 
         this.outlinePositionAttr.needsUpdate = true;
+        this.outlineDistAttr.needsUpdate = true;
         this.outlineGeo.setDrawRange(0, drawCount);
         this.outlineLine.visible = true;
     }
@@ -774,5 +1114,6 @@ export class LassoSelectionManager {
         this.outlineLine.visible = false;
         this.outlineLine.position.set(0, 0, 0.2);
         this.outlineGeo.setDrawRange(0, 0);
+        this.outlineAnimatedUniform.value = 0.0;
     }
 }
