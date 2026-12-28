@@ -10,7 +10,7 @@ export interface BrushSizeProps {
  * Vertical tool-size slider displayed inside the dockable BrushCtrl side panel.
  */
 export default function BrushSize(prop: BrushSizeProps) {
-    const isDisabled = prop.activeTool === "lasso";
+    const isDisabled = prop.activeTool === "lasso" || prop.activeTool === "fill";
 
     return (
         <>

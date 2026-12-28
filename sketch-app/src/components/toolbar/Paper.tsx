@@ -60,9 +60,9 @@ export default function Paper({ value, onChange }: PaperProps) {
                 aria-haspopup="menu"
                 aria-expanded={isOpen}
             >
-                <ActiveIcon size={16} />
+                <ActiveIcon size={14} />
                 <LuChevronDown
-                    size={12}
+                    size={10}
                     className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
                 />
             </button>

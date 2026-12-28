@@ -173,7 +173,7 @@ export default function Projects({
                 title="Projects"
                 aria-label="Projects"
             >
-                <LuFolderOpen size={16} />
+                <LuFolderOpen size={14} />
             </button>
 
             <dialog

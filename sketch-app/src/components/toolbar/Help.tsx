@@ -21,6 +21,7 @@ const SHORTCUT_SECTIONS: ShortcutSection[] = [
             { combos: [["B"]], description: "Brush tool" },
             { combos: [["E"]], description: "Eraser tool" },
             { combos: [["L"]], description: "Lasso tool" },
+            { combos: [["G"]], description: "Bucket fill (gap close)" },
             { combos: [["Esc"]], description: "Cancel selection" },
             {
                 combos: [
@@ -75,7 +76,7 @@ export default function Help() {
                 title="Keyboard Shortcuts"
                 aria-label="Keyboard Shortcuts"
             >
-                <IoIosHelpCircleOutline size={18} />
+                <IoIosHelpCircleOutline size={16} />
             </button>
 
             <dialog ref={dialogRef} className="modal">

@@ -30,6 +30,7 @@ import { ViewTransformController } from "./ViewTransformController";
 import { TileHistoryManager } from "./TileHistoryManager";
 import { LayerManager } from "./LayerManager";
 import { LassoSelectionManager } from "./LassoSelectionManager";
+import { FloodFillManager } from "./FloodFillManager";
 import { PaperMaterial } from "../papers/PaperMaterial";
 import PluginMaterial from "../materials/PluginMaterial";
 import { PluginRegistry } from "../plugins/PluginRegistry";
@@ -79,6 +80,7 @@ export class BrushEngine {
     private renderer: THREE.WebGPURenderer | null = null;
     private layerManager: LayerManager | null = null;
     private lassoManager: LassoSelectionManager | null = null;
+    private floodFillManager: FloodFillManager | null = null;
     private displayCamera: THREE.OrthographicCamera | null = null;
     private bakeCamera: THREE.OrthographicCamera | null = null;
     private bakeScene: THREE.Scene | null = null;
@@ -250,6 +252,14 @@ export class BrushEngine {
             docHeight,
         );
 
+        // 4. Gap-closing flood fill manager
+        this.floodFillManager = new FloodFillManager(
+            this.renderer,
+            this.bakeCamera,
+            docWidth,
+            docHeight,
+        );
+
         this.displayScene.add(this.canvasGroup);
         this.viewTransform.attachGroup(this.canvasGroup);
         this.viewTransform.setZoom(height / docHeight);
@@ -327,6 +337,10 @@ export class BrushEngine {
                 return;
             }
 
+            if (this.activeToolCategory === "fill") {
+                return;
+            }
+
             await this.strokeQueue.processCanvasPointerBuffer(
                 buffer,
                 activeLayer.renderTarget,
@@ -382,7 +396,59 @@ export class BrushEngine {
     }
 
     /**
-     * Switches the active drawing tool category (or lasso selection tool).
+     * Executes a gap-closing (<= 3px) flood fill seeded at screen coordinates
+     * using all visible layers as reference and rendering onto the active layer.
+     */
+    floodFillAt(screenX: number, screenY: number): void {
+        if (!this.isInitialized) return;
+        const local = this.viewTransform.screenToCanvas(screenX, screenY);
+        const seedX = Math.floor(local.x);
+        const seedY = Math.floor(local.y);
+        if (
+            !Number.isFinite(seedX) ||
+            !Number.isFinite(seedY) ||
+            seedX < 0 ||
+            seedX >= this.docWidth ||
+            seedY < 0 ||
+            seedY >= this.docHeight
+        ) {
+            return;
+        }
+
+        this.enqueueGpuTask(async () => {
+            if (!this.layerManager || !this.floodFillManager) return;
+            const activeLayer = this.layerManager.getActiveLayer();
+            const history = this.strokeQueue.tileHistoryManager;
+            if (!activeLayer || !history) return;
+
+            await this.commitActiveLassoIfNeeded();
+            await this.flushStampsAsync();
+
+            const activeBrushRecord = this.pluginRegistry.getPlugin(
+                this.activeBrushPluginId,
+            );
+            const filled = await this.floodFillManager.executeFill(
+                seedX,
+                seedY,
+                this.layerManager.getLayers(),
+                activeLayer,
+                history,
+                this.brushColor,
+                this.brushAlpha,
+                activeBrushRecord?.manifest.shader.paperGrain,
+                () => {
+                    this.postHistoryChanged();
+                    this.markProjectDirty();
+                },
+            );
+            if (filled) {
+                this.isDisplayDirty = true;
+            }
+        });
+    }
+
+    /**
+     * Switches the active drawing tool category (or lasso / bucket fill tool).
      */
     setTool(tool: ToolType): void {
         if (!this.isInitialized) return;
@@ -390,6 +456,14 @@ export class BrushEngine {
             this.enqueueGpuTask(async () => {
                 await this.flushStampsAsync();
                 this.activeToolCategory = "lasso";
+            });
+            return;
+        }
+        if (tool === "fill") {
+            this.enqueueGpuTask(async () => {
+                await this.commitActiveLassoIfNeeded();
+                await this.flushStampsAsync();
+                this.activeToolCategory = "fill";
             });
             return;
         }
@@ -680,7 +754,7 @@ export class BrushEngine {
      * Sets the tool size for the target (or active) plugin material after flushing any pending stamps.
      */
     setToolSize(size: number, tool?: ToolType, pluginId?: string): void {
-        if (!this.isInitialized || tool === "lasso") return;
+        if (!this.isInitialized || tool === "lasso" || tool === "fill") return;
         this.enqueueGpuTask(async () => {
             await this.flushStampsAsync();
             const targetPluginId =
@@ -842,7 +916,11 @@ export class BrushEngine {
     snapShape(): void {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
-            if (this.activeToolCategory === "lasso") return;
+            if (
+                this.activeToolCategory === "lasso" ||
+                this.activeToolCategory === "fill"
+            )
+                return;
             const activeLayer = this.layerManager?.getActiveLayer();
             if (!activeLayer) return;
             const activeRecord = this.pluginRegistry.getPlugin(
@@ -1230,6 +1308,8 @@ export class BrushEngine {
      */
     dispose(): void {
         this.isInitialized = false;
+        this.floodFillManager?.dispose();
+        this.floodFillManager = null;
         this.lassoManager?.dispose();
         this.lassoManager = null;
         this.layerManager?.dispose();

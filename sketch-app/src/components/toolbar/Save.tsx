@@ -24,7 +24,7 @@ export default function Save({ isDirty = false, onClick }: SaveProps) {
                 aria-label="Save"
                 data-dirty={isDirty}
             >
-                <LuSave size={16} />
+                <LuSave size={14} />
             </button>
         </div>
     );

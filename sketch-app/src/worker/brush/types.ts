@@ -1,6 +1,6 @@
 import type { PluginImportResult, PluginSummary } from "../plugins/types";
 
-export const TOOL_TYPES = ["brush", "eraser", "lasso"] as const;
+export const TOOL_TYPES = ["brush", "eraser", "lasso", "fill"] as const;
 export type ToolType = (typeof TOOL_TYPES)[number];
 export type LassoMode = "cut" | "fill";
 export type PaperType = "plain" | "ruled" | "grid";
@@ -54,6 +54,7 @@ export type WorkerInMessage =
     | { type: "setLassoMode"; mode: LassoMode }
     | { type: "setColor"; color: number; alpha?: number }
     | { type: "pickColor"; screenX: number; screenY: number }
+    | { type: "floodFill"; screenX: number; screenY: number }
     | { type: "setSize"; size: number; tool?: ToolType; pluginId?: string }
     | { type: "setGrade"; grade: number }
     | { type: "setPaperType"; paperType: PaperType }
