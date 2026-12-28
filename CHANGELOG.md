@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- 2026-12-28: Add temporary Alt/Option eyedropper with multi-layer composited sampling, live cursor preview ring, design docs, and E2E tests [CHG-0006] (sketch-app, test/specs/12-eyedropper.spec.ts, docs/design, README.md)
 - 2026-12-27: Inject google-site-verification meta tag from .env / VITE_GOOGLE_SITE_VERIFICATION at build time and add .env.example (sketch-app/vite.config.ts, sketch-app/index.html, sketch-app/.env.example, .gitignore)
 
 ## [Released]

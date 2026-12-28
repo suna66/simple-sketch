@@ -15,6 +15,8 @@ import BrushEvent from "../components/canvas/BrushEvent";
 
 export interface SketchWorkerCallbacks {
     onViewChanged: (state: ViewTransformState) => void;
+    onColorPicked: (color: number) => void;
+    onEyedropperPickingChange: (picking: boolean) => void;
     onHistoryChanged: (canUndo: boolean, canRedo: boolean) => void;
     onLayersChanged: (layers: LayerMeta[], activeLayerId: string) => void;
     onRestored: (projectId: string, state: RestoredAppState) => void;
@@ -43,6 +45,7 @@ export interface UseSketchWorkerResult {
     postMessage: (msg: WorkerInMessage, transfer?: Transferable[]) => void;
     canvasSizeRef: RefObject<{ width: number; height: number }>;
     setSpacePressed: (pressed: boolean) => void;
+    setAltPressed: (pressed: boolean) => void;
 }
 
 /**
@@ -108,6 +111,15 @@ export function useSketchWorker({
         }
     }, []);
 
+    /**
+     * Updates Alt/Option eyedropper state on BrushEvent.
+     */
+    const setAltPressed = useCallback((pressed: boolean): void => {
+        if (brushEventRef.current) {
+            brushEventRef.current.isAltPressed = pressed;
+        }
+    }, []);
+
     useEffect(() => {
         const container = frameRef.current;
         if (!container) return;
@@ -132,6 +144,9 @@ export function useSketchWorker({
             switch (msg.type) {
                 case "viewChanged":
                     callbacksRef.current.onViewChanged(msg.state);
+                    break;
+                case "colorPicked":
+                    callbacksRef.current.onColorPicked(msg.color);
                     break;
                 case "historyChanged":
                     callbacksRef.current.onHistoryChanged(
@@ -213,6 +228,9 @@ export function useSketchWorker({
             (message: object, transfer?: Transferable[]) => {
                 workerRef.current?.postMessage(message, { transfer });
             },
+            (picking: boolean) => {
+                callbacksRef.current.onEyedropperPickingChange(picking);
+            },
         );
         brushEvent.init();
         brushEventRef.current = brushEvent;
@@ -239,5 +257,5 @@ export function useSketchWorker({
         };
     }, [frameRef, brushCursorRef, docWidth, docHeight]);
 
-    return { postMessage, canvasSizeRef, setSpacePressed };
+    return { postMessage, canvasSizeRef, setSpacePressed, setAltPressed };
 }

@@ -10,15 +10,16 @@
 
 1. **OffscreenCanvas・Worker・リサイズ制御 (`useSketchWorker`)** (`sketch-app/src/hooks/useSketchWorker.ts`)
    `<canvas id="screen">` を動的に生成して `transferControlToOffscreen()` を呼び出し、ドキュメントサイズ `1200×1697` で Worker を初期化します。`ResizeObserver` 同期、`onmessage` 振り分け（PNG/PSD 共通 `downloadBlob` 含む）、`visibilitychange`（`hidden`）/`pagehide` 時の `{ type: "saveNow" }` フラッシュを担います。
-2. **ポインター・マルチタッチジェスチャー・パームリジェクション (`BrushEvent`)** (`sketch-app/src/components/canvas/BrushEvent.ts`)
-   - 操作モード（`"none" | "draw" | "pan" | "gesture" | "three-finger"`）を一元管理します。
+2. **ポインター・マルチタッチジェスチャー・パームリジェクション・スポイト (`BrushEvent`)** (`sketch-app/src/components/canvas/BrushEvent.ts`)
+   - 操作モード（`"none" | "draw" | "pan" | "gesture" | "three-finger" | "eyedropper"`）を一元管理します。
+   - **一時スポイト (`DES-INPUT-004`)**: `Alt`（macOS: `Option`）押下中（`Space` パン優先・入力フォーム外）は左クリックおよびドラッグで `"eyedropper"` モードへ移行し、通常ストロークや QuickShape タイマーを発火させず `{ type: "pickColor", screenX, screenY }` を送信します。
    - **パームリジェクション**: スタイラス（`"pen"`）で描画中に発生した `"touch"` 入力を無視します。
    - **2 本指ジェスチャー**: 2 本目の指が着地すると `"gesture"` モードへ移行してパン・ピンチズーム・回転を同時処理します。描画中だった場合は即座に `{ type: "cancelStroke" }` を送信し、Undo 履歴を汚さずに描きかけストロークを取り消します。
    - **3 本指タップ Undo**: 3 本指が `15px` 以内の移動で離された際に `{ type: "undo" }` を送信します。
    - **クイックシェイプ静止検知 (`DES-INPUT-003`)**: 描画中に `500ms`・許容ブレ `6px` のホールドタイマーを監視し、静止時に `{ type: "snapShape" }` を送信します（`pointerup` / `pointercancel` / 2 本指ジェスチャー時は即時解除）。
    - `pointermove`（`phase = 1`）では `e.getCoalescedEvents()` でサンプル点を取得し、1点あたり 6 要素の `Float32Array`（`"touch"` は筆圧 `1.0` 固定）で Transferable 転送します。
 3. **キーボードショートカット (`useKeyboardShortcuts`)** (`sketch-app/src/hooks/useKeyboardShortcuts.ts`)
-   `Space` パン、`Ctrl/Cmd+Z/Y`、`[` / `]`、`B`/`E`/`H`/`R`/`0`/`+`/`-` を処理し、`INPUT` / `TEXTAREA` フォーカス時は自動で無効化します。
+   `Space` パン、`Alt`/`Option` 一時スポイト（`window.blur` / `visibilitychange` での強制解除付き、`DES-INPUT-004`）、`Ctrl/Cmd+Z/Y`、`[` / `]`、`B`/`E`/`L`/`Esc`/`H`/`R`/`0`/`+`/`-` を処理し、`INPUT` / `TEXTAREA` フォーカス時は自動で無効化します。
 4. **自動保存トースト (`useSaveToast`)** (`sketch-app/src/hooks/useSaveToast.ts`)
    `Saved` / `Failed to save` トーストの表示状態と自動非表示タイマーのクリーンアップを管理します。
 
@@ -50,6 +51,7 @@ this._sender({ type: "pointer", data: buffer }, [
 ## ⭕ BrushCursor (`sketch-app/src/components/canvas/BrushCursor.tsx`)
 
 `BrushCursor` は `pointerEvents: "none"` の円形オーバーレイです（第 1 段階では傾き連動の変形は行わず円形を維持: `NFR-005`）。
+`Alt` / `Option` 押下中のスポイト待機時はクロスヘア表示へ切り替わり、クリック／ドラッグによる色取得中はカーソル付近に現在の取得色プレビューリングを表示します（`DES-UI-005`、画面上にスポイト切替ボタンは配置しません）。
 `BrushEvent` の `onPointerMove` 内から `this._cursor.style.transform` を直接書き換えることで（`sketch-app/src/components/canvas/BrushEvent.ts:151-158`）、React の再レンダリングを発生させずにポインターへ追従します。
 
 ---

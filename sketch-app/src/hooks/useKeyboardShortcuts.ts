@@ -5,6 +5,7 @@ const DEG_15 = Math.PI / 12;
 
 export interface KeyboardShortcutHandlers {
     onSpaceChange: (pressed: boolean) => void;
+    onAltChange: (pressed: boolean) => void;
     onUndo: () => void;
     onRedo: () => void;
     onAdjustToolSize: (delta: number) => void;
@@ -49,6 +50,12 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): void {
             if (e.code === "Space") {
                 e.preventDefault();
                 handlersRef.current.onSpaceChange(true);
+                return;
+            }
+
+            if (e.key === "Alt") {
+                e.preventDefault();
+                handlersRef.current.onAltChange(true);
                 return;
             }
 
@@ -99,7 +106,7 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): void {
         };
 
         /**
-         * Releases Space-key panning mode when Space is released.
+         * Releases Space-key panning or Alt/Option eyedropper mode on key release.
          */
         const onKeyUp = (e: KeyboardEvent): void => {
             if (e.code === "Space") {
@@ -107,14 +114,37 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): void {
                     e.preventDefault();
                 }
                 handlersRef.current.onSpaceChange(false);
+            } else if (e.key === "Alt") {
+                handlersRef.current.onAltChange(false);
+            }
+        };
+
+        /**
+         * Resets held modifier states when window focus is lost or the tab hides.
+         */
+        const resetModifiers = (): void => {
+            handlersRef.current.onSpaceChange(false);
+            handlersRef.current.onAltChange(false);
+        };
+
+        const onVisibilityChange = (): void => {
+            if (document.visibilityState === "hidden") {
+                resetModifiers();
             }
         };
 
         window.addEventListener("keydown", onKeyDown);
         window.addEventListener("keyup", onKeyUp);
+        window.addEventListener("blur", resetModifiers);
+        document.addEventListener("visibilitychange", onVisibilityChange);
         return () => {
             window.removeEventListener("keydown", onKeyDown);
             window.removeEventListener("keyup", onKeyUp);
+            window.removeEventListener("blur", resetModifiers);
+            document.removeEventListener(
+                "visibilitychange",
+                onVisibilityChange,
+            );
         };
     }, []);
 }

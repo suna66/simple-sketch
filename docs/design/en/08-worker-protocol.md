@@ -40,6 +40,7 @@ Defined in `sketch-app/src/worker/brush/types.ts:27-53` and dispatched in `sketc
 | `setTool` | `tool: "brush" \| "eraser" \| "lasso"` | — | Switch active tool (commits pending lasso move when leaving `"lasso"`, `DES-PROTO-002`) |
 | `setLassoMode` | `mode: "cut" \| "fill"` | — | Switch lasso mode (commits pending `cut` move when switching to `fill`; discards active `fill` outline when switching to `cut`, `DES-PROTO-003`) |
 | `setColor` | `color: number, alpha?: number` | — | Set brush color (hex integer) and optional alpha (`0.0–1.0`) |
+| `pickColor` | `screenX: number, screenY: number` | — | Sample visible RGB color (all visible layers composited over paper) at screen coordinates and apply to brush (`DES-PROTO-004`) |
 | `setSize` | `size: number, tool?: ToolType` | — | Set tool size (`1–200`) |
 | `setGrade` | `grade: number` | — | Set pencil hardness grade by index into `PENCIL_GRADE_LIST` (`HB`, `B`, `2B`, `4B`, `H`, `2H`) |
 | `setPaperType` | `paperType: "plain" \| "ruled" \| "grid"` | — | Switch background paper pattern |
@@ -98,6 +99,7 @@ Defined in `sketch-app/src/worker/brush/types.ts:55-59` (and mirrored in `ThreeV
 | `type` | Payload | Description |
 | :--- | :--- | :--- |
 | `viewChanged` | `state: ViewTransformState` | Notifies updated `zoom`, `rotation`, `flipX`, `panX`, `panY` |
+| `colorPicked` | `color: number` | Notifies sampled 24-bit RGB color from eyedropper (`DES-PROTO-004`) |
 | `historyChanged` | `canUndo: boolean, canRedo: boolean` | Notifies updated undo/redo availability |
 | `exportedPng` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.png` download Blob |
 | `exportedPsd` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.psd` download Blob |

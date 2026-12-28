@@ -16,6 +16,8 @@ Rendering inside the Web Worker is orchestrated by `BrushEngine`, `StrokeQueue`,
   Unpacks and validates ZIP packages via `PluginRegistry` (`000000` Pencil and `999999` Eraser are built-in, protected, and backed by offline fallbacks), lazily resolves external stamp PNGs from OPFS and caches `PluginMaterial` per plugin ID, disposes replaced materials on overwrite, and falls back to built-in plugins when an active external plugin is deleted.
 - **WebGL Backend Compatibility** (`sketch-app/src/worker/brush/BrushEngine.ts:179-184`)
   When `isWebGLBackend` is true, applies `layerPlane.scale.y = -1` to compensate for RenderTarget Y-axis orientation.
+- **Temporary Eyedropper Sampling (`pickColorAt`, `DES-BRUSH-007`)**:
+  Converts `(screenX, screenY)` via `viewTransform.screenToCanvas()`, ignores out-of-bounds document coordinates, and coalesces rapid drag requests to the latest coordinate before scheduling on `gpuQueue`. After flushing queued stamps, reads `1×1` pixel from each visible layer (`readY = docHeight - 1 - docY` on WebGL2), alpha-composites back-to-front over paper color `#f8f7f3`, updates `brushColor` and all brush materials, and posts `colorPicked` (preserving `brushAlpha`, active tool, Undo history, and pending lasso selection).
 - **Resource Disposal (`dispose`)** (`sketch-app/src/worker/brush/BrushEngine.ts:449-465`)
   Explicitly calls `.dispose()` on `renderer`, `layerTarget`, `stampMesh.geometry`, `TileHistoryManager`, all tool materials, and `paperMaterial`.
 

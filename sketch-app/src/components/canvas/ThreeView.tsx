@@ -107,6 +107,8 @@ export default function ThreeView() {
     ]);
     const [activeLayerId, setActiveLayerId] = useState<string>("layer_1");
     const [isSaveDirty, setIsSaveDirty] = useState(false);
+    const [isAltPressed, setIsAltPressed] = useState(false);
+    const [isPickingColor, setIsPickingColor] = useState(false);
 
     const { toastStatus, toastVisible, showToast } = useSaveToast();
 
@@ -130,14 +132,19 @@ export default function ThreeView() {
         }));
     };
 
-    const { postMessage, canvasSizeRef, setSpacePressed } = useSketchWorker({
-        frameRef,
-        brushCursorRef,
-        docWidth: DocWidth,
-        docHeight: DocHeight,
-        callbacks: {
-            onViewChanged: setViewState,
-            onHistoryChanged: (nextCanUndo, nextCanRedo) => {
+    const { postMessage, canvasSizeRef, setSpacePressed, setAltPressed } =
+        useSketchWorker({
+            frameRef,
+            brushCursorRef,
+            docWidth: DocWidth,
+            docHeight: DocHeight,
+            callbacks: {
+                onViewChanged: setViewState,
+                onColorPicked: (hexNumber) => {
+                    setBrushColor(hexNumberToCss(hexNumber));
+                },
+                onEyedropperPickingChange: setIsPickingColor,
+                onHistoryChanged: (nextCanUndo, nextCanRedo) => {
                 setCanUndo(nextCanUndo);
                 setCanRedo(nextCanRedo);
             },
@@ -363,6 +370,10 @@ export default function ThreeView() {
 
     useKeyboardShortcuts({
         onSpaceChange: setSpacePressed,
+        onAltChange: (pressed) => {
+            setIsAltPressed(pressed);
+            setAltPressed(pressed);
+        },
         onUndo: () => postMessage({ type: "undo" }),
         onRedo: () => postMessage({ type: "redo" }),
         onAdjustToolSize: (delta) =>
@@ -488,6 +499,9 @@ export default function ThreeView() {
             <BrushCursor
                 ref={brushCursorRef}
                 size={activeTool === "lasso" ? 10 : activeToolSize}
+                isEyedropper={isAltPressed || isPickingColor}
+                isPickingColor={isPickingColor}
+                previewColor={brushColor}
             />
         </div>
     );

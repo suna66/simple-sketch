@@ -22,6 +22,13 @@ const SHORTCUT_SECTIONS: ShortcutSection[] = [
             { combos: [["E"]], description: "Eraser tool" },
             { combos: [["L"]], description: "Lasso tool" },
             { combos: [["Esc"]], description: "Cancel selection" },
+            {
+                combos: [
+                    ["Alt", "Click"],
+                    ["Option", "Click"],
+                ],
+                description: "Eyedropper (pick color)",
+            },
             { combos: [["["], ["]"]], description: "Decrease / Increase size" },
         ],
     },

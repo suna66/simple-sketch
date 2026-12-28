@@ -1,5 +1,11 @@
 type Point = { x: number; y: number };
-type InteractionMode = "none" | "draw" | "pan" | "gesture" | "three-finger";
+type InteractionMode =
+    | "none"
+    | "draw"
+    | "pan"
+    | "gesture"
+    | "three-finger"
+    | "eyedropper";
 
 /**
  * Handles canvas pointer, multi-touch gesture, and wheel events, translating them into worker messages.
@@ -8,6 +14,7 @@ export default class BrushEvent {
     private _canvas: HTMLCanvasElement;
     private _cursor: HTMLDivElement;
     private _sender: (message: object, transfer?: Transferable[]) => void;
+    private _onEyedropperStateChange?: (picking: boolean) => void;
 
     private _activePointers = new Map<number, Point>();
     private _activePointerId = 0;
@@ -17,6 +24,7 @@ export default class BrushEvent {
     private _mode: InteractionMode = "none";
     private _isMultiTouchLocked = false;
     private _isSpacePressed = false;
+    private _isAltPressed = false;
 
     private _lastPanX = 0;
     private _lastPanY = 0;
@@ -67,10 +75,12 @@ export default class BrushEvent {
         canvas: HTMLCanvasElement,
         cursor: HTMLDivElement,
         sender: (message: object, transfer?: Transferable[]) => void,
+        onEyedropperStateChange?: (picking: boolean) => void,
     ) {
         this._canvas = canvas;
         this._cursor = cursor;
         this._sender = sender;
+        this._onEyedropperStateChange = onEyedropperStateChange;
         this._cachedRect = canvas.getBoundingClientRect();
     }
 
@@ -79,6 +89,18 @@ export default class BrushEvent {
      */
     public set isSpacePressed(pressed: boolean) {
         this._isSpacePressed = pressed;
+    }
+
+    /**
+     * Updates whether the Alt/Option key is held down for temporary eyedropper sampling.
+     */
+    public set isAltPressed(pressed: boolean) {
+        this._isAltPressed = pressed;
+        if (!pressed && this._mode === "eyedropper") {
+            this._mode = "none";
+            this._activePointerId = 0;
+            this._onEyedropperStateChange?.(false);
+        }
     }
 
     /**
@@ -119,7 +141,21 @@ export default class BrushEvent {
     };
 
     /**
-     * Handles pointer-down input, transitioning between drawing, panning, two-finger gestures, and three-finger tap undo.
+     * Sends a single-point color sampling request for the given pointer event.
+     */
+    private sendPickColor = (e: PointerEvent): void => {
+        if (this._cachedRect.width === 0 || this._cachedRect.height === 0)
+            return;
+
+        this._sender({
+            type: "pickColor",
+            screenX: e.clientX - this._cachedRect.left,
+            screenY: e.clientY - this._cachedRect.top,
+        });
+    };
+
+    /**
+     * Handles pointer-down input, transitioning between drawing, panning, eyedropper, two-finger gestures, and three-finger tap undo.
      */
     private onPointerDown = (e: PointerEvent): void => {
         if (
@@ -160,6 +196,9 @@ export default class BrushEvent {
                 this._sender({ type: "cancelStroke" });
                 this._activePointerId = 0;
                 this._activePointerType = "";
+            } else if (this._mode === "eyedropper") {
+                this._activePointerId = 0;
+                this._onEyedropperStateChange?.(false);
             }
 
             this._mode = "gesture";
@@ -181,6 +220,14 @@ export default class BrushEvent {
                 this._mode = "pan";
                 this._lastPanX = e.clientX;
                 this._lastPanY = e.clientY;
+                return;
+            }
+
+            if (e.button === 0 && (this._isAltPressed || e.altKey)) {
+                this._mode = "eyedropper";
+                this._activePointerId = e.pointerId;
+                this._onEyedropperStateChange?.(true);
+                this.sendPickColor(e);
                 return;
             }
 
@@ -206,7 +253,11 @@ export default class BrushEvent {
             });
         }
 
-        if (this._mode === "draw" || this._activePointers.size === 0) {
+        if (
+            this._mode === "draw" ||
+            this._mode === "eyedropper" ||
+            this._activePointers.size === 0
+        ) {
             const x = e.clientX - this._cachedRect.left;
             const y = e.clientY - this._cachedRect.top;
 
@@ -302,6 +353,20 @@ export default class BrushEvent {
             return;
         }
 
+        if (
+            this._mode === "eyedropper" &&
+            this._activePointerId === e.pointerId
+        ) {
+            if (!this._isAltPressed && !e.altKey) {
+                this._activePointerId = 0;
+                this._mode = "none";
+                this._onEyedropperStateChange?.(false);
+                return;
+            }
+            this.sendPickColor(e);
+            return;
+        }
+
         if (this._mode === "draw" && this._activePointerId === e.pointerId) {
             if (
                 !this._isShapeSnapped &&
@@ -339,6 +404,15 @@ export default class BrushEvent {
 
         if (this._mode === "pan" && remaining === 0) {
             this._mode = "none";
+        }
+
+        if (
+            this._mode === "eyedropper" &&
+            this._activePointerId === e.pointerId
+        ) {
+            this._activePointerId = 0;
+            this._mode = "none";
+            this._onEyedropperStateChange?.(false);
         }
 
         if (this._mode === "draw" && this._activePointerId === e.pointerId) {
