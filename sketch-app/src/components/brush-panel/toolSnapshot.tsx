@@ -1,0 +1,88 @@
+import type { ReactNode } from "react";
+import { BsEraserFill } from "react-icons/bs";
+import { FaPencil } from "react-icons/fa6";
+import {
+    LuLasso,
+    LuLassoSelect,
+    LuPaintBucket,
+    LuPipette,
+} from "react-icons/lu";
+import type {
+    LassoMode,
+    PluginSummary,
+    ToolType,
+} from "../../worker/brush.worker";
+
+export interface ToolSnapshot {
+    tool: ToolType;
+    pluginId?: string;
+    lassoMode?: LassoMode;
+}
+
+/**
+ * Returns true if two ToolSnapshots represent the exact same tool, plugin, and lasso mode.
+ */
+export function isSameToolSnapshot(
+    a: ToolSnapshot,
+    b: ToolSnapshot,
+): boolean {
+    if (a.tool !== b.tool) return false;
+    if (a.tool === "brush" || a.tool === "eraser") {
+        return a.pluginId === b.pluginId;
+    }
+    if (a.tool === "lasso") {
+        return (a.lassoMode ?? "cut") === (b.lassoMode ?? "cut");
+    }
+    return true;
+}
+
+/**
+ * Returns a human-readable label with shortcut hint for a ToolSnapshot.
+ */
+export function getToolSnapshotLabel(
+    snapshot: ToolSnapshot,
+    plugins: readonly PluginSummary[],
+): string {
+    if (snapshot.tool === "brush") {
+        const plugin = plugins.find((p) => p.id === snapshot.pluginId);
+        return `${plugin?.name ?? "Pencil"} (B)`;
+    }
+    if (snapshot.tool === "eraser") {
+        const plugin = plugins.find((p) => p.id === snapshot.pluginId);
+        return `${plugin?.name ?? "Eraser"} (E)`;
+    }
+    if (snapshot.tool === "lasso") {
+        return snapshot.lassoMode === "fill"
+            ? "Lasso Fill (L)"
+            : "Lasso Cut / Move (L)";
+    }
+    return "Bucket Fill (G)";
+}
+
+/**
+ * Renders the distinct icon for any of the 6 tool visual states.
+ */
+export function renderToolIcon(
+    tool: ToolType | "eyedropper",
+    lassoMode: LassoMode | undefined,
+    size: number,
+    className?: string,
+): ReactNode {
+    if (tool === "eyedropper") {
+        return <LuPipette size={size} className={className} />;
+    }
+    if (tool === "brush") {
+        return <FaPencil size={size} className={className} />;
+    }
+    if (tool === "eraser") {
+        return <BsEraserFill size={size} className={className} />;
+    }
+    if (tool === "lasso") {
+        return lassoMode === "fill" ? (
+            <LuLassoSelect size={size} className={className} />
+        ) : (
+            <LuLasso size={size} className={className} />
+        );
+    }
+    return <LuPaintBucket size={size} className={className} />;
+}
