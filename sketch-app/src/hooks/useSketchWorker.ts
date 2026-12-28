@@ -17,6 +17,7 @@ export interface SketchWorkerCallbacks {
     onViewChanged: (state: ViewTransformState) => void;
     onColorPicked: (color: number) => void;
     onEyedropperPickingChange: (picking: boolean) => void;
+    onEyedropperComplete: () => void;
     onHistoryChanged: (canUndo: boolean, canRedo: boolean) => void;
     onLayersChanged: (layers: LayerMeta[], activeLayerId: string) => void;
     onRestored: (projectId: string, state: RestoredAppState) => void;
@@ -46,6 +47,7 @@ export interface UseSketchWorkerResult {
     canvasSizeRef: RefObject<{ width: number; height: number }>;
     setSpacePressed: (pressed: boolean) => void;
     setAltPressed: (pressed: boolean) => void;
+    setEyedropperTool: (active: boolean) => void;
     setFillTool: (active: boolean) => void;
 }
 
@@ -118,6 +120,15 @@ export function useSketchWorker({
     const setAltPressed = useCallback((pressed: boolean): void => {
         if (brushEventRef.current) {
             brushEventRef.current.isAltPressed = pressed;
+        }
+    }, []);
+
+    /**
+     * Updates one-shot eyedropper tool state on BrushEvent.
+     */
+    const setEyedropperTool = useCallback((active: boolean): void => {
+        if (brushEventRef.current) {
+            brushEventRef.current.isEyedropperTool = active;
         }
     }, []);
 
@@ -241,6 +252,9 @@ export function useSketchWorker({
             (picking: boolean) => {
                 callbacksRef.current.onEyedropperPickingChange(picking);
             },
+            () => {
+                callbacksRef.current.onEyedropperComplete();
+            },
         );
         brushEvent.init();
         brushEventRef.current = brushEvent;
@@ -272,6 +286,7 @@ export function useSketchWorker({
         canvasSizeRef,
         setSpacePressed,
         setAltPressed,
+        setEyedropperTool,
         setFillTool,
     };
 }

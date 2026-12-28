@@ -10,6 +10,8 @@ export interface KeyboardShortcutHandlers {
     onRedo: () => void;
     onAdjustToolSize: (delta: number) => void;
     onSelectTool: (tool: ToolType) => void;
+    onActivateEyedropper: () => void;
+    onSwapPreviousTool: () => void;
     onCancelSelection: () => void;
     onToggleFlipX: () => void;
     onRotateBy: (deltaRad: number) => void;
@@ -88,6 +90,10 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): void {
                 return;
             }
 
+            if (e.ctrlKey || e.metaKey || e.altKey) {
+                return;
+            }
+
             if (key === "e") {
                 handlersRef.current.onSelectTool("eraser");
             } else if (key === "b") {
@@ -96,6 +102,10 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): void {
                 handlersRef.current.onSelectTool("lasso");
             } else if (key === "g") {
                 handlersRef.current.onSelectTool("fill");
+            } else if (key === "i") {
+                handlersRef.current.onActivateEyedropper();
+            } else if (key === "q") {
+                handlersRef.current.onSwapPreviousTool();
             } else if (key === "h") {
                 handlersRef.current.onToggleFlipX();
             } else if (key === "r") {

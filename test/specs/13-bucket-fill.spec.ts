@@ -120,22 +120,14 @@ async function countColorPixels(
 }
 
 test.describe("Bucket Fill Tool (Shortcut G & 3px Gap Closing)", () => {
-    test("closes 3px gaps, leaks through 12px gaps, references visible line-art layer, supports Undo/Redo, and has no UI button", async ({
+    test("closes 3px gaps, leaks through 12px gaps, references visible line-art layer, supports Undo/Redo, and switches via G or Tools menu", async ({
         page,
     }) => {
         const pageErrors = await openSketchApp(page);
 
-        // AC-001: No Bucket Fill button exists in the UI.
-        await expect(
-            page.locator(
-                'button[title*="Bucket" i], button[aria-label*="Bucket" i]',
-            ),
-        ).toHaveCount(0);
-
         const cursor = page.locator("[data-fill-tool]");
-        const pencilButton = page.locator('button[title="Pencil (B)"]');
-        const eraserButton = page.locator('button[title="Eraser (E)"]');
-        const lassoButton = page.locator("button[data-lasso-mode]");
+        const activeToolButton = page.locator("button[data-active-tool]");
+        const toolsMenu = page.getByRole("menu", { name: "Tools" });
         const gradeButton = page.locator('button[title="pencil grade"]');
         const colorButton = page.locator('button[title="Color"]');
         const sizeSlider = page.locator('input[type="range"]').first();
@@ -157,10 +149,10 @@ test.describe("Bucket Fill Tool (Shortcut G & 3px Gap Closing)", () => {
         await layerDialog.locator('button[aria-label="Add Layer"]').click();
         await page.keyboard.press("Escape");
 
-        await lassoButton.click();
-        await lassoButton.click();
-        await page
-            .getByRole("menu", { name: "Lasso Modes" })
+        await activeToolButton.click();
+        await toolsMenu.getByRole("button", { name: "Lasso Modes" }).click();
+        await toolsMenu
+            .getByRole("group", { name: "Lasso Modes" })
             .getByRole("menuitem", { name: "Fill" })
             .click();
         await setColorAndAlpha(page, "111111", 100);
@@ -191,10 +183,11 @@ test.describe("Bucket Fill Tool (Shortcut G & 3px Gap Closing)", () => {
 
         // AC-001: Press 'G' to activate Bucket Fill tool.
         await page.keyboard.press("g");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "fill",
+        );
         await expect(cursor).toHaveAttribute("data-fill-tool", "true");
-        await expect(pencilButton).toHaveAttribute("aria-pressed", "false");
-        await expect(eraserButton).toHaveAttribute("aria-pressed", "false");
-        await expect(lassoButton).toHaveAttribute("aria-pressed", "false");
         await expect(colorButton).toBeEnabled();
         await expect(gradeButton).toBeDisabled();
         await expect(sizeSlider).toBeDisabled();
@@ -242,7 +235,7 @@ test.describe("Bucket Fill Tool (Shortcut G & 3px Gap Closing)", () => {
         ).toBeGreaterThan(1000);
 
         // AC-003: Box B [660..760, 340..460] with a 12px gap on right wall -> leaks outside when filled blue.
-        await lassoButton.click();
+        await page.keyboard.press("l");
         await setColorAndAlpha(page, "111111", 100);
         await drawSolidWall(660, 340, 760, 350); // top
         await drawSolidWall(660, 450, 760, 460); // bottom
@@ -250,7 +243,13 @@ test.describe("Bucket Fill Tool (Shortcut G & 3px Gap Closing)", () => {
         await drawSolidWall(750, 340, 760, 394); // right upper
         await drawSolidWall(750, 406, 760, 460); // right lower -> 12px gap
 
-        await page.keyboard.press("g");
+        // Also verify selecting Bucket Fill via unified Tools popover works identically to 'G'.
+        await activeToolButton.click();
+        await toolsMenu.getByRole("menuitem", { name: /^Bucket Fill/ }).click();
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "fill",
+        );
         await setColorAndAlpha(page, "2244dd", 100);
         await page.mouse.click(box.x + 710, box.y + 400);
         await page.mouse.move(10, 10);

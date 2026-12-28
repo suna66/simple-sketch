@@ -12,7 +12,7 @@
    `<canvas id="screen">` を動的に生成して `transferControlToOffscreen()` を呼び出し、ドキュメントサイズ `1200×1697` で Worker を初期化します。`ResizeObserver` 同期、`onmessage` 振り分け（PNG/PSD 共通 `downloadBlob` 含む）、`visibilitychange`（`hidden`）/`pagehide` 時の `{ type: "saveNow" }` フラッシュを担います。
 2. **ポインター・マルチタッチジェスチャー・パームリジェクション・スポイト・塗りつぶし (`BrushEvent`)** (`sketch-app/src/components/canvas/BrushEvent.ts`)
    - 操作モード（`"none" | "draw" | "pan" | "gesture" | "three-finger" | "eyedropper" | "fill-tap"`）を一元管理します。
-   - **一時スポイト (`DES-INPUT-004`)**: `Alt`（macOS: `Option`）押下中（`Space` パン優先・入力フォーム外）は左クリックおよびドラッグで `"eyedropper"` モードへ移行し、通常ストロークや QuickShape タイマーを発火させず `{ type: "pickColor", screenX, screenY }` を送信します。
+   - **一時スポイト (`DES-INPUT-004`, `DES-INPUT-006`)**: `Alt`（macOS: `Option`）押下中（`Space` パン優先・入力フォーム外）、またはメニュー／`I` キーによる一回限りスポイト選択中は、左クリックおよびドラッグで `"eyedropper"` モードへ移行し、通常ストロークや QuickShape タイマーを発火させず `{ type: "pickColor", screenX, screenY }` を送信します（一回限りスポイトは `pointerup` で直前ツールへ自動復帰）。
    - **バケツ塗りつぶしタップ (`DES-INPUT-005`)**: `G` キーで塗りつぶしツール選択中は左 `pointerdown` で `"fill-tap"` モードへ入り（QuickShape 抑止）、2 本指ジェスチャへ移行せず移動量 `15px` 以内で `pointerup` した瞬間に `{ type: "floodFill", screenX, screenY }` を送信します。
    - **パームリジェクション**: スタイラス（`"pen"`）で描画中に発生した `"touch"` 入力を無視します。
    - **2 本指ジェスチャー**: 2 本目の指が着地すると `"gesture"` モードへ移行してパン・ピンチズーム・回転を同時処理します。描画中だった場合は即座に `{ type: "cancelStroke" }` を送信し、Undo 履歴を汚さずに描きかけストロークを取り消します。
@@ -20,7 +20,7 @@
    - **クイックシェイプ静止検知 (`DES-INPUT-003`)**: 描画中に `500ms`・許容ブレ `6px` のホールドタイマーを監視し、静止時に `{ type: "snapShape" }` を送信します（`pointerup` / `pointercancel` / 2 本指ジェスチャー時は即時解除）。
    - `pointermove`（`phase = 1`）では `e.getCoalescedEvents()` でサンプル点を取得し、1点あたり 6 要素の `Float32Array`（`"touch"` は筆圧 `1.0` 固定）で Transferable 転送します。
 3. **キーボードショートカット (`useKeyboardShortcuts`)** (`sketch-app/src/hooks/useKeyboardShortcuts.ts`)
-   `Space` パン、`Alt`/`Option` 一時スポイト（`window.blur` / `visibilitychange` での強制解除付き、`DES-INPUT-004`）、`Ctrl/Cmd+Z/Y`、`[` / `]`、`B`/`E`/`L`/`G`（`DES-INPUT-005`）/`Esc`/`H`/`R`/`0`/`+`/`-` を処理し、`INPUT` / `TEXTAREA` フォーカス時は自動で無効化します。
+   `Space` パン、`Alt`/`Option` 一時スポイト（`window.blur` / `visibilitychange` での強制解除付き、`DES-INPUT-004`）、`Ctrl/Cmd+Z/Y`、`[` / `]`、`B`/`E`/`L`/`G`（`DES-INPUT-005`）/`I`/`Q`（`DES-INPUT-006`、前回ツールスワップ・修飾キーなし限定）/`Esc`/`H`/`R`/`0`/`+`/`-` を処理し、`INPUT` / `TEXTAREA` フォーカス時は自動で無効化します。
 4. **自動保存トースト (`useSaveToast`)** (`sketch-app/src/hooks/useSaveToast.ts`)
    `Saved` / `Failed to save` トーストの表示状態と自動非表示タイマーのクリーンアップを管理します。
 
@@ -86,9 +86,9 @@ graph LR
 | :--- | :--- | :--- |
 | `Projects` | 上部ツールバー左端のボタンからタブ切替モーダル（`Projects` / `Plugins`）を開く。`Projects` タブで OPFS 作品管理（`New Canvas`・サムネイル一覧・切替・2 段階削除）、`Plugins` タブでビルトイン/外部プラグイン一覧・`.zip` 取込・外部プラグイン 2 段階削除を提供 | `sketch-app/src/components/toolbar/Projects.tsx` |
 | `Toast` | 画面右上（`top-16 right-4`）の操作透過英語トースト（`Saved` / `Failed to save`、`1.8s` フェード表示） | `sketch-app/src/components/common/Toast.tsx` |
-| `BrushCtrl` | 画面左右端（`left-5` / `right-5`・垂直中央）に配置を切り替えられるコンパクトなフローティングパネル。`BrushMaterial` / `BrushSize` / `Undo` / Clear Canvas（`IoReload`）を集約（`DES-UI-003`） | `sketch-app/src/components/brush-panel/BrushCtrl.tsx` |
+| `BrushCtrl` | 画面左右端（`left-5` / `right-5`・垂直中央）に配置を切り替えられるコンパクトなフローティングパネル。集約ツール選択（`BrushMaterial`）・`BrushSize`・**前回選択ツールスワップボタン**（`DES-UI-007`）・`Undo`・Clear Canvas（`IoReload`）を集約 | `sketch-app/src/components/brush-panel/BrushCtrl.tsx` |
 | `LayerPanel` | 画面右上の丸ボタンから開くレイヤー管理ポップアップ。追加 (`+`、上限 16)、アクティブ透明度スライダー (`0–100%`)、逆順リスト（選択・目アイコンによる表示/非表示切替・`↑`/`↓` 順番入替・削除、最低 1 枚維持）を提供 | `sketch-app/src/components/layer-panel/LayerPanel.tsx` |
-| `BrushMaterial` | ペン (`B`)・消しゴム (`E`)・投げ縄 (`L`) 分離ボタン（`DES-UI-003`, `DES-UI-004`）。いずれも未選択時クリックで前回状態へ切替、選択中再クリックでポップオーバー展開（ペン／消しゴムはプラグイン一覧、投げ縄は `Lasso Modes`: `Cut / Move` / `Fill`）。投げ縄ボタンは選択中モードに応じてアイコン・ツールチップを切替（`Fill` 時はカラー設定を有効化し色・アルファ変更後もモードを維持）、硬度循環ボタン（`supportsGrade: true` 時のみ有効）、ダーク配色 `SketchPicker` カラーポップオーバー | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` |
+| `BrushMaterial` | 現在選択中ツール 1 アイコンボタン（`DES-UI-007`: 6 アイコン区別 `FaPencil` / `BsEraserFill` / `LuLasso` / `LuLassoSelect` / `LuPipette` / `LuPaintBucket`）。クリックで 5 ツール縦リストポップオーバー（`Tools`）を開き、ブラシ・消しゴム・投げ縄は右端 `>` ボタンからプラグイン一覧または `Cut / Move`・`Fill` をインライン展開。硬度循環ボタン（`supportsGrade: true` 時のみ有効）、ダーク配色 `SketchPicker` カラーポップオーバー | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` |
 | `BrushSize` | `BrushCtrl` 内の縦型レンジスライダー（`range-vertical`、UI 上 `1–100px`、キーボード `[` / `]` では `1–200px` まで変更可能） | `sketch-app/src/components/brush-panel/BrushSize.tsx` |
 | `ViewMenu` | `md` 未満（`md:hidden`）の狭幅ビューポート向けに `Zoom` / `Rotate` / `Flip` をポップオーバーへ集約 | `sketch-app/src/components/toolbar/ViewMenu.tsx` |
 | `Paper` | `plain` / `grid` / `ruled` のドロップダウン選択メニュー | `sketch-app/src/components/toolbar/Paper.tsx` |

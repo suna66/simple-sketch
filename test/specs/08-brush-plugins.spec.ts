@@ -50,26 +50,41 @@ test.describe("Brush Plugins (Built-in, Import, Select, Delete Fallback)", () =>
         await sizeSlider.blur();
         await expect(sizeLabel).toHaveText("40px");
 
-        // Click active Pencil button to open Brush Plugins popover and select Tattoo Dot.
-        const pencilButton = page.locator('button[title="Pencil (B)"]');
-        await pencilButton.click();
-        const brushMenu = page.getByRole("menu", { name: "Brush Plugins" });
-        await expect(brushMenu).toBeVisible();
-        await brushMenu.getByRole("menuitem", { name: "Tattoo Dot" }).click();
-        await expect(brushMenu).toBeHidden();
+        // Open unified Tools popover -> expand Brush Plugins -> select Tattoo Dot.
+        const activeToolButton = page.locator("button[data-active-tool]");
+        const previousToolButton = page.locator("button[data-previous-tool]");
+        const toolsMenu = page.getByRole("menu", { name: "Tools" });
+
+        await activeToolButton.click();
+        await expect(toolsMenu).toBeVisible();
+        await toolsMenu.getByRole("button", { name: "Brush Plugins" }).click();
+        const brushGroup = toolsMenu.getByRole("group", {
+            name: "Brush Plugins",
+        });
+        await expect(brushGroup).toBeVisible();
+        await brushGroup
+            .getByRole("menuitem", { name: "Tattoo Dot" })
+            .click();
+        await expect(toolsMenu).toBeHidden();
         await expect(sizeLabel).toHaveText("4px");
 
-        // Adjust Tattoo Dot to 22px, switch back to Pencil (40px), then back to Tattoo Dot (22px).
+        // Adjust Tattoo Dot to 22px, then swap back and forth with Pencil (40px) via Previous Tool button!
         await sizeSlider.fill("22");
         await sizeSlider.blur();
         await expect(sizeLabel).toHaveText("22px");
+        await expect(previousToolButton).toHaveAttribute(
+            "data-previous-plugin",
+            "000000",
+        );
 
-        await pencilButton.click();
-        await brushMenu.getByRole("menuitem", { name: "Pencil" }).click();
+        await previousToolButton.click();
         await expect(sizeLabel).toHaveText("40px");
+        await expect(previousToolButton).toHaveAttribute(
+            "data-previous-plugin",
+            "sample-tattoo-dot",
+        );
 
-        await pencilButton.click();
-        await brushMenu.getByRole("menuitem", { name: "Tattoo Dot" }).click();
+        await previousToolButton.click();
         await expect(sizeLabel).toHaveText("22px");
 
         // Draw a stroke using the imported plugin.
@@ -85,10 +100,19 @@ test.describe("Brush Plugins (Built-in, Import, Select, Delete Fallback)", () =>
         await expect(modal.getByText("Tattoo Dot", { exact: true })).toHaveCount(0);
         await modal.getByRole("button", { name: "Close" }).first().click();
 
-        // Active brush falls back to built-in Pencil; popover only shows Pencil.
-        await pencilButton.click();
-        await expect(brushMenu.getByRole("menuitem", { name: "Pencil" })).toBeVisible();
-        await expect(brushMenu.getByRole("menuitem", { name: "Tattoo Dot" })).toHaveCount(0);
+        // Active brush falls back to built-in Pencil; previous tool stays valid (Eraser); popover only shows Pencil.
+        await expect(previousToolButton).toHaveAttribute(
+            "data-previous-tool",
+            "eraser",
+        );
+        await activeToolButton.click();
+        await toolsMenu.getByRole("button", { name: "Brush Plugins" }).click();
+        await expect(
+            brushGroup.getByRole("menuitem", { name: "Pencil" }),
+        ).toBeVisible();
+        await expect(
+            brushGroup.getByRole("menuitem", { name: "Tattoo Dot" }),
+        ).toHaveCount(0);
 
         expect(pageErrors).toEqual([]);
     });
@@ -137,10 +161,14 @@ test.describe("Brush Plugins (Built-in, Import, Select, Delete Fallback)", () =>
         await clearAllOpfs();
 
         // Selecting the external plugin (even though its OPFS stamp is now gone) and drawing must not crash.
-        const pencilButton = page.locator('button[title="Pencil (B)"]');
-        await pencilButton.click();
-        const brushMenu = page.getByRole("menu", { name: "Brush Plugins" });
-        await brushMenu.getByRole("menuitem", { name: "Tattoo Dot" }).click();
+        const activeToolButton = page.locator("button[data-active-tool]");
+        const toolsMenu = page.getByRole("menu", { name: "Tools" });
+        await activeToolButton.click();
+        await toolsMenu.getByRole("button", { name: "Brush Plugins" }).click();
+        await toolsMenu
+            .getByRole("group", { name: "Brush Plugins" })
+            .getByRole("menuitem", { name: "Tattoo Dot" })
+            .click();
 
         await drawStroke(page, { x: 440, y: 340 }, { x: 600, y: 440 });
         await expect(

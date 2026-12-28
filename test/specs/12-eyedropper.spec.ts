@@ -76,16 +76,14 @@ function parseHex(hex: string): [number, number, number] {
 }
 
 test.describe("Temporary Eyedropper (Alt / Option)", () => {
-    test("samples visible multi-layer composited color via Alt click/drag without UI button, preserving alpha and tool", async ({
+    test("samples visible multi-layer composited color via Alt and unified menu/I one-shot eyedropper, preserving alpha and tool", async ({
         page,
     }) => {
         const pageErrors = await openSketchApp(page);
 
-        // AC-001: No dedicated Eyedropper button exists in the UI.
-        await expect(
-            page.locator('button[title*="Eyedropper" i], button[aria-label*="Eyedropper" i]'),
-        ).toHaveCount(0);
-
+        const activeToolButton = page.locator("button[data-active-tool]");
+        const previousToolButton = page.locator("button[data-previous-tool]");
+        const toolsMenu = page.getByRole("menu", { name: "Tools" });
         const cursor = page.locator("[data-eyedropper]");
         await expect(cursor).toHaveAttribute("data-eyedropper", "false");
 
@@ -95,12 +93,11 @@ test.describe("Temporary Eyedropper (Alt / Option)", () => {
         await page.keyboard.up("Alt");
         await expect(cursor).toHaveAttribute("data-eyedropper", "false");
 
-        // Switch to Lasso Fill mode and paint a vivid red box on Layer 1 at center [460..580, 350..450].
-        const lassoButton = page.locator("button[data-lasso-mode]");
-        await lassoButton.click();
-        await lassoButton.click();
-        await page
-            .getByRole("menu", { name: "Lasso Modes" })
+        // Switch to Lasso Fill mode via unified Tools menu and paint a vivid red box on Layer 1 at center [460..580, 350..450].
+        await activeToolButton.click();
+        await toolsMenu.getByRole("button", { name: "Lasso Modes" }).click();
+        await toolsMenu
+            .getByRole("group", { name: "Lasso Modes" })
             .getByRole("menuitem", { name: "Fill" })
             .click();
 
@@ -182,9 +179,11 @@ test.describe("Temporary Eyedropper (Alt / Option)", () => {
         await page.keyboard.up("Alt");
 
         // AC-005: Switch to Eraser, Alt+click red patch -> color updates to red while Eraser stays active.
-        const eraserButton = page.locator('button[title="Eraser (E)"]');
         await page.keyboard.press("e");
-        await expect(eraserButton).toHaveAttribute("aria-pressed", "true");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "eraser",
+        );
 
         await page.keyboard.down("Alt");
         await page.mouse.click(box.x + 520, box.y + 400);
@@ -197,7 +196,45 @@ test.describe("Temporary Eyedropper (Alt / Option)", () => {
                 return r > 180 && g < 120 && b < 120;
             })
             .toBe(true);
-        await expect(eraserButton).toHaveAttribute("aria-pressed", "true");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "eraser",
+        );
+
+        // One-shot Eyedropper via Tools popover: picks paper color and auto-returns to Eraser without changing previous tool.
+        const prevToolBeforeEyedropper =
+            await previousToolButton.getAttribute("data-previous-tool");
+        await activeToolButton.click();
+        await toolsMenu.getByRole("menuitem", { name: /^Eyedropper/ }).click();
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "eyedropper",
+        );
+        await expect(cursor).toHaveAttribute("data-eyedropper", "true");
+
+        await page.mouse.click(box.x + 680, box.y + 400);
+        await expect(colorButton).toHaveAttribute("data-color", "#f8f7f3");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "eraser",
+        );
+        await expect(cursor).toHaveAttribute("data-eyedropper", "false");
+        await expect(previousToolButton).toHaveAttribute(
+            "data-previous-tool",
+            prevToolBeforeEyedropper!,
+        );
+
+        // 'I' shortcut activates one-shot Eyedropper; Escape cancels it cleanly.
+        await page.keyboard.press("i");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "eyedropper",
+        );
+        await page.keyboard.press("Escape");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "eraser",
+        );
 
         // AC-004: Flip horizontally & rotate -> Alt+click on paper still works without errors.
         await page.keyboard.press("h");

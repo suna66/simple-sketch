@@ -146,11 +146,14 @@ test.describe("Lasso Selection & Move Tool", () => {
         expect(await countInkPixels(page, origActiveClip)).toBeGreaterThan(50);
 
         // Switch to Lasso via keyboard 'L'
-        const lassoButton = page.locator('button[title="Lasso (L)"]');
+        const activeToolButton = page.locator("button[data-active-tool]");
         const gradeButton = page.locator('button[title="pencil grade"]');
         const colorButton = page.locator('button[title="Color"]');
         await page.keyboard.press("l");
-        await expect(lassoButton).toHaveAttribute("aria-pressed", "true");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "lasso",
+        );
         await expect(gradeButton).toBeDisabled();
         await expect(colorButton).toBeDisabled();
         await expect(sizeSlider).toBeDisabled();
@@ -166,9 +169,10 @@ test.describe("Lasso Selection & Move Tool", () => {
 
         // 4. Switch to Pencil ('B') to commit selection
         await page.keyboard.press("b");
-        await expect(
-            page.locator('button[title="Pencil (B)"]'),
-        ).toHaveAttribute("aria-pressed", "true");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "brush",
+        );
         await page.mouse.move(10, 10);
         await page.waitForTimeout(200);
 
@@ -218,10 +222,17 @@ test.describe("Lasso Selection & Move Tool", () => {
             height: 40,
         };
 
-        // Select Lasso via button click
-        const lassoButton = page.locator('button[title="Lasso (L)"]');
-        await lassoButton.click();
-        await expect(lassoButton).toHaveAttribute("aria-pressed", "true");
+        // Select Lasso via unified Tools popover
+        const activeToolButton = page.locator("button[data-active-tool]");
+        await activeToolButton.click();
+        await page
+            .getByRole("menu", { name: "Tools" })
+            .getByRole("menuitem", { name: /^Lasso/ })
+            .click();
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "lasso",
+        );
 
         // 1. Move then cancel with Escape -> restores original position
         await drawLassoBox(page, box, 450, 360, 570, 440);
@@ -273,7 +284,9 @@ test.describe("Lasso Selection & Move Tool", () => {
         const canvas = page.locator("canvas#screen");
         const box = (await canvas.boundingBox())!;
 
-        const lassoButton = page.locator("button[data-lasso-mode]");
+        const activeToolButton = page.locator("button[data-active-tool]");
+        const previousToolButton = page.locator("button[data-previous-tool]");
+        const toolsMenu = page.getByRole("menu", { name: "Tools" });
         const gradeButton = page.locator('button[title="pencil grade"]');
         const colorButton = page.locator('button[title="Color"]');
         const sizeSlider = page.locator('input[type="range"]').first();
@@ -282,21 +295,41 @@ test.describe("Lasso Selection & Move Tool", () => {
             'button[title="Redo (Ctrl+Y / Ctrl+Shift+Z)"]',
         );
 
-        // AC-001: First click switches to Lasso (Cut / Move) without opening popover.
-        await expect(lassoButton).toHaveAttribute("data-lasso-mode", "cut");
-        await lassoButton.click();
-        await expect(lassoButton).toHaveAttribute("aria-pressed", "true");
-        const lassoMenu = page.getByRole("menu", { name: "Lasso Modes" });
-        await expect(lassoMenu).toBeHidden();
+        // Select Lasso Cut via Tools menu first, then expand Lasso Modes -> select Fill.
+        await activeToolButton.click();
+        await expect(toolsMenu).toBeVisible();
+        await toolsMenu.getByRole("menuitem", { name: /^Lasso/ }).click();
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "lasso",
+        );
+        await expect(activeToolButton).toHaveAttribute(
+            "data-lasso-mode",
+            "cut",
+        );
         await expect(colorButton).toBeDisabled();
 
-        // Second click on active Lasso button opens Lasso Modes popover -> select Fill.
-        await lassoButton.click();
-        await expect(lassoMenu).toBeVisible();
-        await lassoMenu.getByRole("menuitem", { name: "Fill" }).click();
-        await expect(lassoMenu).toBeHidden();
-        await expect(lassoButton).toHaveAttribute("data-lasso-mode", "fill");
-        await expect(lassoButton).toHaveAttribute("title", "Lasso Fill (L)");
+        await activeToolButton.click();
+        await toolsMenu.getByRole("button", { name: "Lasso Modes" }).click();
+        const lassoModesGroup = toolsMenu.getByRole("group", {
+            name: "Lasso Modes",
+        });
+        await expect(lassoModesGroup).toBeVisible();
+        await lassoModesGroup.getByRole("menuitem", { name: "Fill" }).click();
+        await expect(toolsMenu).toBeHidden();
+        await expect(activeToolButton).toHaveAttribute(
+            "data-lasso-mode",
+            "fill",
+        );
+        // Previous tool now remembers Lasso Cut so user can 1-click swap Cut <-> Fill.
+        await expect(previousToolButton).toHaveAttribute(
+            "data-previous-tool",
+            "lasso",
+        );
+        await expect(previousToolButton).toHaveAttribute(
+            "data-previous-lasso-mode",
+            "cut",
+        );
 
         // AC-002: Color enabled in Fill mode, grade & size disabled; changing color/alpha keeps Fill active.
         await expect(colorButton).toBeEnabled();
@@ -311,8 +344,14 @@ test.describe("Lasso Selection & Move Tool", () => {
         await page.keyboard.press("ControlOrMeta+a");
         await page.keyboard.type("cc3322");
         await expect(colorButton).toHaveAttribute("data-color", "#cc3322");
-        await expect(lassoButton).toHaveAttribute("aria-pressed", "true");
-        await expect(lassoButton).toHaveAttribute("data-lasso-mode", "fill");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "lasso",
+        );
+        await expect(activeToolButton).toHaveAttribute(
+            "data-lasso-mode",
+            "fill",
+        );
         await page.keyboard.press("Escape");
         await expect(pickerDialog).toBeHidden();
 
@@ -392,18 +431,23 @@ test.describe("Lasso Selection & Move Tool", () => {
         await page.waitForTimeout(150);
         expect(await countInkPixels(page, fillInsideClip)).toBeGreaterThan(200);
 
-        // AC-006: Switch to Cut / Move, drag selection (uncommitted), then switch back to Fill -> commits move.
-        await lassoButton.click();
-        await lassoMenu.getByRole("menuitem", { name: "Cut / Move" }).click();
-        await expect(lassoButton).toHaveAttribute("data-lasso-mode", "cut");
+        // AC-006: Swap back to Cut / Move via Previous Tool button, drag selection (uncommitted), then swap back to Fill -> commits move.
+        await previousToolButton.click();
+        await expect(activeToolButton).toHaveAttribute(
+            "data-lasso-mode",
+            "cut",
+        );
         await expect(colorButton).toBeDisabled();
 
         await drawLassoBox(page, box, 520, 340, 660, 460);
         await dragCanvas(page, box, 590, 400, 720, 400);
 
-        // Switching to Fill commits the pending cut move.
-        await lassoButton.click();
-        await lassoMenu.getByRole("menuitem", { name: "Fill" }).click();
+        // Switching to Fill via Previous Tool button commits the pending cut move.
+        await previousToolButton.click();
+        await expect(activeToolButton).toHaveAttribute(
+            "data-lasso-mode",
+            "fill",
+        );
         await page.mouse.move(10, 10);
         await page.waitForTimeout(200);
         expect(await countInkPixels(page, fillInsideClip)).toBe(0);

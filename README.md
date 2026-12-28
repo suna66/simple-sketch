@@ -17,10 +17,10 @@ To prevent blocking the UI thread and keep drawing latency low, the entire Three
     - Touch gestures & palm rejection (`BrushEvent`): 2-finger pinch zoom/pan/rotate (canceling any in-progress stroke via `cancelStroke`), 3-finger tap Undo, and ignoring touch input while drawing with a stylus
     - QuickShape hold-to-snap (`ShapeRecognizer`): hold stationary for `500ms` at the end of a brush stroke to snap into a clean line, circle/ellipse, triangle, or rectangle, then drag before lifting to adjust endpoint/scale/rotation (single-step Undo via `shadowTarget`)
     - Lasso tool (`LassoSelectionManager`, `L`) with mode popover (`Cut / Move` and `Fill`): cut and repeatedly adjust floating pixel selections on the active layer (auto-committing on tool/mode switch, outside tap, layer change, save, or export), or draw a freehand polygon to fill using the active color, alpha, and brush paper grain (`nonzero` rule, single-step Undo, `Esc` cancel)
-    - Temporary Eyedropper (`Alt` / `Option` + Click or Drag): samples the composited visible RGB color (all visible layers over paper) without leaving the active tool or altering brush alpha, with a live crosshair and color preview ring (no extra toolbar button)
-    - Bucket Fill (`FloodFillManager`, shortcut `G`): gap-closing flood fill (`<= 3px` gaps sealed) referencing all visible layers composited over paper, rendering onto the active layer with active color, alpha, and brush paper grain (`+1px` halo expansion, single-step Undo, no extra toolbar button)
+    - Temporary Eyedropper (`I`, `Tools` popover, or `Alt` / `Option` + Click or Drag): samples the composited visible RGB color (all visible layers over paper) without altering brush alpha, with a live crosshair and color preview ring (one-shot menu/`I` mode auto-returns to the previous tool on release)
+    - Bucket Fill (`FloodFillManager`, shortcut `G` or `Tools` popover): gap-closing flood fill (`<= 3px` gaps sealed) referencing all visible layers composited over paper, rendering onto the active layer with active color, alpha, and brush paper grain (`+1px` halo expansion, single-step Undo)
     - Batched stroke stamp rendering with `InstancedMesh`, incrementally baked into the active layer `RenderTarget`
-    - Compact left/right dockable floating brush panel (`BrushCtrl`) with Brush, Eraser (scrollable plugin popovers), and Lasso buttons, pencil grade selector, color picker, vertical size slider (`1–100px`; `1–200px` via `[` / `]`), Undo / Redo, and Clear Canvas buttons
+    - Compact left/right dockable floating brush panel (`BrushCtrl`) with a unified single-icon Active Tool picker (5 tools + inline plugin/mode sub-selection), pencil grade selector, color picker (with alpha), vertical size slider (`1–100px`; `1–200px` via `[` / `]`), Previous Tool one-click swap button (`Q`) below the slider, Undo / Redo, and Clear Canvas buttons
 - **Multi-Layer Support**
     - Up to 16 transparent layers (`LayerManager`) managed from the top-right round `LayerPanel` popup (add, select, delete, `↑`/`↓` reorder, visibility toggle, and `0–100%` opacity slider)
     - Cross-layer `256×256` tile-diff Undo / Redo, multi-layer OPFS v2 persistence (backward-compatible with v1), and multi-layer PNG / PSD export
@@ -52,8 +52,9 @@ Also accessible from the help (`?`) button in the toolbar.
 | Eraser tool                       | `E`                                   |
 | Lasso tool                        | `L`                                   |
 | Bucket fill (gap close)           | `G`                                   |
+| Swap to previous tool             | `Q`                                   |
 | Cancel lasso selection            | `Esc`                                 |
-| Eyedropper (pick color)           | `Alt` + Click / `Option` + Click      |
+| Eyedropper (pick color)           | `I` / `Alt` + Click / `Option` + Click |
 | Decrease / Increase tool size     | `[` / `]`                             |
 | Pan canvas                        | `Space` + Drag / Middle Click + Drag  |
 | Zoom at cursor                    | Mouse Wheel                           |

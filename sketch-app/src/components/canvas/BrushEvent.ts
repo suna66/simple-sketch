@@ -16,6 +16,7 @@ export default class BrushEvent {
     private _cursor: HTMLDivElement;
     private _sender: (message: object, transfer?: Transferable[]) => void;
     private _onEyedropperStateChange?: (picking: boolean) => void;
+    private _onEyedropperComplete?: () => void;
 
     private _activePointers = new Map<number, Point>();
     private _activePointerId = 0;
@@ -26,6 +27,8 @@ export default class BrushEvent {
     private _isMultiTouchLocked = false;
     private _isSpacePressed = false;
     private _isAltPressed = false;
+    private _isEyedropperTool = false;
+    private _eyedropperStartedByTool = false;
     private _isFillTool = false;
     private _fillTapStart: Point = { x: 0, y: 0 };
 
@@ -79,11 +82,13 @@ export default class BrushEvent {
         cursor: HTMLDivElement,
         sender: (message: object, transfer?: Transferable[]) => void,
         onEyedropperStateChange?: (picking: boolean) => void,
+        onEyedropperComplete?: () => void,
     ) {
         this._canvas = canvas;
         this._cursor = cursor;
         this._sender = sender;
         this._onEyedropperStateChange = onEyedropperStateChange;
+        this._onEyedropperComplete = onEyedropperComplete;
         this._cachedRect = canvas.getBoundingClientRect();
     }
 
@@ -99,9 +104,30 @@ export default class BrushEvent {
      */
     public set isAltPressed(pressed: boolean) {
         this._isAltPressed = pressed;
-        if (!pressed && this._mode === "eyedropper") {
+        if (
+            !pressed &&
+            this._mode === "eyedropper" &&
+            !this._eyedropperStartedByTool
+        ) {
             this._mode = "none";
             this._activePointerId = 0;
+            this._onEyedropperStateChange?.(false);
+        }
+    }
+
+    /**
+     * Updates whether one-shot eyedropper mode (via tool menu or 'I' shortcut) is active.
+     */
+    public set isEyedropperTool(active: boolean) {
+        this._isEyedropperTool = active;
+        if (
+            !active &&
+            this._mode === "eyedropper" &&
+            this._eyedropperStartedByTool
+        ) {
+            this._mode = "none";
+            this._activePointerId = 0;
+            this._eyedropperStartedByTool = false;
             this._onEyedropperStateChange?.(false);
         }
     }
@@ -239,9 +265,14 @@ export default class BrushEvent {
                 return;
             }
 
-            if (e.button === 0 && (this._isAltPressed || e.altKey)) {
+            if (
+                e.button === 0 &&
+                (this._isAltPressed || e.altKey || this._isEyedropperTool)
+            ) {
                 this._mode = "eyedropper";
                 this._activePointerId = e.pointerId;
+                this._eyedropperStartedByTool =
+                    this._isEyedropperTool && !this._isAltPressed && !e.altKey;
                 this._onEyedropperStateChange?.(true);
                 this.sendPickColor(e);
                 return;
@@ -381,9 +412,14 @@ export default class BrushEvent {
             this._mode === "eyedropper" &&
             this._activePointerId === e.pointerId
         ) {
-            if (!this._isAltPressed && !e.altKey) {
+            if (
+                !this._isEyedropperTool &&
+                !this._isAltPressed &&
+                !e.altKey
+            ) {
                 this._activePointerId = 0;
                 this._mode = "none";
+                this._eyedropperStartedByTool = false;
                 this._onEyedropperStateChange?.(false);
                 return;
             }
@@ -434,9 +470,16 @@ export default class BrushEvent {
             this._mode === "eyedropper" &&
             this._activePointerId === e.pointerId
         ) {
+            const shouldAutoReturn =
+                this._eyedropperStartedByTool && e.type === "pointerup";
             this._activePointerId = 0;
             this._mode = "none";
+            this._eyedropperStartedByTool = false;
             this._onEyedropperStateChange?.(false);
+            if (shouldAutoReturn) {
+                this._isEyedropperTool = false;
+                this._onEyedropperComplete?.();
+            }
         }
 
         if (

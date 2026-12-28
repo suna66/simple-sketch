@@ -27,6 +27,10 @@ import Help from "../toolbar/Help";
 import Projects from "../toolbar/Projects";
 import Toast from "../common/Toast";
 import BrushCtrl from "../brush-panel/BrushCtrl";
+import {
+    isSameToolSnapshot,
+    type ToolSnapshot,
+} from "../brush-panel/toolSnapshot";
 import LayerPanel from "../layer-panel/LayerPanel";
 import { useSaveToast } from "../../hooks/useSaveToast";
 import { useSketchWorker } from "../../hooks/useSketchWorker";
@@ -108,7 +112,12 @@ export default function ThreeView() {
     const [activeLayerId, setActiveLayerId] = useState<string>("layer_1");
     const [isSaveDirty, setIsSaveDirty] = useState(false);
     const [isAltPressed, setIsAltPressed] = useState(false);
+    const [isEyedropperActive, setIsEyedropperActive] = useState(false);
     const [isPickingColor, setIsPickingColor] = useState(false);
+    const [previousTool, setPreviousTool] = useState<ToolSnapshot>({
+        tool: "eraser",
+        pluginId: BUILTIN_ERASER_PLUGIN_ID,
+    });
 
     const { toastStatus, toastVisible, showToast } = useSaveToast();
 
@@ -137,19 +146,24 @@ export default function ThreeView() {
         canvasSizeRef,
         setSpacePressed,
         setAltPressed,
+        setEyedropperTool,
         setFillTool,
     } = useSketchWorker({
-            frameRef,
-            brushCursorRef,
-            docWidth: DocWidth,
-            docHeight: DocHeight,
-            callbacks: {
-                onViewChanged: setViewState,
-                onColorPicked: (hexNumber) => {
-                    setBrushColor(hexNumberToCss(hexNumber));
-                },
-                onEyedropperPickingChange: setIsPickingColor,
-                onHistoryChanged: (nextCanUndo, nextCanRedo) => {
+        frameRef,
+        brushCursorRef,
+        docWidth: DocWidth,
+        docHeight: DocHeight,
+        callbacks: {
+            onViewChanged: setViewState,
+            onColorPicked: (hexNumber) => {
+                setBrushColor(hexNumberToCss(hexNumber));
+            },
+            onEyedropperPickingChange: setIsPickingColor,
+            onEyedropperComplete: () => {
+                setIsEyedropperActive(false);
+                setEyedropperTool(false);
+            },
+            onHistoryChanged: (nextCanUndo, nextCanRedo) => {
                 setCanUndo(nextCanUndo);
                 setCanRedo(nextCanRedo);
             },
@@ -194,6 +208,38 @@ export default function ThreeView() {
                             : activeMeta.category,
                     );
                 }
+                const validIds = new Set(nextPlugins.map((p) => p.id));
+                setPreviousTool((prev) => {
+                    const nextCurrent: ToolSnapshot =
+                        activeTool === "lasso"
+                            ? { tool: "lasso", lassoMode }
+                            : activeTool === "fill"
+                              ? { tool: "fill" }
+                              : activeMeta
+                                ? {
+                                      tool: activeMeta.category,
+                                      pluginId: nextActiveId,
+                                  }
+                                : { tool: "brush", pluginId: nextBrushId };
+
+                    const prevPluginMissing =
+                        (prev.tool === "brush" || prev.tool === "eraser") &&
+                        prev.pluginId !== undefined &&
+                        !validIds.has(prev.pluginId);
+
+                    if (
+                        !prevPluginMissing &&
+                        !isSameToolSnapshot(prev, nextCurrent)
+                    ) {
+                        return prev;
+                    }
+                    const isCurrentBuiltinBrush =
+                        nextCurrent.tool === "brush" &&
+                        nextCurrent.pluginId === BUILTIN_BRUSH_PLUGIN_ID;
+                    return isCurrentBuiltinBrush
+                        ? { tool: "eraser", pluginId: BUILTIN_ERASER_PLUGIN_ID }
+                        : { tool: "brush", pluginId: BUILTIN_BRUSH_PLUGIN_ID };
+                });
             },
             onPluginImportResult: (result) => {
                 setPluginImportResult(result);
@@ -243,28 +289,85 @@ export default function ThreeView() {
     };
 
     /**
-     * Selects a tool category, activating the last-used plugin for brush/eraser.
+     * Returns a ToolSnapshot describing the currently active tool, plugin, or lasso mode.
+     */
+    const getCurrentToolSnapshot = (): ToolSnapshot => {
+        if (activeTool === "brush") {
+            return { tool: "brush", pluginId: activeBrushPluginId };
+        }
+        if (activeTool === "eraser") {
+            return { tool: "eraser", pluginId: activeEraserPluginId };
+        }
+        if (activeTool === "lasso") {
+            return { tool: "lasso", lassoMode };
+        }
+        return { tool: "fill" };
+    };
+
+    /**
+     * Applies a ToolSnapshot to both UI state and Worker, optionally recording the prior tool.
+     */
+    const applyToolSnapshot = (
+        next: ToolSnapshot,
+        recordPrevious = true,
+    ): void => {
+        setIsEyedropperActive(false);
+        setEyedropperTool(false);
+
+        const current = getCurrentToolSnapshot();
+        if (isSameToolSnapshot(current, next)) {
+            return;
+        }
+        if (recordPrevious) {
+            setPreviousTool(current);
+        }
+
+        setActiveTool(next.tool);
+        setFillTool(next.tool === "fill");
+
+        if (next.tool === "brush") {
+            const targetId = next.pluginId ?? activeBrushPluginId;
+            setActiveBrushPluginId(targetId);
+            setActivePluginId(targetId);
+            postMessage({ type: "setPlugin", pluginId: targetId });
+        } else if (next.tool === "eraser") {
+            const targetId = next.pluginId ?? activeEraserPluginId;
+            setActiveEraserPluginId(targetId);
+            setActivePluginId(targetId);
+            postMessage({ type: "setPlugin", pluginId: targetId });
+        } else if (next.tool === "lasso") {
+            const nextMode = next.lassoMode ?? lassoMode;
+            setLassoMode(nextMode);
+            postMessage({ type: "setLassoMode", mode: nextMode });
+            postMessage({ type: "setTool", tool: "lasso" });
+        } else {
+            postMessage({ type: "setTool", tool: "fill" });
+        }
+    };
+
+    /**
+     * Selects a tool category, activating the last-used plugin or lasso mode.
      */
     const selectTool = (nextTool: ToolType): void => {
-        setActiveTool(nextTool);
-        setFillTool(nextTool === "fill");
         if (nextTool === "brush") {
-            setActivePluginId(activeBrushPluginId);
+            applyToolSnapshot({ tool: "brush", pluginId: activeBrushPluginId });
         } else if (nextTool === "eraser") {
-            setActivePluginId(activeEraserPluginId);
+            applyToolSnapshot({
+                tool: "eraser",
+                pluginId: activeEraserPluginId,
+            });
+        } else if (nextTool === "lasso") {
+            applyToolSnapshot({ tool: "lasso", lassoMode });
+        } else {
+            applyToolSnapshot({ tool: "fill" });
         }
-        postMessage({ type: "setTool", tool: nextTool });
     };
 
     /**
      * Switches the active lasso mode ("cut" or "fill") and activates the lasso tool.
      */
     const handleSelectLassoMode = (nextMode: LassoMode): void => {
-        setLassoMode(nextMode);
-        setActiveTool("lasso");
-        setFillTool(false);
-        postMessage({ type: "setLassoMode", mode: nextMode });
-        postMessage({ type: "setTool", tool: "lasso" });
+        applyToolSnapshot({ tool: "lasso", lassoMode: nextMode });
     };
 
     /**
@@ -273,16 +376,33 @@ export default function ThreeView() {
     const handleSelectPlugin = (pluginId: string): void => {
         const target = plugins.find((p) => p.id === pluginId);
         if (target) {
-            setActiveTool(target.category);
-            setFillTool(false);
-            if (target.category === "eraser") {
-                setActiveEraserPluginId(pluginId);
-            } else {
-                setActiveBrushPluginId(pluginId);
-            }
-            setActivePluginId(pluginId);
+            applyToolSnapshot({ tool: target.category, pluginId });
+            return;
         }
         postMessage({ type: "setPlugin", pluginId });
+    };
+
+    /**
+     * Activates one-shot eyedropper mode (returns automatically after picking a color).
+     */
+    const handleActivateEyedropper = (): void => {
+        setIsEyedropperActive(true);
+        setEyedropperTool(true);
+    };
+
+    /**
+     * Swaps the currently active tool with the previously selected tool snapshot.
+     */
+    const handleSwapPreviousTool = (): void => {
+        const current = getCurrentToolSnapshot();
+        const target = previousTool;
+        if (isSameToolSnapshot(current, target)) {
+            setIsEyedropperActive(false);
+            setEyedropperTool(false);
+            return;
+        }
+        setPreviousTool(current);
+        applyToolSnapshot(target, false);
     };
 
     /**
@@ -394,7 +514,15 @@ export default function ThreeView() {
         onAdjustToolSize: (delta) =>
             updateToolSize(activeToolSize + delta, activeTool),
         onSelectTool: selectTool,
-        onCancelSelection: () => postMessage({ type: "cancelSelection" }),
+        onActivateEyedropper: handleActivateEyedropper,
+        onSwapPreviousTool: handleSwapPreviousTool,
+        onCancelSelection: () => {
+            if (isEyedropperActive) {
+                setIsEyedropperActive(false);
+                setEyedropperTool(false);
+            }
+            postMessage({ type: "cancelSelection" });
+        },
         onToggleFlipX: handleToggleFlipX,
         onRotateBy: handleRotateBy,
         onResetView: handleResetView,
@@ -471,6 +599,8 @@ export default function ThreeView() {
                 size={activeToolSize}
                 activeTool={activeTool}
                 lassoMode={lassoMode}
+                isEyedropperActive={isEyedropperActive}
+                previousTool={previousTool}
                 plugins={plugins}
                 activeBrushPluginId={activeBrushPluginId}
                 activeEraserPluginId={activeEraserPluginId}
@@ -481,6 +611,8 @@ export default function ThreeView() {
                 onToolChange={selectTool}
                 onSelectLassoMode={handleSelectLassoMode}
                 onSelectPlugin={handleSelectPlugin}
+                onActivateEyedropper={handleActivateEyedropper}
+                onSwapPreviousTool={handleSwapPreviousTool}
                 onColorChange={handleColorInput}
                 onSizeChange={updateToolSize}
                 onGradeChange={handlePencilGrade}
@@ -514,7 +646,9 @@ export default function ThreeView() {
             <BrushCursor
                 ref={brushCursorRef}
                 size={activeTool === "lasso" ? 10 : activeToolSize}
-                isEyedropper={isAltPressed || isPickingColor}
+                isEyedropper={
+                    isAltPressed || isEyedropperActive || isPickingColor
+                }
                 isPickingColor={isPickingColor}
                 isFillTool={activeTool === "fill"}
                 previewColor={brushColor}

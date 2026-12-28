@@ -2,40 +2,132 @@ import { expect, test } from "@playwright/test";
 import { openSketchApp } from "../helpers/canvas";
 
 test.describe("Brush Controls (Tool, Grade, Color, Size, Panel Dock)", () => {
-    test("switches between Pencil and Eraser via button and keyboard", async ({
+    test("switches between tools via unified popover, previous-tool swap button, and keyboard", async ({
         page,
     }) => {
         const pageErrors = await openSketchApp(page);
 
-        const pencilButton = page.locator('button[title="Pencil (B)"]');
-        const eraserButton = page.locator('button[title="Eraser (E)"]');
+        const activeToolButton = page.locator("button[data-active-tool]");
+        const previousToolButton = page.locator("button[data-previous-tool]");
         const gradeButton = page.locator('button[title="pencil grade"]');
         const colorInput = page.locator('button[title="Color"]');
 
-        // Default active tool is Pencil with grade & color enabled.
-        await expect(pencilButton).toHaveAttribute("aria-pressed", "true");
-        await expect(eraserButton).toHaveAttribute("aria-pressed", "false");
+        // Default active tool is Brush (Pencil) and initial previous tool is Eraser.
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "brush",
+        );
+        await expect(previousToolButton).toHaveAttribute(
+            "data-previous-tool",
+            "eraser",
+        );
         await expect(gradeButton).toBeEnabled();
         await expect(colorInput).toBeEnabled();
 
-        // Click Eraser button switches to Eraser and disables grade & color inputs.
-        await eraserButton.click();
-        await expect(eraserButton).toHaveAttribute("aria-pressed", "true");
-        await expect(pencilButton).toHaveAttribute("aria-pressed", "false");
+        // Click active tool button to open the unified 5-tool popover and select Eraser.
+        await activeToolButton.click();
+        const toolsMenu = page.getByRole("menu", { name: "Tools" });
+        await expect(toolsMenu).toBeVisible();
+        await expect(
+            toolsMenu.getByRole("menuitem", { name: /^Brush/ }),
+        ).toBeVisible();
+        await expect(
+            toolsMenu.getByRole("menuitem", { name: /^Eraser/ }),
+        ).toBeVisible();
+        await expect(
+            toolsMenu.getByRole("menuitem", { name: /^Lasso/ }),
+        ).toBeVisible();
+        await expect(
+            toolsMenu.getByRole("menuitem", { name: /^Eyedropper/ }),
+        ).toBeVisible();
+        await expect(
+            toolsMenu.getByRole("menuitem", { name: /^Bucket Fill/ }),
+        ).toBeVisible();
+
+        await toolsMenu.getByRole("menuitem", { name: /^Eraser/ }).click();
+        await expect(toolsMenu).toBeHidden();
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "eraser",
+        );
+        await expect(previousToolButton).toHaveAttribute(
+            "data-previous-tool",
+            "brush",
+        );
         await expect(gradeButton).toBeDisabled();
         await expect(colorInput).toBeDisabled();
 
-        // Clicking active Eraser button again opens the Eraser Plugins popover.
-        await eraserButton.click();
-        await expect(page.getByRole("menu", { name: "Eraser Plugins" })).toBeVisible();
+        // Expand Eraser Plugins sub-selection inside the Tools popover.
+        await activeToolButton.click();
+        await toolsMenu.getByRole("button", { name: "Eraser Plugins" }).click();
+        await expect(
+            toolsMenu.getByRole("group", { name: "Eraser Plugins" }),
+        ).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(toolsMenu).toBeHidden();
+
+        // Clicking Previous Tool button swaps Eraser <-> Brush in one click.
+        await previousToolButton.click();
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "brush",
+        );
+        await expect(previousToolButton).toHaveAttribute(
+            "data-previous-tool",
+            "eraser",
+        );
+        await expect(gradeButton).toBeEnabled();
+
+        await previousToolButton.click();
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "eraser",
+        );
+        await expect(previousToolButton).toHaveAttribute(
+            "data-previous-tool",
+            "brush",
+        );
+
+        // Pressing 'Q' swaps current <-> previous tool, while Ctrl+Q does not.
+        await page.keyboard.press("q");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "brush",
+        );
+        await expect(previousToolButton).toHaveAttribute(
+            "data-previous-tool",
+            "eraser",
+        );
+
+        await page.keyboard.press("Control+q");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "brush",
+        );
+
+        await page.keyboard.press("q");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "eraser",
+        );
+        await expect(previousToolButton).toHaveAttribute(
+            "data-previous-tool",
+            "brush",
+        );
 
         // Pressing 'B' switches back to Pencil; pressing 'E' switches to Eraser.
         await page.keyboard.press("b");
-        await expect(pencilButton).toHaveAttribute("aria-pressed", "true");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "brush",
+        );
         await expect(gradeButton).toBeEnabled();
 
         await page.keyboard.press("e");
-        await expect(eraserButton).toHaveAttribute("aria-pressed", "true");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "eraser",
+        );
 
         expect(pageErrors).toEqual([]);
     });
@@ -122,8 +214,8 @@ test.describe("Brush Controls (Tool, Grade, Color, Size, Panel Dock)", () => {
         // Typing shortcut keys inside hex input does not trigger global tool switches.
         await hexInput.press("e");
         await expect(
-            page.locator('button[title="Pencil (B)"]'),
-        ).toHaveAttribute("aria-pressed", "true");
+            page.locator("button[data-active-tool]"),
+        ).toHaveAttribute("data-active-tool", "brush");
 
         // Pressing Escape closes the color picker popover.
         await page.keyboard.press("Escape");

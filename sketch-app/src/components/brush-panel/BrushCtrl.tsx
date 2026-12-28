@@ -9,11 +9,18 @@ import { IoReload } from "react-icons/io5";
 import Undo from "./Undo";
 import BrushSize from "./BrushSize";
 import BrushMaterial from "./BrushMaterial";
+import {
+    getToolSnapshotLabel,
+    renderToolIcon,
+    type ToolSnapshot,
+} from "./toolSnapshot";
 
 export interface BrushCtrlProps {
     size: number;
     activeTool: ToolType;
     lassoMode: LassoMode;
+    isEyedropperActive: boolean;
+    previousTool: ToolSnapshot;
     plugins: readonly PluginSummary[];
     activeBrushPluginId: string;
     activeEraserPluginId: string;
@@ -25,6 +32,8 @@ export interface BrushCtrlProps {
     onToolChange: (tool: ToolType) => void;
     onSelectLassoMode: (mode: LassoMode) => void;
     onSelectPlugin: (pluginId: string) => void;
+    onActivateEyedropper: () => void;
+    onSwapPreviousTool: () => void;
     onColorChange: (hex: string, alpha: number) => void;
     onSizeChange: (nextSize: number, targetTool: ToolType) => void;
     onGradeChange?: (idx: number) => void;
@@ -36,7 +45,8 @@ export interface BrushCtrlProps {
 }
 
 /**
- * Left/right dockable floating side panel containing brush material, size, undo/redo, and clear controls.
+ * Left/right dockable floating side panel containing the unified tool selector,
+ * grade, color, size slider, previous-tool quick swap, undo/redo, and clear controls.
  */
 export default function BrushCtrl(prop: BrushCtrlProps) {
     const [position, setPosition] = useState<"left" | "right">(
@@ -52,6 +62,8 @@ export default function BrushCtrl(prop: BrushCtrlProps) {
         const nextPosition = currentPosition === "left" ? "right" : "left";
         setPosition(nextPosition);
     };
+
+    const previousLabel = getToolSnapshotLabel(prop.previousTool, prop.plugins);
 
     return (
         <div
@@ -75,6 +87,7 @@ export default function BrushCtrl(prop: BrushCtrlProps) {
             <BrushMaterial
                 activeTool={prop.activeTool}
                 lassoMode={prop.lassoMode}
+                isEyedropperActive={prop.isEyedropperActive}
                 plugins={prop.plugins}
                 activeBrushPluginId={prop.activeBrushPluginId}
                 activeEraserPluginId={prop.activeEraserPluginId}
@@ -86,6 +99,7 @@ export default function BrushCtrl(prop: BrushCtrlProps) {
                 onToolChange={prop.onToolChange}
                 onSelectLassoMode={prop.onSelectLassoMode}
                 onSelectPlugin={prop.onSelectPlugin}
+                onActivateEyedropper={prop.onActivateEyedropper}
                 onColorChange={prop.onColorChange}
                 onGradeChange={prop.onGradeChange}
             />
@@ -94,6 +108,24 @@ export default function BrushCtrl(prop: BrushCtrlProps) {
                 activeTool={prop.activeTool}
                 onChange={prop.onSizeChange}
             />
+            <div className="flex flex-col items-center pt-1 pb-1.5 border-t border-white/15 mx-1.5">
+                <button
+                    type="button"
+                    onClick={prop.onSwapPreviousTool}
+                    className="btn btn-circle h-8 w-8 min-h-0 bg-white/10 hover:bg-white/20 text-neutral-200 border-white/15"
+                    title={`Switch to previous: ${previousLabel} (Q)`}
+                    aria-label={`Previous tool: ${previousLabel}`}
+                    data-previous-tool={prop.previousTool.tool}
+                    data-previous-plugin={prop.previousTool.pluginId ?? ""}
+                    data-previous-lasso-mode={prop.previousTool.lassoMode ?? ""}
+                >
+                    {renderToolIcon(
+                        prop.previousTool.tool,
+                        prop.previousTool.lassoMode,
+                        14,
+                    )}
+                </button>
+            </div>
             <Undo
                 canUndo={prop.canUndo}
                 canRedo={prop.canRedo}

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 2026-12-28: Add 'Q' keyboard shortcut (without modifiers) to swap between active and previous tool, update Help modal, tooltip, design docs, and E2E tests (sketch-app, test/specs/02-brush-controls.spec.ts, docs/design, README.md)
+- 2026-12-28: Consolidate side-panel tools into a single active-tool popover (5 tools + inline sub-selection), add previous-tool quick swap below size slider, add one-shot 'I' eyedropper, and update design docs & E2E tests [CHG-0008] (sketch-app, test/specs, docs/design, README.md)
 - 2026-12-28: Reduce top toolbar, LayerPanel, and BrushCtrl side-panel icon sizes by 2px (sketch-app/src/components)
 - 2026-12-28: Display LuPaintBucket icon with color hotspot dot for Bucket Fill cursor (sketch-app/src/components/canvas/BrushCursor.tsx)
 - 2026-12-28: Add shortcut-G gap-closing (<= 3px) Bucket Fill tool with visible-layer reference, brush paperGrain shader, design docs, and E2E tests [CHG-0007] (sketch-app, test/specs/13-bucket-fill.spec.ts, docs/design, README.md)
