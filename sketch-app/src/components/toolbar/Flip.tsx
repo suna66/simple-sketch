@@ -21,7 +21,7 @@ export default function Flip(prop: FlipProps) {
                 }`}
                 title="Flip (H)"
             >
-                <RiFlipHorizontalFill size={16} />
+                <RiFlipHorizontalFill size={14} />
             </button>
         </>
     );

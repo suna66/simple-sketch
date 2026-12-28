@@ -34,12 +34,12 @@ export default function ViewMenu(props: ViewMenuProps) {
                 aria-haspopup="dialog"
                 aria-expanded={isOpen}
             >
-                <LuSlidersHorizontal size={15} />
+                <LuSlidersHorizontal size={13} />
                 <span className="text-xs tabular-nums">
                     {Math.round(props.zoom * 100)}%
                 </span>
                 <LuChevronDown
-                    size={12}
+                    size={10}
                     className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
                 />
             </button>

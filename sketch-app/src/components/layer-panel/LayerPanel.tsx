@@ -62,7 +62,7 @@ export default function LayerPanel({
                 aria-haspopup="dialog"
                 aria-expanded={isOpen}
             >
-                <LuLayers size={16} />
+                <LuLayers size={14} />
             </button>
 
             {isOpen && (

@@ -213,7 +213,7 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                     title="Pencil (B)"
                     aria-pressed={prop.activeTool === "brush"}
                 >
-                    <FaPencil size={15} />
+                    <FaPencil size={13} />
                 </button>
                 {brushDropdown.isOpen &&
                     renderPopover(
@@ -238,7 +238,7 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                     title="Eraser (E)"
                     aria-pressed={prop.activeTool === "eraser"}
                 >
-                    <BsEraserFill size={15} />
+                    <BsEraserFill size={13} />
                 </button>
                 {eraserDropdown.isOpen &&
                     renderPopover(
@@ -269,9 +269,9 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                     data-lasso-mode={prop.lassoMode}
                 >
                     {prop.lassoMode === "fill" ? (
-                        <LuPaintBucket size={15} />
+                        <LuPaintBucket size={13} />
                     ) : (
-                        <LuLasso size={16} />
+                        <LuLasso size={14} />
                     )}
                 </button>
                 {lassoDropdown.isOpen && (

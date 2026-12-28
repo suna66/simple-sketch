@@ -65,9 +65,9 @@ export default function BrushCtrl(prop: BrushCtrlProps) {
                     title="Switch panel side"
                 >
                     {position === "left" ? (
-                        <BsArrowRightSquare size={18} />
+                        <BsArrowRightSquare size={16} />
                     ) : (
-                        <BsArrowLeftSquare size={18} />
+                        <BsArrowLeftSquare size={16} />
                     )}
                 </button>
             </div>
@@ -108,7 +108,7 @@ export default function BrushCtrl(prop: BrushCtrlProps) {
                     title="Clear Canvas"
                     aria-label="Clear Canvas"
                 >
-                    <IoReload size={16} />
+                    <IoReload size={14} />
                 </button>
             </div>
         </div>

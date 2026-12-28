@@ -22,7 +22,7 @@ export default function Undo(prop: UndoProp) {
                     className="h-8 px-2.5 rounded bg-white/10 hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center"
                     title="Undo (Ctrl+Z)"
                 >
-                    <IoIosUndo size={18} />
+                    <IoIosUndo size={16} />
                 </button>
             </div>
             <div className="flex flex-col items-center pb-1.5 text-white">
@@ -33,7 +33,7 @@ export default function Undo(prop: UndoProp) {
                     className="h-8 px-2.5 rounded bg-white/10 hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center"
                     title="Redo (Ctrl+Y / Ctrl+Shift+Z)"
                 >
-                    <IoIosRedo size={18} />
+                    <IoIosRedo size={16} />
                 </button>
             </div>
         </>

@@ -76,7 +76,7 @@ export default function Help() {
                 title="Keyboard Shortcuts"
                 aria-label="Keyboard Shortcuts"
             >
-                <IoIosHelpCircleOutline size={18} />
+                <IoIosHelpCircleOutline size={16} />
             </button>
 
             <dialog ref={dialogRef} className="modal">

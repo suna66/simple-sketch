@@ -34,9 +34,9 @@ export default function Export(prop: ExportProp) {
                 aria-haspopup="menu"
                 aria-expanded={isOpen}
             >
-                <LuDownload size={16} />
+                <LuDownload size={14} />
                 <LuChevronDown
-                    size={12}
+                    size={10}
                     className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
                 />
             </button>
