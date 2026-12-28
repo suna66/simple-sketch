@@ -21,6 +21,7 @@ const SHORTCUT_SECTIONS: ShortcutSection[] = [
             { combos: [["B"]], description: "Brush tool" },
             { combos: [["E"]], description: "Eraser tool" },
             { combos: [["L"]], description: "Lasso tool" },
+            { combos: [["G"]], description: "Bucket fill (gap close)" },
             { combos: [["Esc"]], description: "Cancel selection" },
             {
                 combos: [

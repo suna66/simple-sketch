@@ -89,6 +89,7 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
         prop.activeTool === "brush" && (activePlugin?.supportsGrade ?? true);
     const isColorEnabled =
         prop.activeTool === "brush" ||
+        prop.activeTool === "fill" ||
         (prop.activeTool === "lasso" && prop.lassoMode === "fill");
 
     /**

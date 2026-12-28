@@ -37,10 +37,11 @@ Defined in `sketch-app/src/worker/brush/types.ts:27-53` and dispatched in `sketc
 | `init` | `canvas: OffscreenCanvas, width, height, docWidth, docHeight` | `canvas` | Initialize `WebGPURenderer` and document (`1200×1697`) |
 | `resize` | `width: number, height: number` | — | Resize viewport and `displayCamera` |
 | `pointer` | `data: Float32Array` | `data.buffer` | Transfer pointer sample array (6 floats per point) |
-| `setTool` | `tool: "brush" \| "eraser" \| "lasso"` | — | Switch active tool (commits pending lasso move when leaving `"lasso"`, `DES-PROTO-002`) |
+| `setTool` | `tool: "brush" \| "eraser" \| "lasso" \| "fill"` | — | Switch active tool (commits pending lasso move when leaving `"lasso"`, `DES-PROTO-002`, `DES-PROTO-005`) |
 | `setLassoMode` | `mode: "cut" \| "fill"` | — | Switch lasso mode (commits pending `cut` move when switching to `fill`; discards active `fill` outline when switching to `cut`, `DES-PROTO-003`) |
 | `setColor` | `color: number, alpha?: number` | — | Set brush color (hex integer) and optional alpha (`0.0–1.0`) |
 | `pickColor` | `screenX: number, screenY: number` | — | Sample visible RGB color (all visible layers composited over paper) at screen coordinates and apply to brush (`DES-PROTO-004`) |
+| `floodFill` | `screenX: number, screenY: number` | — | Execute gap-closing (`<= 3px`) flood fill seeded at screen coordinates using visible-layer reference onto the active layer (`DES-PROTO-005`) |
 | `setSize` | `size: number, tool?: ToolType` | — | Set tool size (`1–200`) |
 | `setGrade` | `grade: number` | — | Set pencil hardness grade by index into `PENCIL_GRADE_LIST` (`HB`, `B`, `2B`, `4B`, `H`, `2H`) |
 | `setPaperType` | `paperType: "plain" \| "ruled" \| "grid"` | — | Switch background paper pattern |

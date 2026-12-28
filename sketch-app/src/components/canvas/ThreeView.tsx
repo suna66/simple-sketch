@@ -132,8 +132,13 @@ export default function ThreeView() {
         }));
     };
 
-    const { postMessage, canvasSizeRef, setSpacePressed, setAltPressed } =
-        useSketchWorker({
+    const {
+        postMessage,
+        canvasSizeRef,
+        setSpacePressed,
+        setAltPressed,
+        setFillTool,
+    } = useSketchWorker({
             frameRef,
             brushCursorRef,
             docWidth: DocWidth,
@@ -184,7 +189,9 @@ export default function ThreeView() {
                 );
                 if (activeMeta) {
                     setActiveTool((prev) =>
-                        prev === "lasso" ? prev : activeMeta.category,
+                        prev === "lasso" || prev === "fill"
+                            ? prev
+                            : activeMeta.category,
                     );
                 }
             },
@@ -220,7 +227,7 @@ export default function ThreeView() {
         nextSize: number,
         targetTool: ToolType = activeTool,
     ): void => {
-        if (targetTool === "lasso") return;
+        if (targetTool === "lasso" || targetTool === "fill") return;
         const clamped = Math.min(200, Math.max(1, Math.round(nextSize)));
         const targetPluginId =
             targetTool === "eraser"
@@ -240,6 +247,7 @@ export default function ThreeView() {
      */
     const selectTool = (nextTool: ToolType): void => {
         setActiveTool(nextTool);
+        setFillTool(nextTool === "fill");
         if (nextTool === "brush") {
             setActivePluginId(activeBrushPluginId);
         } else if (nextTool === "eraser") {
@@ -254,6 +262,7 @@ export default function ThreeView() {
     const handleSelectLassoMode = (nextMode: LassoMode): void => {
         setLassoMode(nextMode);
         setActiveTool("lasso");
+        setFillTool(false);
         postMessage({ type: "setLassoMode", mode: nextMode });
         postMessage({ type: "setTool", tool: "lasso" });
     };
@@ -265,6 +274,7 @@ export default function ThreeView() {
         const target = plugins.find((p) => p.id === pluginId);
         if (target) {
             setActiveTool(target.category);
+            setFillTool(false);
             if (target.category === "eraser") {
                 setActiveEraserPluginId(pluginId);
             } else {
@@ -305,7 +315,12 @@ export default function ThreeView() {
             color: hexNumber,
             alpha: clampedAlpha,
         });
-        if (!(activeTool === "lasso" && lassoMode === "fill")) {
+        if (
+            !(
+                activeTool === "fill" ||
+                (activeTool === "lasso" && lassoMode === "fill")
+            )
+        ) {
             selectTool("brush");
         }
     };
@@ -501,6 +516,7 @@ export default function ThreeView() {
                 size={activeTool === "lasso" ? 10 : activeToolSize}
                 isEyedropper={isAltPressed || isPickingColor}
                 isPickingColor={isPickingColor}
+                isFillTool={activeTool === "fill"}
                 previewColor={brushColor}
             />
         </div>

@@ -46,6 +46,7 @@ export interface UseSketchWorkerResult {
     canvasSizeRef: RefObject<{ width: number; height: number }>;
     setSpacePressed: (pressed: boolean) => void;
     setAltPressed: (pressed: boolean) => void;
+    setFillTool: (active: boolean) => void;
 }
 
 /**
@@ -117,6 +118,15 @@ export function useSketchWorker({
     const setAltPressed = useCallback((pressed: boolean): void => {
         if (brushEventRef.current) {
             brushEventRef.current.isAltPressed = pressed;
+        }
+    }, []);
+
+    /**
+     * Updates whether the shortcut-only bucket fill tool (G) is active on BrushEvent.
+     */
+    const setFillTool = useCallback((active: boolean): void => {
+        if (brushEventRef.current) {
+            brushEventRef.current.isFillTool = active;
         }
     }, []);
 
@@ -257,5 +267,11 @@ export function useSketchWorker({
         };
     }, [frameRef, brushCursorRef, docWidth, docHeight]);
 
-    return { postMessage, canvasSizeRef, setSpacePressed, setAltPressed };
+    return {
+        postMessage,
+        canvasSizeRef,
+        setSpacePressed,
+        setAltPressed,
+        setFillTool,
+    };
 }

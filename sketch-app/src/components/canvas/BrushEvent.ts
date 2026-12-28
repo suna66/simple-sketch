@@ -5,7 +5,8 @@ type InteractionMode =
     | "pan"
     | "gesture"
     | "three-finger"
-    | "eyedropper";
+    | "eyedropper"
+    | "fill-tap";
 
 /**
  * Handles canvas pointer, multi-touch gesture, and wheel events, translating them into worker messages.
@@ -25,6 +26,8 @@ export default class BrushEvent {
     private _isMultiTouchLocked = false;
     private _isSpacePressed = false;
     private _isAltPressed = false;
+    private _isFillTool = false;
+    private _fillTapStart: Point = { x: 0, y: 0 };
 
     private _lastPanX = 0;
     private _lastPanY = 0;
@@ -100,6 +103,17 @@ export default class BrushEvent {
             this._mode = "none";
             this._activePointerId = 0;
             this._onEyedropperStateChange?.(false);
+        }
+    }
+
+    /**
+     * Updates whether the shortcut-only bucket fill tool (G) is currently active.
+     */
+    public set isFillTool(active: boolean) {
+        this._isFillTool = active;
+        if (!active && this._mode === "fill-tap") {
+            this._mode = "none";
+            this._activePointerId = 0;
         }
     }
 
@@ -199,6 +213,8 @@ export default class BrushEvent {
             } else if (this._mode === "eyedropper") {
                 this._activePointerId = 0;
                 this._onEyedropperStateChange?.(false);
+            } else if (this._mode === "fill-tap") {
+                this._activePointerId = 0;
             }
 
             this._mode = "gesture";
@@ -231,6 +247,13 @@ export default class BrushEvent {
                 return;
             }
 
+            if (e.button === 0 && this._isFillTool) {
+                this._mode = "fill-tap";
+                this._activePointerId = e.pointerId;
+                this._fillTapStart = { x: e.clientX, y: e.clientY };
+                return;
+            }
+
             if (e.button === 0) {
                 this._mode = "draw";
                 this._activePointerId = e.pointerId;
@@ -256,6 +279,7 @@ export default class BrushEvent {
         if (
             this._mode === "draw" ||
             this._mode === "eyedropper" ||
+            this._mode === "fill-tap" ||
             this._activePointers.size === 0
         ) {
             const x = e.clientX - this._cachedRect.left;
@@ -413,6 +437,29 @@ export default class BrushEvent {
             this._activePointerId = 0;
             this._mode = "none";
             this._onEyedropperStateChange?.(false);
+        }
+
+        if (
+            this._mode === "fill-tap" &&
+            this._activePointerId === e.pointerId
+        ) {
+            this._activePointerId = 0;
+            this._mode = "none";
+            if (
+                e.type === "pointerup" &&
+                this._cachedRect.width > 0 &&
+                this._cachedRect.height > 0 &&
+                Math.hypot(
+                    e.clientX - this._fillTapStart.x,
+                    e.clientY - this._fillTapStart.y,
+                ) <= BrushEvent.TAP_MOVE_THRESHOLD
+            ) {
+                this._sender({
+                    type: "floodFill",
+                    screenX: e.clientX - this._cachedRect.left,
+                    screenY: e.clientY - this._cachedRect.top,
+                });
+            }
         }
 
         if (this._mode === "draw" && this._activePointerId === e.pointerId) {

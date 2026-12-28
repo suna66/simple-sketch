@@ -18,6 +18,7 @@ To prevent blocking the UI thread and keep drawing latency low, the entire Three
     - QuickShape hold-to-snap (`ShapeRecognizer`): hold stationary for `500ms` at the end of a brush stroke to snap into a clean line, circle/ellipse, triangle, or rectangle, then drag before lifting to adjust endpoint/scale/rotation (single-step Undo via `shadowTarget`)
     - Lasso tool (`LassoSelectionManager`, `L`) with mode popover (`Cut / Move` and `Fill`): cut and repeatedly adjust floating pixel selections on the active layer (auto-committing on tool/mode switch, outside tap, layer change, save, or export), or draw a freehand polygon to fill using the active color, alpha, and brush paper grain (`nonzero` rule, single-step Undo, `Esc` cancel)
     - Temporary Eyedropper (`Alt` / `Option` + Click or Drag): samples the composited visible RGB color (all visible layers over paper) without leaving the active tool or altering brush alpha, with a live crosshair and color preview ring (no extra toolbar button)
+    - Bucket Fill (`FloodFillManager`, shortcut `G`): gap-closing flood fill (`<= 3px` gaps sealed) referencing all visible layers composited over paper, rendering onto the active layer with active color, alpha, and brush paper grain (`+1px` halo expansion, single-step Undo, no extra toolbar button)
     - Batched stroke stamp rendering with `InstancedMesh`, incrementally baked into the active layer `RenderTarget`
     - Compact left/right dockable floating brush panel (`BrushCtrl`) with Brush, Eraser (scrollable plugin popovers), and Lasso buttons, pencil grade selector, color picker, vertical size slider (`1–100px`; `1–200px` via `[` / `]`), Undo / Redo, and Clear Canvas buttons
 - **Multi-Layer Support**
@@ -50,6 +51,7 @@ Also accessible from the help (`?`) button in the toolbar.
 | Brush (Pencil) tool               | `B`                                   |
 | Eraser tool                       | `E`                                   |
 | Lasso tool                        | `L`                                   |
+| Bucket fill (gap close)           | `G`                                   |
 | Cancel lasso selection            | `Esc`                                 |
 | Eyedropper (pick color)           | `Alt` + Click / `Option` + Click      |
 | Decrease / Increase tool size     | `[` / `]`                             |
@@ -105,7 +107,7 @@ simple-sketch/
         │   └── common/           # Toast notifications
         └── worker/               # Web Worker rendering engine
             ├── brush.worker.ts
-            ├── brush/            # BrushEngine, LassoSelectionManager, LayerManager, ShapeRecognizer, StrokeQueue, TileHistoryManager, ViewTransformController, types
+            ├── brush/            # BrushEngine, FloodFillManager, LassoSelectionManager, LayerManager, ShapeRecognizer, StrokeQueue, TileHistoryManager, ViewTransformController, types
             ├── materials/        # Material, PluginMaterial
             ├── plugins/          # PluginArchive, PluginRegistry, PluginStorage, types
             ├── papers/           # PaperMaterial

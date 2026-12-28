@@ -94,6 +94,8 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): void {
                 handlersRef.current.onSelectTool("brush");
             } else if (key === "l") {
                 handlersRef.current.onSelectTool("lasso");
+            } else if (key === "g") {
+                handlersRef.current.onSelectTool("fill");
             } else if (key === "h") {
                 handlersRef.current.onToggleFlipX();
             } else if (key === "r") {
