@@ -49,6 +49,9 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
         case "setColor":
             engine.setColor(msg.color, msg.alpha);
             break;
+        case "pickColor":
+            engine.pickColorAt(msg.screenX, msg.screenY);
+            break;
         case "setSize":
             engine.setToolSize(msg.size, msg.tool, msg.pluginId);
             break;

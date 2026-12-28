@@ -16,6 +16,8 @@ Web Worker 内の描画処理は、`BrushEngine`、`StrokeQueue`、`ViewTransfor
   `PluginRegistry` 経由で ZIP パッケージの検証・OPFS 永続化を行い（ビルトイン ID `000000` / `999999` は削除・上書き不可かつオフラインフォールバック付き）、外部スタンプ PNG を OPFS からオンデマンド読み込みして ID 単位で `PluginMaterial` を遅延生成・キャッシュします。外部プラグイン上書き時は旧マテリアルを `.dispose()` し、選択中の外部プラグインが削除された場合はビルトインへ自動フォールバックします。
 - **WebGL バックエンド互換** (`sketch-app/src/worker/brush/BrushEngine.ts:179-184`)
   `isWebGLBackend` が真の場合、RenderTarget の Y 軸反転を吸収するため `layerPlane.scale.y = -1` を適用します。
+- **一時スポイト色サンプリング (`pickColorAt`, `DES-BRUSH-007`)**:
+  `viewTransform.screenToCanvas(screenX, screenY)` で変換した整数ドキュメント座標が `[0, docWidth) × [0, docHeight)` 内の場合のみ、最新座標 1 件の coalescing 付きで GPU キューを実行します。未フラッシュスタンプを焼き込んだ後、用紙色 `#f8f7f3` をベースに全可視レイヤー（`visible && opacity > 0`）から `1×1` ピクセル（WebGL2 時は `readY = docHeight - 1 - docY`）を読み取って下から順にアルファ合成し、得られた 24-bit RGB 色を `brushColor` と全ブラシマテリアルへ反映して `colorPicked` を通知します（`brushAlpha`・選択ツール・Undo 履歴・投げ縄未確定選択は変更しません）。
 - **リソース破棄 (`dispose`)** (`sketch-app/src/worker/brush/BrushEngine.ts:449-465`)
   `renderer`、`layerTarget`、`stampMesh.geometry`、`TileHistoryManager`、全マテリアル、`paperMaterial` に対して明示的に `.dispose()` を呼び出します。
 

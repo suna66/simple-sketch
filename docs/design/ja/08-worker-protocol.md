@@ -40,6 +40,7 @@ sequenceDiagram
 | `setTool` | `tool: "brush" \| "eraser" \| "lasso"` | — | アクティブツール切替（`"lasso"` から離脱時は未確定移動を自動確定、`DES-PROTO-002`） |
 | `setLassoMode` | `mode: "cut" \| "fill"` | — | 投げ縄モード切替（`cut` 未確定移動から `fill` へ切替時は自動確定、`fill` ドラッグ中から `cut` へ切替時は輪郭破棄、`DES-PROTO-003`） |
 | `setColor` | `color: number, alpha?: number` | — | ブラシ色（16進数値）および不透明度（`0.0–1.0`）を変更 |
+| `pickColor` | `screenX: number, screenY: number` | — | 指定スクリーン座標の見た目 RGB 色（全可視レイヤー＋用紙合成）を取得しブラシ色へ反映（`DES-PROTO-004`） |
 | `setSize` | `size: number, tool?: ToolType` | — | ツールサイズを変更（`1–200`） |
 | `setGrade` | `grade: number` | — | `PENCIL_GRADE_LIST`（`HB`, `B`, `2B`, `4B`, `H`, `2H`）のインデックスで鉛筆硬度を変更 |
 | `setPaperType` | `paperType: "plain" \| "ruled" \| "grid"` | — | 背景用紙パターンを変更 |
@@ -98,6 +99,7 @@ buffer[offset + 5] = e.pointerType !== "touch" ? pt.tiltY : 0;       // ペン�
 | `type` | ペイロード | 説明 |
 | :--- | :--- | :--- |
 | `viewChanged` | `state: ViewTransformState` | `zoom`, `rotation`, `flipX`, `panX`, `panY` の更新通知 |
+| `colorPicked` | `color: number` | スポイト取得した 24-bit RGB 色の通知（`DES-PROTO-004`） |
 | `historyChanged` | `canUndo: boolean, canRedo: boolean` | ストローク確定・Undo・Redo・Clear 後の履歴可否通知 |
 | `exportedPng` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.png` のダウンロード用 Blob |
 | `exportedPsd` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.psd` のダウンロード用 Blob |

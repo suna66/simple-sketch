@@ -111,6 +111,8 @@ export class BrushEngine {
     private isDisplayDirty = true;
     private gpuQueue: Promise<void> = Promise.resolve();
     private pendingGpuTasks = 0;
+    private pendingPickDocPos: { docX: number; docY: number } | null = null;
+    private isPickQueued = false;
 
     private currentProjectId = createProjectId();
     private currentProjectTitle = formatProjectTitle();
@@ -542,6 +544,109 @@ export class BrushEngine {
                 }
             }
             this.postPluginsUpdated();
+        });
+    }
+
+    /**
+     * Samples the composited visible RGB color (all visible layers over paper #f8f7f3)
+     * at the specified screen coordinates, coalescing rapid drag requests to the latest point.
+     * Out-of-document coordinates are ignored; brushAlpha, active tool, and undo history are preserved.
+     */
+    pickColorAt(screenX: number, screenY: number): void {
+        if (!this.isInitialized) return;
+        const local = this.viewTransform.screenToCanvas(screenX, screenY);
+        const docX = Math.floor(local.x);
+        const docY = Math.floor(local.y);
+        if (
+            !Number.isFinite(docX) ||
+            !Number.isFinite(docY) ||
+            docX < 0 ||
+            docX >= this.docWidth ||
+            docY < 0 ||
+            docY >= this.docHeight
+        ) {
+            return;
+        }
+
+        this.pendingPickDocPos = { docX, docY };
+        if (!this.isPickQueued) {
+            this.schedulePendingColorPick();
+        }
+    }
+
+    /**
+     * Schedules a single GPU readback task for the latest pending eyedropper coordinate.
+     */
+    private schedulePendingColorPick(): void {
+        if (this.isPickQueued || !this.pendingPickDocPos) return;
+        this.isPickQueued = true;
+        this.enqueueGpuTask(async () => {
+            const targetPos = this.pendingPickDocPos;
+            this.pendingPickDocPos = null;
+            this.isPickQueued = false;
+
+            if (!targetPos || !this.renderer || !this.layerManager) {
+                return;
+            }
+
+            await this.flushStampsAsync();
+
+            const isWebGLBackend =
+                "isWebGLBackend" in this.renderer.backend &&
+                Boolean(this.renderer.backend.isWebGLBackend);
+            const readY = isWebGLBackend
+                ? this.docHeight - 1 - targetPos.docY
+                : targetPos.docY;
+
+            // Paper base color #f8f7f3
+            let r = 248;
+            let g = 247;
+            let b = 243;
+
+            for (const layer of this.layerManager.getLayers()) {
+                if (!layer.meta.visible || layer.meta.opacity <= 0) {
+                    continue;
+                }
+                const raw = await this.renderer.readRenderTargetPixelsAsync(
+                    layer.renderTarget,
+                    targetPos.docX,
+                    readY,
+                    1,
+                    1,
+                );
+                const sr = raw[0] ?? 0;
+                const sg = raw[1] ?? 0;
+                const sb = raw[2] ?? 0;
+                const sa = (raw[3] ?? 0) / 255;
+                const effA = sa * layer.meta.opacity;
+                if (effA > 0) {
+                    r = sr * effA + r * (1 - effA);
+                    g = sg * effA + g * (1 - effA);
+                    b = sb * effA + b * (1 - effA);
+                }
+            }
+
+            const rr = Math.min(255, Math.max(0, Math.round(r)));
+            const gg = Math.min(255, Math.max(0, Math.round(g)));
+            const bb = Math.min(255, Math.max(0, Math.round(b)));
+            const pickedColor = (rr << 16) | (gg << 8) | bb;
+
+            this.brushColor = pickedColor;
+            for (const [id, mat] of this._materialMap.entries()) {
+                const record = this.pluginRegistry.getPlugin(id);
+                if (record?.manifest.category === "brush") {
+                    mat.colorUniform = pickedColor;
+                }
+            }
+            if (this.hasSavedOrDrawn) {
+                this.setSaveDirty(true);
+            }
+            this.postMessage({ type: "colorPicked", color: pickedColor });
+
+            // Process any newer coordinate that arrived while reading back
+            if (this.pendingPickDocPos) {
+                this.schedulePendingColorPick();
+            }
         });
     }
 

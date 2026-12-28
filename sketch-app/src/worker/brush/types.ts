@@ -53,6 +53,7 @@ export type WorkerInMessage =
     | { type: "setTool"; tool: ToolType }
     | { type: "setLassoMode"; mode: LassoMode }
     | { type: "setColor"; color: number; alpha?: number }
+    | { type: "pickColor"; screenX: number; screenY: number }
     | { type: "setSize"; size: number; tool?: ToolType; pluginId?: string }
     | { type: "setGrade"; grade: number }
     | { type: "setPaperType"; paperType: PaperType }
@@ -107,6 +108,7 @@ export interface ProjectSummary {
 
 export type WorkerOutMessage =
     | { type: "viewChanged"; state: ViewTransformState }
+    | { type: "colorPicked"; color: number }
     | { type: "historyChanged"; canUndo: boolean; canRedo: boolean }
     | { type: "exportedPng"; blob: Blob; filename: string }
     | { type: "exportedPsd"; blob: Blob; filename: string }
