@@ -59,7 +59,7 @@ test/
 │   └── canvas.ts                             # Shared app boot and pointer drawing helpers
 └── specs/
     ├── 01-drawing-and-history.spec.ts        # Stroke drawing, Undo/Redo, Clear, multi-touch cancelStroke
-    ├── 02-brush-controls.spec.ts             # Icon-based Active Tool popover, previous-tool swap (Q), hardness grades, size, color, panel docking
+    ├── 02-brush-controls.spec.ts             # Icon-based Active Tool popover, previous-tool swap (Q), hardness grades, size, color & 20-slot favorites, panel docking
     ├── 03-view-controls.spec.ts              # Startup auto-zoom, zoom, rotate, flip, reset, wheel & keyboard shortcuts
     ├── 04-paper-and-export.spec.ts           # Paper background menu (Plain/Grid/Ruled), PNG & PSD export validation
     ├── 05-responsive-and-help.spec.ts        # Keyboard shortcuts modal, tablet single-row toolbar, narrow ViewMenu popover

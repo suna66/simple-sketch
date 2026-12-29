@@ -126,6 +126,7 @@ export const BrushCursor = ({
                 </div>
             ) : (
                 <div
+                    data-cursor-circle="true"
                     style={{
                         width: `${size}px`,
                         height: `${size}px`,

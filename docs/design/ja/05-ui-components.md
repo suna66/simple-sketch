@@ -23,6 +23,8 @@
    `Space` パン、`Alt`/`Option` 一時スポイト、`Shift` 押下状態（投げ縄四隅ハンドルの自由変形オーバーライド、`DES-INPUT-007`；いずれも `window.blur` / `visibilitychange` での強制解除付き、`DES-INPUT-004`）、`Ctrl/Cmd+Z/Y`、`[` / `]`、`B`/`E`/`L`/`G`（`DES-INPUT-005`）/`I`/`Q`（`DES-INPUT-006`、前回ツールスワップ・修飾キーなし限定）/`Esc`/`H`/`R`/`0`/`+`/`-` を処理し、`INPUT` / `TEXTAREA` フォーカス時は自動で無効化します。
 4. **自動保存トースト (`useSaveToast`)** (`sketch-app/src/hooks/useSaveToast.ts`)
    `Saved` / `Failed to save` トーストの表示状態と自動非表示タイマーのクリーンアップを管理します。
+5. **お気に入り色永続管理 (`useFavoriteColors`, `DES-STORE-002`)** (`sketch-app/src/hooks/useFavoriteColors.ts`)
+   全プロジェクト共通の固定 20 スロットお気に入り色（`{ hex, alpha }`）を `localStorage`（`"simple-sketch:favorite-colors:v1"`）へ即時保存・起動時復元します。`unknown` パースに対する厳格な型ガード検証と `try/catch` ガードにより、破損データやストレージ利用不可時も初期 14 色＋空き 6 枠へ安全にフォールバックします。
 
 ```typescript
 // sketch-app/src/components/canvas/BrushEvent.ts:58-72
@@ -88,7 +90,7 @@ graph LR
 | `Toast` | 画面右上（`top-16 right-4`）の操作透過英語トースト（`Saved` / `Failed to save`、`1.8s` フェード表示） | `sketch-app/src/components/common/Toast.tsx` |
 | `BrushCtrl` | 画面左右端（`left-5` / `right-5`・垂直中央）に配置を切り替えられるコンパクトなフローティングパネル。集約ツール選択（`BrushMaterial`）・`BrushSize`・**前回選択ツールスワップボタン**（`DES-UI-007`）・`Undo`・Clear Canvas（`IoReload`）を集約 | `sketch-app/src/components/brush-panel/BrushCtrl.tsx` |
 | `LayerPanel` | 画面右上の丸ボタンから開くレイヤー管理ポップアップ。追加 (`+`、上限 16)、アクティブ透明度スライダー (`0–100%`)、逆順リスト（選択・目アイコンによる表示/非表示切替・`↑`/`↓` 順番入替・削除、最低 1 枚維持）を提供 | `sketch-app/src/components/layer-panel/LayerPanel.tsx` |
-| `BrushMaterial` | 現在選択中ツール 1 アイコンボタン（`DES-UI-007`, `DES-UI-008`: 7 アイコン区別 `FaPencil` / `BsEraserFill` / `LuLasso` / `LuCopy` / `LuLassoSelect` / `LuPipette` / `LuPaintBucket`）。クリックで基本 5 ツールを縦 1 列のコンパクトなアイコンボタン＋右端 `>` サブ展開ボタンで表示し、投げ縄展開時は 3 モード（`Cut / Move`・`Copy`・`Fill`）を横並びアイコン 3 個で、ブラシ・消しゴム展開時はビルトイン／ユーザー追加プラグインをプラグイン名テキストリストで表示。硬度循環ボタン（`supportsGrade: true` 時のみ有効）、ダーク配色 `SketchPicker` カラーポップオーバー | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` |
+| `BrushMaterial` | 現在選択中ツール 1 アイコンボタン（`DES-UI-007`, `DES-UI-008`: 7 アイコン区別 `FaPencil` / `BsEraserFill` / `LuLasso` / `LuCopy` / `LuLassoSelect` / `LuPipette` / `LuPaintBucket`）。クリックで基本 5 ツールを縦 1 列のコンパクトなアイコンボタン＋右端 `>` サブ展開ボタンで表示し、投げ縄展開時は 3 モード（`Cut / Move`・`Copy`・`Fill`）を横並びアイコン 3 個で、ブラシ・消しゴム展開時はビルトイン／ユーザー追加プラグインをプラグイン名テキストリストで表示。硬度循環ボタン（`supportsGrade: true` 時のみ有効）、ダーク配色 `SketchPicker`＋一体型 20 スロットお気に入りパレット（`FavoriteColorPalette`, `DES-UI-009`）カラーポップオーバー | `sketch-app/src/components/brush-panel/BrushMaterial.tsx` |
 | `BrushSize` | `BrushCtrl` 内の縦型レンジスライダー（`range-vertical`、UI 上 `1–100px`、キーボード `[` / `]` では `1–200px` まで変更可能） | `sketch-app/src/components/brush-panel/BrushSize.tsx` |
 | `ViewMenu` | `md` 未満（`md:hidden`）の狭幅ビューポート向けに `Zoom` / `Rotate` / `Flip` をポップオーバーへ集約 | `sketch-app/src/components/toolbar/ViewMenu.tsx` |
 | `Paper` | `plain` / `grid` / `ruled` のドロップダウン選択メニュー | `sketch-app/src/components/toolbar/Paper.tsx` |
