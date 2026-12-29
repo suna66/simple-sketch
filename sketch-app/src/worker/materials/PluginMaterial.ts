@@ -150,7 +150,7 @@ export default class PluginMaterial extends Material {
         } else {
             const centeredUv = uv().sub(0.5).mul(2.0);
             const dist = length(centeredUv);
-            const inner = shader.preset === "eraser" ? 0.35 : 0.0;
+            const inner = shader.preset === "eraser" ? 0.8 : 0.0;
             maskNode = smoothstep(float(1.0), float(inner), dist);
         }
 

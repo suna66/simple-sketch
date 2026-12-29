@@ -648,7 +648,11 @@ export default function ThreeView() {
             <Toast status={toastStatus} visible={toastVisible} />
             <BrushCursor
                 ref={brushCursorRef}
-                size={activeTool === "lasso" ? 10 : activeToolSize}
+                size={
+                    activeTool === "lasso"
+                        ? 10
+                        : Math.max(4, activeToolSize * viewState.zoom)
+                }
                 isEyedropper={
                     isAltPressed || isEyedropperActive || isPickingColor
                 }

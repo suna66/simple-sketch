@@ -243,6 +243,21 @@ test.describe("Brush Controls (Tool, Grade, Color, Size, Panel Dock)", () => {
         await page.keyboard.press("b");
         await expect(sizeLabel).toHaveText("28px");
 
+        // Cursor circle scales with canvas zoom (e.g. Eraser 100px at fit-zoom vs 100% zoom).
+        await page.keyboard.press("e");
+        await sizeSlider.fill("100");
+        await sizeSlider.blur();
+        const cursorCircle = page.locator('[data-cursor-circle="true"]');
+        const fitWidth = (await cursorCircle.boundingBox())!.width;
+        expect(fitWidth).toBeGreaterThan(35);
+        expect(fitWidth).toBeLessThan(65);
+
+        await page.keyboard.press("0");
+        await page.waitForTimeout(100);
+        const fullWidth = (await cursorCircle.boundingBox())!.width;
+        expect(fullWidth).toBeGreaterThan(95);
+        expect(fullWidth).toBeLessThan(105);
+
         expect(pageErrors).toEqual([]);
     });
 
@@ -296,6 +311,132 @@ test.describe("Brush Controls (Tool, Grade, Color, Size, Panel Dock)", () => {
 
         await dockButton.click();
         await expect(brushPanel).toHaveClass(/\bleft-5\b/);
+
+        expect(pageErrors).toEqual([]);
+    });
+
+    test("manages 20-slot favorite colors (RGB + alpha), duplicate highlight, full limit, delete, reset, reload persistence, and corrupted storage fallback", async ({
+        page,
+    }) => {
+        const pageErrors = await openSketchApp(page);
+
+        const colorButton = page.locator('button[title="Color"]');
+        await colorButton.click();
+        const pickerDialog = page.getByRole("dialog", { name: "Color Picker" });
+        await expect(pickerDialog).toBeVisible();
+
+        const favoritesGroup = pickerDialog.getByRole("group", {
+            name: "Favorite Colors",
+        });
+        await expect(favoritesGroup).toBeVisible();
+        await expect(
+            favoritesGroup.locator("button[data-favorite-slot]"),
+        ).toHaveCount(20);
+        await expect(pickerDialog).toContainText("Favorites (14/20)");
+
+        const addButton = pickerDialog.getByRole("button", {
+            name: "Add current color to favorites",
+        });
+        const deleteToggle = pickerDialog.getByRole("button", {
+            name: "Delete favorite colors",
+        });
+        const resetButton = pickerDialog.getByRole("button", {
+            name: "Reset favorite colors",
+        });
+
+        // Set a custom semi-transparent color (#12ab34, alpha 0.45) and register via '+'
+        const hexInput = pickerDialog.locator("input").first();
+        await hexInput.click();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type("12ab34");
+        const alphaInput = pickerDialog.locator("input").last();
+        await alphaInput.click();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type("45");
+        await expect(colorButton).toHaveAttribute("data-color", "#12ab34");
+        await expect(colorButton).toHaveAttribute("data-alpha", "0.45");
+
+        await addButton.click();
+        await expect(pickerDialog).toContainText("Favorites (15/20)");
+        const slot14 = favoritesGroup.locator('button[data-favorite-slot="14"]');
+        await expect(slot14).toHaveAttribute("data-favorite-hex", "#12ab34");
+        await expect(slot14).toHaveAttribute("data-favorite-alpha", "0.45");
+
+        // Pressing '+' again with identical color highlights existing slot without duplicating
+        await addButton.click();
+        await expect(pickerDialog).toContainText("Favorites (15/20)");
+        await expect(slot14).toHaveAttribute("data-highlighted", "true");
+
+        // Switch to another opaque color, then click slot 14 -> restores both hex and alpha
+        await favoritesGroup.locator('button[data-favorite-slot="9"]').click();
+        await expect(colorButton).toHaveAttribute("data-color", "#cc3322");
+        await expect(colorButton).toHaveAttribute("data-alpha", "1.00");
+
+        await slot14.click();
+        await expect(colorButton).toHaveAttribute("data-color", "#12ab34");
+        await expect(colorButton).toHaveAttribute("data-alpha", "0.45");
+
+        // Fill remaining 5 empty slots directly -> 20/20 disables '+'
+        for (let idx = 15; idx < 20; idx++) {
+            await favoritesGroup
+                .locator(`button[data-favorite-slot="${idx}"]`)
+                .click();
+        }
+        await expect(pickerDialog).toContainText("Favorites (20/20)");
+        await expect(addButton).toBeDisabled();
+
+        // Delete slot 0 via delete mode -> active color unchanged, count drops to 19/20, '+' re-enables
+        await deleteToggle.click();
+        await expect(deleteToggle).toHaveAttribute("aria-pressed", "true");
+        const slot0 = favoritesGroup.locator('button[data-favorite-slot="0"]');
+        await slot0.click();
+        await expect(slot0).toHaveAttribute("data-favorite-hex", "");
+        await expect(colorButton).toHaveAttribute("data-color", "#12ab34");
+        await expect(colorButton).toHaveAttribute("data-alpha", "0.45");
+        await expect(pickerDialog).toContainText("Favorites (19/20)");
+        await expect(addButton).toBeEnabled();
+
+        // Reload page -> localStorage restores deleted slot 0 and custom semi-transparent slot 14
+        await page.reload();
+        await page.locator("canvas#screen").waitFor({ state: "visible" });
+        await page.waitForTimeout(300);
+
+        await colorButton.click();
+        await expect(pickerDialog).toBeVisible();
+        await expect(pickerDialog).toContainText("Favorites (19/20)");
+        await expect(
+            favoritesGroup.locator('button[data-favorite-slot="0"]'),
+        ).toHaveAttribute("data-favorite-hex", "");
+        await expect(
+            favoritesGroup.locator('button[data-favorite-slot="14"]'),
+        ).toHaveAttribute("data-favorite-hex", "#12ab34");
+        await expect(
+            favoritesGroup.locator('button[data-favorite-slot="14"]'),
+        ).toHaveAttribute("data-favorite-alpha", "0.45");
+
+        // Reset restores default 14 presets + 6 empty slots
+        await resetButton.click();
+        await expect(pickerDialog).toContainText("Favorites (14/20)");
+        await expect(
+            favoritesGroup.locator('button[data-favorite-slot="0"]'),
+        ).toHaveAttribute("data-favorite-hex", "#222226");
+        await expect(
+            favoritesGroup.locator('button[data-favorite-slot="14"]'),
+        ).toHaveAttribute("data-favorite-hex", "");
+
+        // Corrupted localStorage falls back cleanly to default 14/20 without page errors
+        await page.evaluate(() => {
+            window.localStorage.setItem(
+                "simple-sketch:favorite-colors:v1",
+                "{corrupted-json",
+            );
+        });
+        await page.reload();
+        await page.locator("canvas#screen").waitFor({ state: "visible" });
+        await page.waitForTimeout(300);
+
+        await colorButton.click();
+        await expect(pickerDialog).toContainText("Favorites (14/20)");
 
         expect(pageErrors).toEqual([]);
     });

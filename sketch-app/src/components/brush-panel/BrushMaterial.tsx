@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SketchPicker, type ColorResult } from "react-color";
 import { BsEraserFill } from "react-icons/bs";
 import { FaPencil } from "react-icons/fa6";
@@ -17,36 +17,22 @@ import type {
 } from "../../worker/brush.worker";
 import { PENCIL_GRADE_LIST } from "../../worker/brush/types";
 import { useDropdown } from "../../hooks/useDropdown";
+import { useFavoriteColors } from "../../hooks/useFavoriteColors";
+import FavoriteColorPalette from "./FavoriteColorPalette";
 import {
     getToolSnapshotLabel,
     renderToolIcon,
     type ToolSnapshot,
 } from "./toolSnapshot";
 
-const SKETCH_PRESET_COLORS = [
-    "#222226",
-    "#404044",
-    "#66666c",
-    "#8e8e93",
-    "#b8b8be",
-    "#e5e5ea",
-    "#5c4033",
-    "#8b5a2b",
-    "#b54534",
-    "#cc3322",
-    "#d97706",
-    "#2f6f4e",
-    "#2563eb",
-    "#4f46e5",
-];
+const EMPTY_PRESET_COLORS: string[] = [];
 
 const DARK_SKETCH_STYLES = {
     default: {
         picker: {
-            background: "#171717",
-            boxShadow:
-                "0 0 0 1px rgba(255, 255, 255, 0.15), 0 10px 24px rgba(0, 0, 0, 0.55)",
-            borderRadius: "6px",
+            background: "transparent",
+            boxShadow: "none",
+            borderRadius: "0px",
         },
     },
 };
@@ -97,8 +83,16 @@ function hexAndAlphaToRgba(
 export default function BrushMaterial(prop: BrushMaterialProps) {
     const toolDropdown = useDropdown();
     const colorDropdown = useDropdown();
+    const favorites = useFavoriteColors();
     const [expandedSubmenu, setExpandedSubmenu] =
         useState<ExpandableTool | null>(null);
+    const [isFavoriteDeleteMode, setIsFavoriteDeleteMode] = useState(false);
+
+    useEffect(() => {
+        if (!colorDropdown.isOpen) {
+            setIsFavoriteDeleteMode(false);
+        }
+    }, [colorDropdown.isOpen]);
 
     const brushPlugins = prop.plugins.filter((p) => p.category === "brush");
     const eraserPlugins = prop.plugins.filter((p) => p.category === "eraser");
@@ -589,11 +583,11 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                     <div
                         role="dialog"
                         aria-label="Color Picker"
-                        className={`absolute bottom-0 ${popoverSideClass} z-20 max-h-[85dvh] overflow-y-auto rounded [&_input]:bg-neutral-800! [&_input]:text-neutral-100! [&_input]:shadow-none! [&_input]:border! [&_input]:border-white/20! [&_label]:text-neutral-400!`}
+                        className={`absolute bottom-0 ${popoverSideClass} z-20 w-[220px] max-h-[85dvh] overflow-y-auto rounded-md bg-[#171717] border border-white/15 shadow-2xl [&_input]:bg-neutral-800! [&_input]:text-neutral-100! [&_input]:shadow-none! [&_input]:border! [&_input]:border-white/20! [&_label]:text-neutral-400!`}
                     >
                         <SketchPicker
                             color={hexAndAlphaToRgba(prop.color, prop.alpha)}
-                            presetColors={SKETCH_PRESET_COLORS}
+                            presetColors={EMPTY_PRESET_COLORS}
                             styles={DARK_SKETCH_STYLES}
                             onChange={(result: ColorResult) => {
                                 if (/^#[0-9a-fA-F]{6}$/.test(result.hex)) {
@@ -610,6 +604,41 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                                         nextAlpha,
                                     );
                                 }
+                            }}
+                        />
+                        <FavoriteColorPalette
+                            slots={favorites.slots}
+                            filledCount={favorites.filledCount}
+                            isFull={favorites.isFull}
+                            highlightedSlot={favorites.highlightedSlot}
+                            activeColor={prop.color}
+                            activeAlpha={prop.alpha}
+                            isDeleteMode={isFavoriteDeleteMode}
+                            onToggleDeleteMode={() =>
+                                setIsFavoriteDeleteMode((prev) => !prev)
+                            }
+                            onAddCurrentColor={() => {
+                                favorites.addCurrentColor(
+                                    prop.color,
+                                    prop.alpha,
+                                );
+                            }}
+                            onSelectColor={(hex, alpha) => {
+                                prop.onColorChange(hex, alpha);
+                            }}
+                            onSetSlot={(index) => {
+                                favorites.setSlot(
+                                    index,
+                                    prop.color,
+                                    prop.alpha,
+                                );
+                            }}
+                            onRemoveSlot={(index) => {
+                                favorites.removeSlot(index);
+                            }}
+                            onResetSlots={() => {
+                                favorites.resetSlots();
+                                setIsFavoriteDeleteMode(false);
                             }}
                         />
                     </div>
