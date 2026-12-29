@@ -509,6 +509,9 @@ export default function ThreeView() {
             setIsAltPressed(pressed);
             setAltPressed(pressed);
         },
+        onShiftChange: (pressed) => {
+            postMessage({ type: "setShiftPressed", pressed });
+        },
         onUndo: () => postMessage({ type: "undo" }),
         onRedo: () => postMessage({ type: "redo" }),
         onAdjustToolSize: (delta) =>

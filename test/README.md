@@ -59,7 +59,7 @@ test/
 │   └── canvas.ts                             # Shared app boot and pointer drawing helpers
 └── specs/
     ├── 01-drawing-and-history.spec.ts        # Stroke drawing, Undo/Redo, Clear, multi-touch cancelStroke
-    ├── 02-brush-controls.spec.ts             # Unified Active Tool popover, previous-tool swap, hardness grades, size, color, panel docking
+    ├── 02-brush-controls.spec.ts             # Icon-based Active Tool popover, previous-tool swap (Q), hardness grades, size, color, panel docking
     ├── 03-view-controls.spec.ts              # Startup auto-zoom, zoom, rotate, flip, reset, wheel & keyboard shortcuts
     ├── 04-paper-and-export.spec.ts           # Paper background menu (Plain/Grid/Ruled), PNG & PSD export validation
     ├── 05-responsive-and-help.spec.ts        # Keyboard shortcuts modal, tablet single-row toolbar, narrow ViewMenu popover
@@ -68,7 +68,7 @@ test/
     ├── 08-brush-plugins.spec.ts              # Plugin ZIP import, built-in protection, inline sub-menu select, previous-tool fallback & OPFS wipe recovery
     ├── 09-pencil-tilt.spec.ts                # Stylus tilt anisotropic width shading, touch ignore & rotation/flip inverse transform
     ├── 10-quick-shape.spec.ts                # Hold-to-snap QuickShape (line/circle/triangle), post-snap drag adjust & 1-step Undo
-    ├── 11-lasso-move.spec.ts                 # Lasso Cut/Move & Lasso Fill inline sub-menu, floating move, color/alpha fill, cancel & 1-step Undo
+    ├── 11-lasso-move.spec.ts                 # Lasso Cut/Copy/Fill modes, 8-handle resize & across-edge flip, floating move, color/alpha fill, cancel & 1-step Undo
     ├── 12-eyedropper.spec.ts                 # Alt/Option & unified menu/I one-shot eyedropper (multi-layer sampling, drag preview, alpha/tool preservation, blur reset)
     └── 13-bucket-fill.spec.ts                # Shortcut-G & unified menu bucket fill with 3px gap closing, visible-layer reference, paperGrain fill & 1-step Undo
 ```

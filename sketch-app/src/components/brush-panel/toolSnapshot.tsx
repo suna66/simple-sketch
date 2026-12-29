@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { BsEraserFill } from "react-icons/bs";
 import { FaPencil } from "react-icons/fa6";
 import {
+    LuCopy,
     LuLasso,
     LuLassoSelect,
     LuPaintBucket,
@@ -52,9 +53,9 @@ export function getToolSnapshotLabel(
         return `${plugin?.name ?? "Eraser"} (E)`;
     }
     if (snapshot.tool === "lasso") {
-        return snapshot.lassoMode === "fill"
-            ? "Lasso Fill (L)"
-            : "Lasso Cut / Move (L)";
+        if (snapshot.lassoMode === "fill") return "Lasso Fill (L)";
+        if (snapshot.lassoMode === "copy") return "Lasso Copy (L)";
+        return "Lasso Cut / Move (L)";
     }
     return "Bucket Fill (G)";
 }
@@ -78,11 +79,13 @@ export function renderToolIcon(
         return <BsEraserFill size={size} className={className} />;
     }
     if (tool === "lasso") {
-        return lassoMode === "fill" ? (
-            <LuLassoSelect size={size} className={className} />
-        ) : (
-            <LuLasso size={size} className={className} />
-        );
+        if (lassoMode === "fill") {
+            return <LuLassoSelect size={size} className={className} />;
+        }
+        if (lassoMode === "copy") {
+            return <LuCopy size={size} className={className} />;
+        }
+        return <LuLasso size={size} className={className} />;
     }
     return <LuPaintBucket size={size} className={className} />;
 }

@@ -38,7 +38,8 @@ sequenceDiagram
 | `resize` | `width: number, height: number` | — | ビューポートと `displayCamera` をリサイズ |
 | `pointer` | `data: Float32Array` | `data.buffer` | ポインター入力点列を転送（1点 = 6要素） |
 | `setTool` | `tool: "brush" \| "eraser" \| "lasso" \| "fill"` | — | アクティブツール切替（`"lasso"` から離脱時は未確定移動を自動確定、`DES-PROTO-002`, `DES-PROTO-005`） |
-| `setLassoMode` | `mode: "cut" \| "fill"` | — | 投げ縄モード切替（`cut` 未確定移動から `fill` へ切替時は自動確定、`fill` ドラッグ中から `cut` へ切替時は輪郭破棄、`DES-PROTO-003`） |
+| `setLassoMode` | `mode: "cut" \| "copy" \| "fill"` | — | 投げ縄モード切替（`cut` / `copy` 未確定状態から別モードへ切替時は自動確定、`fill` ドラッグ中から切替時は輪郭破棄、`DES-PROTO-003`, `DES-PROTO-006`） |
+| `setShiftPressed` | `pressed: boolean` | — | `Shift` キー押下状態を Worker へ同期（投げ縄四隅ハンドルドラッグ時の自由変形オーバーライド、`DES-PROTO-006`） |
 | `setColor` | `color: number, alpha?: number` | — | ブラシ色（16進数値）および不透明度（`0.0–1.0`）を変更 |
 | `pickColor` | `screenX: number, screenY: number` | — | 指定スクリーン座標の見た目 RGB 色（全可視レイヤー＋用紙合成）を取得しブラシ色へ反映（`DES-PROTO-004`） |
 | `floodFill` | `screenX: number, screenY: number` | — | 指定スクリーン座標を起点に全可視レイヤー参照・幅 3px 隙間閉じ付きフラッドフィルをアクティブレイヤーへ実行（`DES-PROTO-005`） |

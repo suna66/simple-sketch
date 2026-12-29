@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- 2026-12-29: Add Lasso Copy mode, 8-handle bounding-box scaling and across-edge horizontal/vertical flipping, icon-based tool popover with text plugin sub-lists, design docs, and E2E tests [CHG-0009] (sketch-app, test/specs, docs/design, README.md)
 - 2026-12-28: Add 'Q' keyboard shortcut (without modifiers) to swap between active and previous tool, update Help modal, tooltip, design docs, and E2E tests (sketch-app, test/specs/02-brush-controls.spec.ts, docs/design, README.md)
 - 2026-12-28: Consolidate side-panel tools into a single active-tool popover (5 tools + inline sub-selection), add previous-tool quick swap below size slider, add one-shot 'I' eyedropper, and update design docs & E2E tests [CHG-0008] (sketch-app, test/specs, docs/design, README.md)
 - 2026-12-28: Reduce top toolbar, LayerPanel, and BrushCtrl side-panel icon sizes by 2px (sketch-app/src/components)

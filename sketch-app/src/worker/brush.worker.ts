@@ -46,6 +46,9 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
         case "setLassoMode":
             engine.setLassoMode(msg.mode);
             break;
+        case "setShiftPressed":
+            engine.setShiftPressed(msg.pressed);
+            break;
         case "setColor":
             engine.setColor(msg.color, msg.alpha);
             break;

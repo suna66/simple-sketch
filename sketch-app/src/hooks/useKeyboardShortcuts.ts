@@ -6,6 +6,7 @@ const DEG_15 = Math.PI / 12;
 export interface KeyboardShortcutHandlers {
     onSpaceChange: (pressed: boolean) => void;
     onAltChange: (pressed: boolean) => void;
+    onShiftChange: (pressed: boolean) => void;
     onUndo: () => void;
     onRedo: () => void;
     onAdjustToolSize: (delta: number) => void;
@@ -58,6 +59,11 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): void {
             if (e.key === "Alt") {
                 e.preventDefault();
                 handlersRef.current.onAltChange(true);
+                return;
+            }
+
+            if (e.key === "Shift") {
+                handlersRef.current.onShiftChange(true);
                 return;
             }
 
@@ -128,6 +134,8 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): void {
                 handlersRef.current.onSpaceChange(false);
             } else if (e.key === "Alt") {
                 handlersRef.current.onAltChange(false);
+            } else if (e.key === "Shift") {
+                handlersRef.current.onShiftChange(false);
             }
         };
 
@@ -137,6 +145,7 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): void {
         const resetModifiers = (): void => {
             handlersRef.current.onSpaceChange(false);
             handlersRef.current.onAltChange(false);
+            handlersRef.current.onShiftChange(false);
         };
 
         const onVisibilityChange = (): void => {
