@@ -4,6 +4,7 @@ import { BsEraserFill } from "react-icons/bs";
 import { FaPencil } from "react-icons/fa6";
 import {
     LuChevronRight,
+    LuCopy,
     LuLasso,
     LuLassoSelect,
     LuPaintBucket,
@@ -90,7 +91,8 @@ function hexAndAlphaToRgba(
 
 /**
  * Unified single-icon tool selector (Brush, Eraser, Lasso, Eyedropper, Bucket Fill)
- * with inline sub-selection menus for plugins and lasso modes, plus pencil grade and SketchPicker.
+ * with a compact icon-based popover, icon-based Lasso mode selector (Cut/Copy/Fill),
+ * text-list plugin pickers for Brush/Eraser, plus pencil grade and SketchPicker.
  */
 export default function BrushMaterial(prop: BrushMaterialProps) {
     const toolDropdown = useDropdown();
@@ -164,6 +166,15 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
     const activeEraserName =
         eraserPlugins.find((p) => p.id === prop.activeEraserPluginId)?.name ??
         "Eraser";
+    const activeLassoModeName =
+        prop.lassoMode === "fill"
+            ? "Fill"
+            : prop.lassoMode === "copy"
+              ? "Copy"
+              : "Cut / Move";
+
+    const isPluginTextExpanded =
+        expandedSubmenu === "brush" || expandedSubmenu === "eraser";
 
     return (
         <div className="flex pt-1 pb-1 flex-col items-center justify-center">
@@ -195,36 +206,30 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                     <div
                         role="menu"
                         aria-label="Tools"
-                        className={`absolute top-0 ${popoverSideClass} z-20 w-52 max-h-[65dvh] overflow-y-auto rounded bg-neutral-950/95 border border-white/15 p-1.5 shadow-xl text-white space-y-0.5`}
+                        className={`absolute top-0 ${popoverSideClass} z-20 ${
+                            isPluginTextExpanded ? "w-44" : "w-auto"
+                        } max-h-[65dvh] overflow-y-auto rounded bg-neutral-950/95 border border-white/15 p-1.5 shadow-xl text-white space-y-1`}
                     >
-                        <div className="px-2 py-1 text-[11px] font-semibold text-neutral-400 border-b border-white/10 mb-1">
-                            Tools
-                        </div>
-
-                        {/* Brush row + sub-selection */}
+                        {/* Brush icon row + plugin text sub-list */}
                         <div>
                             <div className="flex items-center gap-0.5">
                                 <button
                                     type="button"
                                     role="menuitem"
+                                    aria-label={`Brush (${activeBrushName})`}
+                                    title={`Brush: ${activeBrushName} (B)`}
                                     onClick={() => {
                                         prop.onToolChange("brush");
                                         closeToolMenu();
                                     }}
-                                    className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1.5 rounded text-xs text-left cursor-pointer transition ${
+                                    className={`h-8 w-8 shrink-0 rounded flex items-center justify-center cursor-pointer transition ${
                                         !prop.isEyedropperActive &&
                                         prop.activeTool === "brush"
                                             ? "bg-sky-600 text-white"
                                             : "hover:bg-white/10 text-neutral-200"
                                     }`}
                                 >
-                                    <FaPencil size={13} className="shrink-0" />
-                                    <span className="truncate flex-1">
-                                        Brush
-                                    </span>
-                                    <span className="text-[10px] opacity-70 truncate max-w-16">
-                                        {activeBrushName}
-                                    </span>
+                                    <FaPencil size={14} />
                                 </button>
                                 <button
                                     type="button"
@@ -232,14 +237,14 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                                     aria-label="Brush Plugins"
                                     aria-expanded={expandedSubmenu === "brush"}
                                     title="Select Brush Plugin"
-                                    className={`h-7 w-7 shrink-0 rounded flex items-center justify-center cursor-pointer transition ${
+                                    className={`h-8 w-6 shrink-0 rounded flex items-center justify-center cursor-pointer transition ${
                                         expandedSubmenu === "brush"
                                             ? "bg-white/20 text-white"
-                                            : "hover:bg-white/10 text-neutral-300"
+                                            : "hover:bg-white/10 text-neutral-400"
                                     }`}
                                 >
                                     <LuChevronRight
-                                        size={13}
+                                        size={12}
                                         className={`transition-transform ${
                                             expandedSubmenu === "brush"
                                                 ? "rotate-90"
@@ -252,7 +257,7 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                                 <div
                                     role="group"
                                     aria-label="Brush Plugins"
-                                    className="mt-0.5 ml-3 pl-2 border-l border-white/15 space-y-0.5"
+                                    className="mt-1 pl-2 border-l border-white/15 space-y-0.5"
                                 >
                                     {brushPlugins.map((item) => {
                                         const isSelected =
@@ -291,33 +296,26 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                             )}
                         </div>
 
-                        {/* Eraser row + sub-selection */}
+                        {/* Eraser icon row + plugin text sub-list */}
                         <div>
                             <div className="flex items-center gap-0.5">
                                 <button
                                     type="button"
                                     role="menuitem"
+                                    aria-label={`Eraser (${activeEraserName})`}
+                                    title={`Eraser: ${activeEraserName} (E)`}
                                     onClick={() => {
                                         prop.onToolChange("eraser");
                                         closeToolMenu();
                                     }}
-                                    className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1.5 rounded text-xs text-left cursor-pointer transition ${
+                                    className={`h-8 w-8 shrink-0 rounded flex items-center justify-center cursor-pointer transition ${
                                         !prop.isEyedropperActive &&
                                         prop.activeTool === "eraser"
                                             ? "bg-sky-600 text-white"
                                             : "hover:bg-white/10 text-neutral-200"
                                     }`}
                                 >
-                                    <BsEraserFill
-                                        size={13}
-                                        className="shrink-0"
-                                    />
-                                    <span className="truncate flex-1">
-                                        Eraser
-                                    </span>
-                                    <span className="text-[10px] opacity-70 truncate max-w-16">
-                                        {activeEraserName}
-                                    </span>
+                                    <BsEraserFill size={14} />
                                 </button>
                                 <button
                                     type="button"
@@ -325,14 +323,14 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                                     aria-label="Eraser Plugins"
                                     aria-expanded={expandedSubmenu === "eraser"}
                                     title="Select Eraser Plugin"
-                                    className={`h-7 w-7 shrink-0 rounded flex items-center justify-center cursor-pointer transition ${
+                                    className={`h-8 w-6 shrink-0 rounded flex items-center justify-center cursor-pointer transition ${
                                         expandedSubmenu === "eraser"
                                             ? "bg-white/20 text-white"
-                                            : "hover:bg-white/10 text-neutral-300"
+                                            : "hover:bg-white/10 text-neutral-400"
                                     }`}
                                 >
                                     <LuChevronRight
-                                        size={13}
+                                        size={12}
                                         className={`transition-transform ${
                                             expandedSubmenu === "eraser"
                                                 ? "rotate-90"
@@ -345,7 +343,7 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                                 <div
                                     role="group"
                                     aria-label="Eraser Plugins"
-                                    className="mt-0.5 ml-3 pl-2 border-l border-white/15 space-y-0.5"
+                                    className="mt-1 pl-2 border-l border-white/15 space-y-0.5"
                                 >
                                     {eraserPlugins.map((item) => {
                                         const isSelected =
@@ -384,42 +382,30 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                             )}
                         </div>
 
-                        {/* Lasso row + sub-selection */}
+                        {/* Lasso icon row + horizontal 3-icon mode selector */}
                         <div>
                             <div className="flex items-center gap-0.5">
                                 <button
                                     type="button"
                                     role="menuitem"
+                                    aria-label={`Lasso (${activeLassoModeName})`}
+                                    title={`Lasso: ${activeLassoModeName} (L)`}
                                     onClick={() => {
                                         prop.onToolChange("lasso");
                                         closeToolMenu();
                                     }}
-                                    className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1.5 rounded text-xs text-left cursor-pointer transition ${
+                                    className={`h-8 w-8 shrink-0 rounded flex items-center justify-center cursor-pointer transition ${
                                         !prop.isEyedropperActive &&
                                         prop.activeTool === "lasso"
                                             ? "bg-sky-600 text-white"
                                             : "hover:bg-white/10 text-neutral-200"
                                     }`}
                                 >
-                                    {prop.lassoMode === "fill" ? (
-                                        <LuLassoSelect
-                                            size={13}
-                                            className="shrink-0"
-                                        />
-                                    ) : (
-                                        <LuLasso
-                                            size={13}
-                                            className="shrink-0"
-                                        />
+                                    {renderToolIcon(
+                                        "lasso",
+                                        prop.lassoMode,
+                                        14,
                                     )}
-                                    <span className="truncate flex-1">
-                                        Lasso
-                                    </span>
-                                    <span className="text-[10px] opacity-70">
-                                        {prop.lassoMode === "fill"
-                                            ? "Fill"
-                                            : "Cut"}
-                                    </span>
                                 </button>
                                 <button
                                     type="button"
@@ -427,14 +413,14 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                                     aria-label="Lasso Modes"
                                     aria-expanded={expandedSubmenu === "lasso"}
                                     title="Select Lasso Mode"
-                                    className={`h-7 w-7 shrink-0 rounded flex items-center justify-center cursor-pointer transition ${
+                                    className={`h-8 w-6 shrink-0 rounded flex items-center justify-center cursor-pointer transition ${
                                         expandedSubmenu === "lasso"
                                             ? "bg-white/20 text-white"
-                                            : "hover:bg-white/10 text-neutral-300"
+                                            : "hover:bg-white/10 text-neutral-400"
                                     }`}
                                 >
                                     <LuChevronRight
-                                        size={13}
+                                        size={12}
                                         className={`transition-transform ${
                                             expandedSubmenu === "lasso"
                                                 ? "rotate-90"
@@ -447,92 +433,111 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                                 <div
                                     role="group"
                                     aria-label="Lasso Modes"
-                                    className="mt-0.5 ml-3 pl-2 border-l border-white/15 space-y-0.5"
+                                    className="mt-1 pt-1 border-t border-white/10 flex items-center justify-center gap-1"
                                 >
                                     <button
                                         type="button"
                                         role="menuitem"
+                                        aria-label="Cut / Move"
+                                        title="Cut / Move"
                                         onClick={() => {
                                             prop.onSelectLassoMode("cut");
                                             closeToolMenu();
                                         }}
-                                        className={`w-full flex items-center gap-2 px-2 py-1 rounded text-xs text-left cursor-pointer transition ${
+                                        className={`h-7 w-7 rounded flex items-center justify-center cursor-pointer transition ${
                                             !prop.isEyedropperActive &&
                                             prop.activeTool === "lasso" &&
                                             prop.lassoMode === "cut"
-                                                ? "bg-sky-600/80 text-white"
+                                                ? "bg-sky-600/90 text-white"
                                                 : "hover:bg-white/10 text-neutral-200"
                                         }`}
                                     >
-                                        <LuLasso
-                                            size={12}
-                                            className="shrink-0"
-                                        />
-                                        <span>Cut / Move</span>
+                                        <LuLasso size={14} />
                                     </button>
                                     <button
                                         type="button"
                                         role="menuitem"
+                                        aria-label="Copy"
+                                        title="Copy"
+                                        onClick={() => {
+                                            prop.onSelectLassoMode("copy");
+                                            closeToolMenu();
+                                        }}
+                                        className={`h-7 w-7 rounded flex items-center justify-center cursor-pointer transition ${
+                                            !prop.isEyedropperActive &&
+                                            prop.activeTool === "lasso" &&
+                                            prop.lassoMode === "copy"
+                                                ? "bg-sky-600/90 text-white"
+                                                : "hover:bg-white/10 text-neutral-200"
+                                        }`}
+                                    >
+                                        <LuCopy size={14} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        aria-label="Fill"
+                                        title="Fill"
                                         onClick={() => {
                                             prop.onSelectLassoMode("fill");
                                             closeToolMenu();
                                         }}
-                                        className={`w-full flex items-center gap-2 px-2 py-1 rounded text-xs text-left cursor-pointer transition ${
+                                        className={`h-7 w-7 rounded flex items-center justify-center cursor-pointer transition ${
                                             !prop.isEyedropperActive &&
                                             prop.activeTool === "lasso" &&
                                             prop.lassoMode === "fill"
-                                                ? "bg-sky-600/80 text-white"
+                                                ? "bg-sky-600/90 text-white"
                                                 : "hover:bg-white/10 text-neutral-200"
                                         }`}
                                     >
-                                        <LuLassoSelect
-                                            size={12}
-                                            className="shrink-0"
-                                        />
-                                        <span>Fill</span>
+                                        <LuLassoSelect size={14} />
                                     </button>
                                 </div>
                             )}
                         </div>
 
-                        {/* Eyedropper row */}
-                        <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                                prop.onActivateEyedropper();
-                                closeToolMenu();
-                            }}
-                            className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-xs text-left cursor-pointer transition ${
-                                prop.isEyedropperActive
-                                    ? "bg-sky-600 text-white"
-                                    : "hover:bg-white/10 text-neutral-200"
-                            }`}
-                        >
-                            <LuPipette size={13} className="shrink-0" />
-                            <span className="flex-1">Eyedropper</span>
-                            <span className="text-[10px] opacity-60">I</span>
-                        </button>
+                        {/* Eyedropper icon row */}
+                        <div className="flex items-center">
+                            <button
+                                type="button"
+                                role="menuitem"
+                                aria-label="Eyedropper (I)"
+                                title="Eyedropper (I)"
+                                onClick={() => {
+                                    prop.onActivateEyedropper();
+                                    closeToolMenu();
+                                }}
+                                className={`h-8 w-8 shrink-0 rounded flex items-center justify-center cursor-pointer transition ${
+                                    prop.isEyedropperActive
+                                        ? "bg-sky-600 text-white"
+                                        : "hover:bg-white/10 text-neutral-200"
+                                }`}
+                            >
+                                <LuPipette size={14} />
+                            </button>
+                        </div>
 
-                        {/* Bucket Fill row */}
-                        <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                                prop.onToolChange("fill");
-                                closeToolMenu();
-                            }}
-                            className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-xs text-left cursor-pointer transition ${
-                                !prop.isEyedropperActive &&
-                                prop.activeTool === "fill"
-                                    ? "bg-sky-600 text-white"
-                                    : "hover:bg-white/10 text-neutral-200"
-                            }`}
-                        >
-                            <LuPaintBucket size={13} className="shrink-0" />
-                            <span className="flex-1">Bucket Fill</span>
-                            <span className="text-[10px] opacity-60">G</span>
-                        </button>
+                        {/* Bucket Fill icon row */}
+                        <div className="flex items-center">
+                            <button
+                                type="button"
+                                role="menuitem"
+                                aria-label="Bucket Fill (G)"
+                                title="Bucket Fill (G)"
+                                onClick={() => {
+                                    prop.onToolChange("fill");
+                                    closeToolMenu();
+                                }}
+                                className={`h-8 w-8 shrink-0 rounded flex items-center justify-center cursor-pointer transition ${
+                                    !prop.isEyedropperActive &&
+                                    prop.activeTool === "fill"
+                                        ? "bg-sky-600 text-white"
+                                        : "hover:bg-white/10 text-neutral-200"
+                                }`}
+                            >
+                                <LuPaintBucket size={14} />
+                            </button>
+                        </div>
                     </div>
                 )}
             </div>

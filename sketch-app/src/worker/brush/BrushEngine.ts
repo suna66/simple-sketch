@@ -323,6 +323,7 @@ export class BrushEngine {
                     this.brushColor,
                     this.brushAlpha,
                     activeBrushRecord?.manifest.shader.paperGrain,
+                    this.viewTransform.getState().zoom,
                     () => {
                         this.postHistoryChanged();
                         this.markProjectDirty();
@@ -475,8 +476,8 @@ export class BrushEngine {
     }
 
     /**
-     * Switches the active lasso mode ("cut" or "fill"), committing any pending
-     * floating cut move when transitioning to fill mode.
+     * Switches the active lasso mode ("cut", "copy", or "fill"), committing any pending
+     * floating cut/copy transform when transitioning away from it.
      */
     setLassoMode(mode: LassoMode): void {
         if (!this.isInitialized) return;
@@ -484,7 +485,10 @@ export class BrushEngine {
             if (!this.lassoManager) return;
             const prevMode = this.lassoManager.getMode();
             if (prevMode === mode) return;
-            if (prevMode === "cut" && this.lassoManager.isActive()) {
+            if (
+                (prevMode === "cut" || prevMode === "copy") &&
+                this.lassoManager.isActive()
+            ) {
                 await this.commitActiveLassoIfNeeded();
             } else if (prevMode === "fill" && this.lassoManager.isActive()) {
                 await this.lassoManager.cancel(
@@ -496,6 +500,13 @@ export class BrushEngine {
             }
             this.lassoManager.setMode(mode);
         });
+    }
+
+    /**
+     * Updates the Shift key state used for free-aspect lasso corner resizing.
+     */
+    setShiftPressed(pressed: boolean): void {
+        this.lassoManager?.setShiftPressed(pressed);
     }
 
     /**

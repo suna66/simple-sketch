@@ -38,7 +38,8 @@ Defined in `sketch-app/src/worker/brush/types.ts:27-53` and dispatched in `sketc
 | `resize` | `width: number, height: number` | — | Resize viewport and `displayCamera` |
 | `pointer` | `data: Float32Array` | `data.buffer` | Transfer pointer sample array (6 floats per point) |
 | `setTool` | `tool: "brush" \| "eraser" \| "lasso" \| "fill"` | — | Switch active tool (commits pending lasso move when leaving `"lasso"`, `DES-PROTO-002`, `DES-PROTO-005`) |
-| `setLassoMode` | `mode: "cut" \| "fill"` | — | Switch lasso mode (commits pending `cut` move when switching to `fill`; discards active `fill` outline when switching to `cut`, `DES-PROTO-003`) |
+| `setLassoMode` | `mode: "cut" \| "copy" \| "fill"` | — | Switch lasso mode (commits pending `cut` / `copy` transform when switching modes; discards active `fill` outline when leaving `fill`, `DES-PROTO-003`, `DES-PROTO-006`) |
+| `setShiftPressed` | `pressed: boolean` | — | Sync `Shift` key state to the Worker for free-aspect override on lasso corner handles (`DES-PROTO-006`) |
 | `setColor` | `color: number, alpha?: number` | — | Set brush color (hex integer) and optional alpha (`0.0–1.0`) |
 | `pickColor` | `screenX: number, screenY: number` | — | Sample visible RGB color (all visible layers composited over paper) at screen coordinates and apply to brush (`DES-PROTO-004`) |
 | `floodFill` | `screenX: number, screenY: number` | — | Execute gap-closing (`<= 3px`) flood fill seeded at screen coordinates using visible-layer reference onto the active layer (`DES-PROTO-005`) |

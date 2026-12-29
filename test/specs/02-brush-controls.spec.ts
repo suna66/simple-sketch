@@ -24,26 +24,83 @@ test.describe("Brush Controls (Tool, Grade, Color, Size, Panel Dock)", () => {
         await expect(gradeButton).toBeEnabled();
         await expect(colorInput).toBeEnabled();
 
-        // Click active tool button to open the unified 5-tool popover and select Eraser.
+        // Click active tool button to open the compact icon-based 5-tool popover.
         await activeToolButton.click();
         const toolsMenu = page.getByRole("menu", { name: "Tools" });
         await expect(toolsMenu).toBeVisible();
-        await expect(
-            toolsMenu.getByRole("menuitem", { name: /^Brush/ }),
-        ).toBeVisible();
-        await expect(
-            toolsMenu.getByRole("menuitem", { name: /^Eraser/ }),
-        ).toBeVisible();
-        await expect(
-            toolsMenu.getByRole("menuitem", { name: /^Lasso/ }),
-        ).toBeVisible();
-        await expect(
-            toolsMenu.getByRole("menuitem", { name: /^Eyedropper/ }),
-        ).toBeVisible();
-        await expect(
-            toolsMenu.getByRole("menuitem", { name: /^Bucket Fill/ }),
-        ).toBeVisible();
+        const brushItem = toolsMenu.getByRole("menuitem", { name: /^Brush/ });
+        const eraserItem = toolsMenu.getByRole("menuitem", { name: /^Eraser/ });
+        const lassoItem = toolsMenu.getByRole("menuitem", { name: /^Lasso/ });
+        const eyedropperItem = toolsMenu.getByRole("menuitem", {
+            name: /^Eyedropper/,
+        });
+        const fillItem = toolsMenu.getByRole("menuitem", {
+            name: /^Bucket Fill/,
+        });
+        for (const item of [
+            brushItem,
+            eraserItem,
+            lassoItem,
+            eyedropperItem,
+            fillItem,
+        ]) {
+            await expect(item).toBeVisible();
+            await expect(item).toHaveText("");
+        }
 
+        // Expand Lasso Modes -> 3 icon-only buttons (Cut / Move, Copy, Fill); select Copy.
+        await toolsMenu.getByRole("button", { name: "Lasso Modes" }).click();
+        const lassoModesGroup = toolsMenu.getByRole("group", {
+            name: "Lasso Modes",
+        });
+        await expect(lassoModesGroup).toBeVisible();
+        const cutItem = lassoModesGroup.getByRole("menuitem", {
+            name: "Cut / Move",
+        });
+        const copyItem = lassoModesGroup.getByRole("menuitem", {
+            name: "Copy",
+        });
+        const lassoFillItem = lassoModesGroup.getByRole("menuitem", {
+            name: "Fill",
+        });
+        for (const item of [cutItem, copyItem, lassoFillItem]) {
+            await expect(item).toBeVisible();
+            await expect(item).toHaveText("");
+        }
+        await copyItem.click();
+        await expect(toolsMenu).toBeHidden();
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "lasso",
+        );
+        await expect(activeToolButton).toHaveAttribute(
+            "data-lasso-mode",
+            "copy",
+        );
+        // Switch back to Brush and verify Q returns to Lasso Copy.
+        await page.keyboard.press("b");
+        await expect(previousToolButton).toHaveAttribute(
+            "data-previous-tool",
+            "lasso",
+        );
+        await expect(previousToolButton).toHaveAttribute(
+            "data-previous-lasso-mode",
+            "copy",
+        );
+        await page.keyboard.press("q");
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "lasso",
+        );
+        await expect(activeToolButton).toHaveAttribute(
+            "data-lasso-mode",
+            "copy",
+        );
+        // Return to Brush before testing Eraser selection.
+        await page.keyboard.press("b");
+
+        await activeToolButton.click();
+        await expect(toolsMenu).toBeVisible();
         await toolsMenu.getByRole("menuitem", { name: /^Eraser/ }).click();
         await expect(toolsMenu).toBeHidden();
         await expect(activeToolButton).toHaveAttribute(
@@ -57,8 +114,16 @@ test.describe("Brush Controls (Tool, Grade, Color, Size, Panel Dock)", () => {
         await expect(gradeButton).toBeDisabled();
         await expect(colorInput).toBeDisabled();
 
-        // Expand Eraser Plugins sub-selection inside the Tools popover.
+        // Expand Brush Plugins and Eraser Plugins sub-lists -> plugin names are shown as text.
         await activeToolButton.click();
+        await toolsMenu.getByRole("button", { name: "Brush Plugins" }).click();
+        const brushPluginsGroup = toolsMenu.getByRole("group", {
+            name: "Brush Plugins",
+        });
+        await expect(brushPluginsGroup).toBeVisible();
+        await expect(
+            brushPluginsGroup.getByRole("menuitem", { name: "Pencil" }),
+        ).toContainText("Pencil");
         await toolsMenu.getByRole("button", { name: "Eraser Plugins" }).click();
         await expect(
             toolsMenu.getByRole("group", { name: "Eraser Plugins" }),

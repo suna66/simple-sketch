@@ -457,4 +457,226 @@ test.describe("Lasso Selection & Move Tool", () => {
 
         expect(pageErrors).toEqual([]);
     });
+
+    test("supports Lasso Copy mode preserving source pixels, Escape cancel, and 1-step Undo", async ({
+        page,
+    }) => {
+        const pageErrors = await openSketchApp(page);
+
+        const sizeSlider = page.locator('input[type="range"]').first();
+        await sizeSlider.fill("14");
+        await sizeSlider.blur();
+
+        const canvas = page.locator("canvas#screen");
+        const box = (await canvas.boundingBox())!;
+
+        // Draw a stroke at canvas vertical center y=400.
+        await dragCanvas(page, box, 470, 400, 530, 400);
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(120);
+
+        const origClip = {
+            x: box.x + 460,
+            y: box.y + 380,
+            width: 80,
+            height: 40,
+        };
+        const copyClip = {
+            x: box.x + 640,
+            y: box.y + 380,
+            width: 80,
+            height: 40,
+        };
+        expect(await countInkPixels(page, origClip)).toBeGreaterThan(50);
+
+        // Select Lasso Copy via Tools -> Lasso Modes -> Copy.
+        const activeToolButton = page.locator("button[data-active-tool]");
+        const toolsMenu = page.getByRole("menu", { name: "Tools" });
+        await activeToolButton.click();
+        await toolsMenu.getByRole("button", { name: "Lasso Modes" }).click();
+        await toolsMenu
+            .getByRole("group", { name: "Lasso Modes" })
+            .getByRole("menuitem", { name: "Copy" })
+            .click();
+        await expect(activeToolButton).toHaveAttribute(
+            "data-active-tool",
+            "lasso",
+        );
+        await expect(activeToolButton).toHaveAttribute(
+            "data-lasso-mode",
+            "copy",
+        );
+
+        // 1. Copy drag then Escape -> cancels copy without affecting original.
+        await drawLassoBox(page, box, 440, 350, 560, 450);
+        await dragCanvas(page, box, 500, 400, 680, 400);
+        await page.keyboard.press("Escape");
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(150);
+
+        expect(await countInkPixels(page, origClip)).toBeGreaterThan(50);
+        expect(await countInkPixels(page, copyClip)).toBe(0);
+
+        // 2. Copy drag then outside tap -> commits duplicate while keeping original.
+        await drawLassoBox(page, box, 440, 350, 560, 450);
+        await dragCanvas(page, box, 500, 400, 680, 400);
+        await page.mouse.click(box.x + 500, box.y + 560);
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(200);
+
+        expect(await countInkPixels(page, origClip)).toBeGreaterThan(50);
+        expect(await countInkPixels(page, copyClip)).toBeGreaterThan(50);
+
+        // 3. Single Undo removes only the copied pixels and keeps original intact.
+        const undoButton = page.locator('button[title="Undo (Ctrl+Z)"]');
+        await undoButton.click();
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(200);
+
+        expect(await countInkPixels(page, origClip)).toBeGreaterThan(50);
+        expect(await countInkPixels(page, copyClip)).toBe(0);
+
+        expect(pageErrors).toEqual([]);
+    });
+
+    test("scales via 8-point handles and flips horizontally and vertically when dragged across anchor edges", async ({
+        page,
+    }) => {
+        const pageErrors = await openSketchApp(page);
+
+        const sizeSlider = page.locator('input[type="range"]').first();
+        await sizeSlider.fill("14");
+        await sizeSlider.blur();
+
+        const canvas = page.locator("canvas#screen");
+        const box = (await canvas.boundingBox())!;
+        const undoButton = page.locator('button[title="Undo (Ctrl+Z)"]');
+
+        // Draw an asymmetric vertical stroke on the RIGHT side of [500..620, 340..460] (x=590).
+        await dragCanvas(page, box, 590, 365, 590, 435);
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(120);
+
+        const origRightClip = {
+            x: box.x + 570,
+            y: box.y + 355,
+            width: 40,
+            height: 90,
+        };
+        const stretchedRightClip = {
+            x: box.x + 655,
+            y: box.y + 355,
+            width: 65,
+            height: 90,
+        };
+        expect(await countInkPixels(page, origRightClip)).toBeGreaterThan(50);
+        expect(await countInkPixels(page, stretchedRightClip)).toBe(0);
+
+        // Switch to Lasso Cut via 'L'.
+        await page.keyboard.press("l");
+
+        // 1. Scale wider via East edge handle (620, 400) -> (740, 400), commit, then Undo.
+        await drawLassoBox(page, box, 500, 340, 620, 460);
+        await dragCanvas(page, box, 620, 400, 740, 400);
+        await page.mouse.click(box.x + 500, box.y + 560);
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(200);
+
+        expect(
+            await countInkPixels(page, stretchedRightClip),
+        ).toBeGreaterThan(50);
+
+        await undoButton.click();
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(200);
+        expect(await countInkPixels(page, stretchedRightClip)).toBe(0);
+        expect(await countInkPixels(page, origRightClip)).toBeGreaterThan(50);
+
+        // 2. Flip horizontally by dragging East handle (620, 400) across West anchor (500) to (380, 400).
+        // Original bar was near right side of [500..620] (u≈0.75); flipped rect is [380..500] so bar lands near left side (x≈410).
+        await drawLassoBox(page, box, 500, 340, 620, 460);
+        await dragCanvas(page, box, 620, 400, 380, 400);
+        await page.mouse.click(box.x + 500, box.y + 560);
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(200);
+
+        const flippedLeftClip = {
+            x: box.x + 390,
+            y: box.y + 355,
+            width: 45,
+            height: 90,
+        };
+        const flippedRightClip = {
+            x: box.x + 455,
+            y: box.y + 355,
+            width: 40,
+            height: 90,
+        };
+        expect(await countInkPixels(page, flippedLeftClip)).toBeGreaterThan(50);
+        expect(await countInkPixels(page, flippedRightClip)).toBe(0);
+        expect(await countInkPixels(page, origRightClip)).toBe(0);
+
+        await undoButton.click();
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(200);
+        expect(await countInkPixels(page, flippedLeftClip)).toBe(0);
+        expect(await countInkPixels(page, origRightClip)).toBeGreaterThan(50);
+
+        // 3. Flip vertically by dragging South handle across North anchor.
+        await page.locator('button[title="Clear Canvas"]').click();
+        await page.waitForTimeout(150);
+        await page.keyboard.press("b");
+        // Draw asymmetric horizontal bar near y=435 inside [500..620, 340..460].
+        await dragCanvas(page, box, 530, 435, 590, 435);
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(120);
+
+        const origUpperClip = {
+            x: box.x + 520,
+            y: box.y + 345,
+            width: 80,
+            height: 40,
+        };
+        const origLowerClip = {
+            x: box.x + 520,
+            y: box.y + 415,
+            width: 80,
+            height: 40,
+        };
+        const initUpperInk = await countInkPixels(page, origUpperClip);
+        const initLowerInk = await countInkPixels(page, origLowerClip);
+        const mirroredY = initUpperInk > initLowerInk;
+        const origVertClip = mirroredY ? origUpperClip : origLowerClip;
+        expect(await countInkPixels(page, origVertClip)).toBeGreaterThan(50);
+
+        await page.keyboard.press("l");
+        await drawLassoBox(page, box, 500, 340, 620, 460);
+        // Drag South handle (560, 460) up across North anchor (340) to (560, 220).
+        // In doc space the bar at 435 (25px from 460) flips to 245 (25px from 220, outer half of [220..340]).
+        await dragCanvas(page, box, 560, 460, 560, 220);
+        await page.mouse.click(box.x + 500, box.y + 560);
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(200);
+
+        const flippedOuterClip = mirroredY
+            ? { x: box.x + 520, y: box.y + 535, width: 80, height: 40 }
+            : { x: box.x + 520, y: box.y + 225, width: 80, height: 40 };
+        const flippedInnerClip = mirroredY
+            ? { x: box.x + 520, y: box.y + 465, width: 80, height: 40 }
+            : { x: box.x + 520, y: box.y + 295, width: 80, height: 40 };
+
+        expect(await countInkPixels(page, flippedOuterClip)).toBeGreaterThan(
+            50,
+        );
+        expect(await countInkPixels(page, flippedInnerClip)).toBe(0);
+        expect(await countInkPixels(page, origVertClip)).toBe(0);
+
+        await undoButton.click();
+        await page.mouse.move(10, 10);
+        await page.waitForTimeout(200);
+        expect(await countInkPixels(page, flippedOuterClip)).toBe(0);
+        expect(await countInkPixels(page, origVertClip)).toBeGreaterThan(50);
+
+        expect(pageErrors).toEqual([]);
+    });
 });
