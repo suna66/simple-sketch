@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [Released]
+
 - 2026-12-29: Scale BrushCursor diameter by canvas zoom and tighten eraser radial falloff (inner 0.35 -> 0.8) so erased area matches cursor circle (sketch-app/src/components/canvas, sketch-app/src/worker/materials/PluginMaterial.ts, test/specs/02-brush-controls.spec.ts)
 - 2026-12-29: Add 20-slot favorite color palette (RGB + alpha) integrated into SketchPicker with localStorage persistence, design docs, and E2E tests [CHG-0010] (sketch-app, test/specs/02-brush-controls.spec.ts, docs/design, README.md)
 - 2026-12-29: Add Lasso Copy mode, 8-handle bounding-box scaling and across-edge horizontal/vertical flipping, icon-based tool popover with text plugin sub-lists, design docs, and E2E tests [CHG-0009] (sketch-app, test/specs, docs/design, README.md)
@@ -12,9 +14,6 @@
 - 2026-12-28: Add shortcut-G gap-closing (<= 3px) Bucket Fill tool with visible-layer reference, brush paperGrain shader, design docs, and E2E tests [CHG-0007] (sketch-app, test/specs/13-bucket-fill.spec.ts, docs/design, README.md)
 - 2026-12-28: Add temporary Alt/Option eyedropper with multi-layer composited sampling, live cursor preview ring, design docs, and E2E tests [CHG-0006] (sketch-app, test/specs/12-eyedropper.spec.ts, docs/design, README.md)
 - 2026-12-27: Inject google-site-verification meta tag from .env / VITE_GOOGLE_SITE_VERIFICATION at build time and add .env.example (sketch-app/vite.config.ts, sketch-app/index.html, sketch-app/.env.example, .gitignore)
-
-## [Released]
-
 - 2026-12-27: Update meta description in sketch-app/index.html to reflect current sketchbook features (sketch-app/index.html)
 - 2026-12-27: Add zoom-independent marching-ants dash animation to active Lasso Cut selection outlines (sketch-app/src/worker/brush)
 - 2026-12-27: Apply active brush plugin paperGrain texture to Lasso Fill shader on commit (sketch-app/src/worker, docs/design)
