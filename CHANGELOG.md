@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- 2027-01-02: Prevent QuickShape line/circle/triangle drift on pen lift by adding a 12px post-snap deadzone, low-pressure lift guard, and release jitter stabilization (sketch-app/src/worker/brush, test/specs/10-quick-shape.spec.ts)
+
+- 2027-01-02: Clip Bucket Fill and Lasso Fill to the active selection mask, remove the Fill button and unused `fillSelection` message, and update design docs and E2E tests (sketch-app, test/specs/14-selection-mask.spec.ts, docs/design)
+- 2027-01-02: Add Selection Mask tool (M) with 10px color-edge snapping, gap-closing tap auto-select, shader-clipped brush/eraser painting, floating action bar with one-click fill, design docs, and E2E tests [CHG-0011] (sketch-app, test/specs/14-selection-mask.spec.ts, docs)
+
 ## [Released]
 
 - 2026-12-29: Scale BrushCursor diameter by canvas zoom and tighten eraser radial falloff (inner 0.35 -> 0.8) so erased area matches cursor circle (sketch-app/src/components/canvas, sketch-app/src/worker/materials/PluginMaterial.ts, test/specs/02-brush-controls.spec.ts)

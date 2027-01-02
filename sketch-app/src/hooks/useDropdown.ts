@@ -25,19 +25,22 @@ export function useDropdown() {
         };
 
         /**
-         * Closes the dropdown when the Escape key is pressed.
+         * Closes the dropdown when the Escape key is pressed and prevents global Escape shortcuts from firing simultaneously.
          */
         const handleKeyDown = (e: KeyboardEvent): void => {
             if (e.key === "Escape") {
+                e.stopImmediatePropagation();
                 setIsOpen(false);
             }
         };
 
         window.addEventListener("pointerdown", handlePointerDown);
-        window.addEventListener("keydown", handleKeyDown);
+        window.addEventListener("keydown", handleKeyDown, { capture: true });
         return () => {
             window.removeEventListener("pointerdown", handlePointerDown);
-            window.removeEventListener("keydown", handleKeyDown);
+            window.removeEventListener("keydown", handleKeyDown, {
+                capture: true,
+            });
         };
     }, [isOpen]);
 

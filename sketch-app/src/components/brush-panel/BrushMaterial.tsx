@@ -9,6 +9,7 @@ import {
     LuLassoSelect,
     LuPaintBucket,
     LuPipette,
+    LuWandSparkles,
 } from "react-icons/lu";
 import type {
     LassoMode,
@@ -105,6 +106,7 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
         !prop.isEyedropperActive &&
         (prop.activeTool === "brush" ||
             prop.activeTool === "fill" ||
+            prop.activeTool === "select" ||
             (prop.activeTool === "lasso" && prop.lassoMode === "fill"));
 
     const currentSnapshot: ToolSnapshot = {
@@ -488,6 +490,28 @@ export default function BrushMaterial(prop: BrushMaterialProps) {
                                     </button>
                                 </div>
                             )}
+                        </div>
+
+                        {/* Selection Mask icon row (freehand 10px edge snap + tap auto-select) */}
+                        <div className="flex items-center">
+                            <button
+                                type="button"
+                                role="menuitem"
+                                aria-label="Selection Mask (M)"
+                                title="Selection Mask: Drag or Tap (M)"
+                                onClick={() => {
+                                    prop.onToolChange("select");
+                                    closeToolMenu();
+                                }}
+                                className={`h-8 w-8 shrink-0 rounded flex items-center justify-center cursor-pointer transition ${
+                                    !prop.isEyedropperActive &&
+                                    prop.activeTool === "select"
+                                        ? "bg-sky-600 text-white"
+                                        : "hover:bg-white/10 text-neutral-200"
+                                }`}
+                            >
+                                <LuWandSparkles size={14} />
+                            </button>
                         </div>
 
                         {/* Eyedropper icon row */}

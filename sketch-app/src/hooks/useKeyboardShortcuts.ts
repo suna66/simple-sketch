@@ -92,6 +92,9 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): void {
             if (e.repeat) return;
 
             if (e.key === "Escape") {
+                if (document.querySelector("dialog[open]")) {
+                    return;
+                }
                 handlersRef.current.onCancelSelection();
                 return;
             }
@@ -108,6 +111,8 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): void {
                 handlersRef.current.onSelectTool("lasso");
             } else if (key === "g") {
                 handlersRef.current.onSelectTool("fill");
+            } else if (key === "m") {
+                handlersRef.current.onSelectTool("select");
             } else if (key === "i") {
                 handlersRef.current.onActivateEyedropper();
             } else if (key === "q") {

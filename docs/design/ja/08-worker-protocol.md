@@ -37,8 +37,11 @@ sequenceDiagram
 | `init` | `canvas: OffscreenCanvas, width, height, docWidth, docHeight` | `canvas` | `WebGPURenderer` とドキュメント（`1200×1697`）を初期化 |
 | `resize` | `width: number, height: number` | — | ビューポートと `displayCamera` をリサイズ |
 | `pointer` | `data: Float32Array` | `data.buffer` | ポインター入力点列を転送（1点 = 6要素） |
-| `setTool` | `tool: "brush" \| "eraser" \| "lasso" \| "fill"` | — | アクティブツール切替（`"lasso"` から離脱時は未確定移動を自動確定、`DES-PROTO-002`, `DES-PROTO-005`） |
+| `setTool` | `tool: "brush" \| "eraser" \| "lasso" \| "fill" \| "select"` | — | アクティブツール切替（`"lasso"` から離脱時は未確定移動を自動確定、`DES-PROTO-002`, `DES-PROTO-005`, `DES-PROTO-007`） |
 | `setLassoMode` | `mode: "cut" \| "copy" \| "fill"` | — | 投げ縄モード切替（`cut` / `copy` 未確定状態から別モードへ切替時は自動確定、`fill` ドラッグ中から切替時は輪郭破棄、`DES-PROTO-003`, `DES-PROTO-006`） |
+| `setSelectionCombineMode` | `mode: "add" \| "replace" \| "subtract"` | — | 選択マスクの合成モード切替（初期値 `"add"`、`DES-PROTO-007`） |
+| `invertSelection` | — | — | 保持中の選択マスクを反転（`DES-PROTO-007`） |
+| `clearSelectionMask` | — | — | 保持中の選択マスクおよびマーチングアンツ表示を解除（`DES-PROTO-007`） |
 | `setShiftPressed` | `pressed: boolean` | — | `Shift` キー押下状態を Worker へ同期（投げ縄四隅ハンドルドラッグ時の自由変形オーバーライド、`DES-PROTO-006`） |
 | `setColor` | `color: number, alpha?: number` | — | ブラシ色（16進数値）および不透明度（`0.0–1.0`）を変更 |
 | `pickColor` | `screenX: number, screenY: number` | — | 指定スクリーン座標の見た目 RGB 色（全可視レイヤー＋用紙合成）を取得しブラシ色へ反映（`DES-PROTO-004`） |
@@ -103,6 +106,7 @@ buffer[offset + 5] = e.pointerType !== "touch" ? pt.tiltY : 0;       // ペン�
 | `viewChanged` | `state: ViewTransformState` | `zoom`, `rotation`, `flipX`, `panX`, `panY` の更新通知 |
 | `colorPicked` | `color: number` | スポイト取得した 24-bit RGB 色の通知（`DES-PROTO-004`） |
 | `historyChanged` | `canUndo: boolean, canRedo: boolean` | ストローク確定・Undo・Redo・Clear 後の履歴可否通知 |
+| `selectionMaskChanged` | `hasSelection: boolean` | 選択マスクの有無変化を通知（フローティングアクションバー表示制御用、`DES-PROTO-007`） |
 | `exportedPng` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.png` のダウンロード用 Blob |
 | `exportedPsd` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.psd` のダウンロード用 Blob |
 | `restored` | `projectId: string, state: RestoredAppState` | 起動・切替・新規作成時にツール色・サイズ・硬度・用紙設定を UI へ同期 |

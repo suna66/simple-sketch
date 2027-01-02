@@ -475,6 +475,7 @@ export class LassoSelectionManager {
         zoom: number,
         onCommitted: () => void,
         onSelectionStateChanged: () => void,
+        selectionMask: Uint8Array | null = null,
     ): Promise<boolean> {
         if (this.disposed || buffer.length < POINTER_STRIDE) {
             return false;
@@ -492,6 +493,7 @@ export class LassoSelectionManager {
                 paperGrain,
                 onCommitted,
                 onSelectionStateChanged,
+                selectionMask,
             );
         }
 
@@ -964,6 +966,7 @@ export class LassoSelectionManager {
         paperGrain: LassoFillGrainConfig | undefined,
         onCommitted: () => void,
         onSelectionStateChanged: () => void,
+        selectionMask: Uint8Array | null = null,
     ): Promise<boolean> {
         let dirty = false;
 
@@ -988,6 +991,7 @@ export class LassoSelectionManager {
                         brushAlpha,
                         paperGrain,
                         onCommitted,
+                        selectionMask,
                     );
                     onSelectionStateChanged();
                     dirty = true;
@@ -1005,6 +1009,7 @@ export class LassoSelectionManager {
         brushAlpha: number,
         paperGrain: LassoFillGrainConfig | undefined,
         onCommitted: () => void,
+        selectionMask: Uint8Array | null = null,
     ): Promise<void> {
         if (this.polygon.length < 3) {
             this.resetState();
@@ -1078,6 +1083,25 @@ export class LassoSelectionManager {
         const rgba = new Uint8Array(
             ctx.getImageData(0, 0, bbox.width, bbox.height).data,
         );
+        if (selectionMask) {
+            let writtenPixels = 0;
+            for (let row = 0; row < bbox.height; row++) {
+                const maskRowOff = (bbox.y + row) * this.docWidth + bbox.x;
+                const rgbaRowOff = row * bbox.width * 4;
+                for (let col = 0; col < bbox.width; col++) {
+                    const o = rgbaRowOff + col * 4;
+                    if (selectionMask[maskRowOff + col] === 0) {
+                        rgba[o + 3] = 0;
+                    } else if (rgba[o + 3] > 0) {
+                        writtenPixels++;
+                    }
+                }
+            }
+            if (writtenPixels === 0) {
+                this.resetState();
+                return;
+            }
+        }
         if (this.isWebGLBackend) {
             flipRowsInPlace(rgba, bbox.width, bbox.height);
         }

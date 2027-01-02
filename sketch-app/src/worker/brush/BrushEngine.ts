@@ -23,6 +23,7 @@ import {
     type PaperType,
     type PencilGrade,
     type RestoredAppState,
+    type SelectionCombineMode,
     type ToolType,
     type WorkerOutMessage,
 } from "./types";
@@ -31,6 +32,7 @@ import { TileHistoryManager } from "./TileHistoryManager";
 import { LayerManager } from "./LayerManager";
 import { LassoSelectionManager } from "./LassoSelectionManager";
 import { FloodFillManager } from "./FloodFillManager";
+import { SelectionMaskManager } from "./SelectionMaskManager";
 import { PaperMaterial } from "../papers/PaperMaterial";
 import PluginMaterial from "../materials/PluginMaterial";
 import { PluginRegistry } from "../plugins/PluginRegistry";
@@ -81,6 +83,7 @@ export class BrushEngine {
     private layerManager: LayerManager | null = null;
     private lassoManager: LassoSelectionManager | null = null;
     private floodFillManager: FloodFillManager | null = null;
+    private selectionMaskManager: SelectionMaskManager | null = null;
     private displayCamera: THREE.OrthographicCamera | null = null;
     private bakeCamera: THREE.OrthographicCamera | null = null;
     private bakeScene: THREE.Scene | null = null;
@@ -192,6 +195,18 @@ export class BrushEngine {
         this.pressureAttr.setUsage(THREE.DynamicDrawUsage);
         stampGeo.setAttribute("aPressure", this.pressureAttr);
 
+        // Display scene holding the transformable paper, drawing layers, and selection overlays
+        this.displayScene = new THREE.Scene();
+        this.canvasGroup = new THREE.Group();
+
+        // Selection mask manager (must initialize before brush/eraser materials bind the mask texture)
+        this.selectionMaskManager = new SelectionMaskManager(
+            this.renderer,
+            this.canvasGroup,
+            docWidth,
+            docHeight,
+        );
+
         await this.pluginRegistry.initialize();
 
         const defaultBrush = await this.getOrCreatePluginMaterial(
@@ -213,15 +228,7 @@ export class BrushEngine {
         this.stampMesh.count = 0;
         this.bakeScene.add(this.stampMesh);
 
-        // Display scene holding the transformable paper and drawing layer planes
-        this.displayScene = new THREE.Scene();
-        this.canvasGroup = new THREE.Group();
-
         // 1. Paper background plane
-        // const paperMat = new THREE.MeshBasicNodeMaterial({
-        //     color: 0xf8f7f3,
-        //     side: THREE.DoubleSide,
-        // });
         this.paperMaterial = new PaperMaterial({
             type: "plain",
         });
@@ -331,7 +338,28 @@ export class BrushEngine {
                     () => {
                         this.postHistoryChanged();
                     },
+                    this.selectionMaskManager?.getActiveMask() ?? null,
                 );
+                if (dirty) {
+                    this.isDisplayDirty = true;
+                }
+                return;
+            }
+
+            if (
+                this.activeToolCategory === "select" &&
+                this.selectionMaskManager &&
+                this.layerManager
+            ) {
+                const dirty =
+                    await this.selectionMaskManager.processPointerBuffer(
+                        buffer,
+                        this.layerManager.getLayers(),
+                        this.viewTransform.getState().zoom,
+                        (hasSelection) => {
+                            this.postSelectionMaskChanged(hasSelection);
+                        },
+                    );
                 if (dirty) {
                     this.isDisplayDirty = true;
                 }
@@ -351,6 +379,7 @@ export class BrushEngine {
                     this.postHistoryChanged();
                     this.markProjectDirty();
                 },
+                this.viewTransform.getState().zoom,
             );
         });
     }
@@ -378,6 +407,7 @@ export class BrushEngine {
             stampPngBytes,
             initialColor,
             initialAlpha,
+            this.selectionMaskManager?.getMaskBinding() ?? null,
         );
         mat.grade = this.pencilGrade;
         const storedSize = this.pluginSizes.get(pluginId);
@@ -441,6 +471,7 @@ export class BrushEngine {
                     this.postHistoryChanged();
                     this.markProjectDirty();
                 },
+                this.selectionMaskManager?.getActiveMask() ?? null,
             );
             if (filled) {
                 this.isDisplayDirty = true;
@@ -465,6 +496,14 @@ export class BrushEngine {
                 await this.commitActiveLassoIfNeeded();
                 await this.flushStampsAsync();
                 this.activeToolCategory = "fill";
+            });
+            return;
+        }
+        if (tool === "select") {
+            this.enqueueGpuTask(async () => {
+                await this.commitActiveLassoIfNeeded();
+                await this.flushStampsAsync();
+                this.activeToolCategory = "select";
             });
             return;
         }
@@ -499,6 +538,52 @@ export class BrushEngine {
                 this.postHistoryChanged();
             }
             this.lassoManager.setMode(mode);
+        });
+    }
+
+    /**
+     * Updates how subsequent selection mask operations combine with the active mask.
+     */
+    setSelectionCombineMode(mode: SelectionCombineMode): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(() => {
+            this.selectionMaskManager?.setCombineMode(mode);
+        });
+    }
+
+    /**
+     * Inverts the active selection mask.
+     */
+    invertSelection(): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(() => {
+            if (!this.selectionMaskManager) return;
+            const changed = this.selectionMaskManager.invertSelection(
+                (hasSelection) => {
+                    this.postSelectionMaskChanged(hasSelection);
+                },
+            );
+            if (changed) {
+                this.isDisplayDirty = true;
+            }
+        });
+    }
+
+    /**
+     * Clears the active selection mask and hides its boundary overlay.
+     */
+    clearSelectionMask(): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(() => {
+            if (!this.selectionMaskManager) return;
+            const changed = this.selectionMaskManager.clearSelection(
+                (hasSelection) => {
+                    this.postSelectionMaskChanged(hasSelection);
+                },
+            );
+            if (changed) {
+                this.isDisplayDirty = true;
+            }
         });
     }
 
@@ -765,7 +850,13 @@ export class BrushEngine {
      * Sets the tool size for the target (or active) plugin material after flushing any pending stamps.
      */
     setToolSize(size: number, tool?: ToolType, pluginId?: string): void {
-        if (!this.isInitialized || tool === "lasso" || tool === "fill") return;
+        if (
+            !this.isInitialized ||
+            tool === "lasso" ||
+            tool === "fill" ||
+            tool === "select"
+        )
+            return;
         this.enqueueGpuTask(async () => {
             await this.flushStampsAsync();
             const targetPluginId =
@@ -906,6 +997,16 @@ export class BrushEngine {
                 return;
             }
 
+            if (
+                this.activeToolCategory === "select" &&
+                this.selectionMaskManager?.isGestureInProgress()
+            ) {
+                if (this.selectionMaskManager.cancelActiveGesture()) {
+                    this.isDisplayDirty = true;
+                }
+                return;
+            }
+
             this.strokeQueue.clear();
             const history = this.strokeQueue.tileHistoryManager;
             const activeLayer = this.layerManager?.getActiveLayer();
@@ -929,7 +1030,8 @@ export class BrushEngine {
         this.enqueueGpuTask(async () => {
             if (
                 this.activeToolCategory === "lasso" ||
-                this.activeToolCategory === "fill"
+                this.activeToolCategory === "fill" ||
+                this.activeToolCategory === "select"
             )
                 return;
             const activeLayer = this.layerManager?.getActiveLayer();
@@ -966,16 +1068,36 @@ export class BrushEngine {
     cancelSelection(): void {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(async () => {
-            if (!this.lassoManager?.isActive()) return;
-            const activeLayer = this.layerManager?.getActiveLayer();
-            const history = this.strokeQueue.tileHistoryManager;
-            const cancelled = await this.lassoManager.cancel(
-                activeLayer,
-                history,
-            );
-            if (cancelled) {
-                this.isDisplayDirty = true;
-                this.postHistoryChanged();
+            if (this.lassoManager?.isActive()) {
+                const activeLayer = this.layerManager?.getActiveLayer();
+                const history = this.strokeQueue.tileHistoryManager;
+                const cancelled = await this.lassoManager.cancel(
+                    activeLayer,
+                    history,
+                );
+                if (cancelled) {
+                    this.isDisplayDirty = true;
+                    this.postHistoryChanged();
+                }
+                return;
+            }
+
+            if (this.selectionMaskManager?.isGestureInProgress()) {
+                if (this.selectionMaskManager.cancelActiveGesture()) {
+                    this.isDisplayDirty = true;
+                }
+                return;
+            }
+
+            if (this.selectionMaskManager?.isActive()) {
+                const cleared = this.selectionMaskManager.clearSelection(
+                    (hasSelection) => {
+                        this.postSelectionMaskChanged(hasSelection);
+                    },
+                );
+                if (cleared) {
+                    this.isDisplayDirty = true;
+                }
             }
         });
     }
@@ -993,6 +1115,9 @@ export class BrushEngine {
                     history,
                 );
             }
+            this.selectionMaskManager?.clearSelection((hasSelection) => {
+                this.postSelectionMaskChanged(hasSelection);
+            });
             if (history?.isStrokeActive) {
                 history.cancelStroke();
             }
@@ -1201,6 +1326,9 @@ export class BrushEngine {
                     history,
                 );
             }
+            this.selectionMaskManager?.clearSelection((hasSelection) => {
+                this.postSelectionMaskChanged(hasSelection);
+            });
             if (history?.isStrokeActive) {
                 history.cancelStroke();
             }
@@ -1321,6 +1449,8 @@ export class BrushEngine {
         this.isInitialized = false;
         this.floodFillManager?.dispose();
         this.floodFillManager = null;
+        this.selectionMaskManager?.dispose();
+        this.selectionMaskManager = null;
         this.lassoManager?.dispose();
         this.lassoManager = null;
         this.layerManager?.dispose();
@@ -1538,6 +1668,9 @@ export class BrushEngine {
                 history,
             );
         }
+        this.selectionMaskManager?.clearSelection((hasSelection) => {
+            this.postSelectionMaskChanged(hasSelection);
+        });
         if (history?.isStrokeActive) {
             history.cancelStroke();
         }
@@ -1677,6 +1810,13 @@ export class BrushEngine {
     }
 
     /**
+     * Notifies the main thread whether a non-empty selection mask is active.
+     */
+    private postSelectionMaskChanged(hasSelection: boolean): void {
+        this.postMessage({ type: "selectionMaskChanged", hasSelection });
+    }
+
+    /**
      * Notifies the main thread of updated undo/redo availability.
      */
     private postHistoryChanged(): void {
@@ -1751,12 +1891,12 @@ export class BrushEngine {
             this.enqueueGpuTask(() => this.flushStampsAsync());
         }
 
-        if (
-            this.lassoManager?.updateAnimation(
-                performance.now() * 0.001,
-                this.viewTransform.getState().zoom,
-            )
-        ) {
+        const nowSec = performance.now() * 0.001;
+        const currentZoom = this.viewTransform.getState().zoom;
+        if (this.lassoManager?.updateAnimation(nowSec, currentZoom)) {
+            this.isDisplayDirty = true;
+        }
+        if (this.selectionMaskManager?.updateAnimation(nowSec, currentZoom)) {
             this.isDisplayDirty = true;
         }
 

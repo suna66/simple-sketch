@@ -10,6 +10,7 @@ import {
     positionWorld,
     sin,
     smoothstep,
+    step,
     texture,
     uniform,
     uv,
@@ -20,6 +21,7 @@ import {
     PENCIL_CONFIGS,
     type PointerPoint,
 } from "../brush/types";
+import type { SelectionMaskBinding } from "../brush/SelectionMaskManager";
 import type { BrushPluginManifest } from "../plugins/types";
 import Material, { type MaterialStamp } from "./Material";
 
@@ -93,16 +95,19 @@ export async function decodeMaskPng(
 export default class PluginMaterial extends Material {
     private readonly manifest: BrushPluginManifest;
     private readonly decodedMask: DecodedMaskTexture | null;
+    private readonly selectionMask: SelectionMaskBinding | null;
 
     private constructor(
         manifest: BrushPluginManifest,
         decodedMask: DecodedMaskTexture | null,
         initialColor: number,
         initialAlpha: number,
+        selectionMask: SelectionMaskBinding | null,
     ) {
         super(initialColor, true, initialAlpha);
         this.manifest = manifest;
         this.decodedMask = decodedMask;
+        this.selectionMask = selectionMask;
         this._material = this.createMaterial();
     }
 
@@ -114,6 +119,7 @@ export default class PluginMaterial extends Material {
         stampPngBytes: Uint8Array | null,
         initialColor = 0x222226,
         initialAlpha = 1.0,
+        selectionMask: SelectionMaskBinding | null = null,
     ): Promise<PluginMaterial> {
         const decodedMask = stampPngBytes
             ? await decodeMaskPng(stampPngBytes)
@@ -123,6 +129,7 @@ export default class PluginMaterial extends Material {
             decodedMask,
             initialColor,
             initialAlpha,
+            selectionMask,
         );
     }
 
@@ -154,12 +161,36 @@ export default class PluginMaterial extends Material {
             maskNode = smoothstep(float(1.0), float(inner), dist);
         }
 
+        const selectionFactor = this.selectionMask
+            ? (() => {
+                  const maskUv = vec2(
+                      positionWorld.x.div(this.selectionMask.docSizeUniform.x),
+                      positionWorld.y.div(this.selectionMask.docSizeUniform.y),
+                  );
+                  const inBounds = step(float(0.0), maskUv.x)
+                      .mul(step(maskUv.x, float(1.0)))
+                      .mul(step(float(0.0), maskUv.y))
+                      .mul(step(maskUv.y, float(1.0)));
+                  const sampledMask = texture(
+                      this.selectionMask.texture,
+                      maskUv,
+                  ).r.mul(inBounds);
+                  return mix(
+                      float(1.0),
+                      sampledMask,
+                      this.selectionMask.enabledUniform,
+                  );
+              })()
+            : float(1.0);
+
         if (shader.preset === "eraser") {
-            const eraseStrength = maskNode.mul(
-                float(shader.opacity.base).add(
-                    vPressure.mul(shader.opacity.pressureScale),
-                ),
-            );
+            const eraseStrength = maskNode
+                .mul(
+                    float(shader.opacity.base).add(
+                        vPressure.mul(shader.opacity.pressureScale),
+                    ),
+                )
+                .mul(selectionFactor);
             const material = new THREE.MeshBasicNodeMaterial({
                 transparent: true,
                 depthTest: false,
@@ -217,7 +248,7 @@ export default class PluginMaterial extends Material {
             alphaTest: shader.alphaTest,
         });
         material.colorNode = this._colorUniform;
-        material.opacityNode = alpha.mul(this._alphaUniform);
+        material.opacityNode = alpha.mul(this._alphaUniform).mul(selectionFactor);
         this.toolSize = this.manifest.defaultSize;
         return material;
     }

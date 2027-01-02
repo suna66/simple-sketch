@@ -18,6 +18,10 @@ import type { MaterialStamp } from "../materials/Material";
 
 const MAX_RECORDED_STROKE_POINTS = 2048;
 const MIN_RECORD_POINT_DIST = 2.0;
+const SNAP_DRAG_DEADZONE_SCREEN_PX = 12.0;
+const LIFT_STABILIZE_WINDOW_MS = 60;
+const LIFT_MAX_JITTER_SCREEN_PX = 10.0;
+const MAX_SNAP_DRAG_TRAIL = 32;
 
 /**
  * Manages stroke interpolation, QuickShape stroke recording/snapping,
@@ -34,6 +38,8 @@ export class StrokeQueue {
     private rawPoints: PointerPoint[] = [];
     private snappedShape: RecognizedShape | null = null;
     private snapAnchor: Point2D | null = null;
+    private isSnapDragging = false;
+    private snapDragTrail: Array<{ x: number; y: number; timeMs: number }> = [];
     private snapTemplate: {
         pressure: number;
         tiltX: number;
@@ -99,6 +105,8 @@ export class StrokeQueue {
         this.rawPoints.length = 0;
         this.snappedShape = null;
         this.snapAnchor = null;
+        this.isSnapDragging = false;
+        this.snapDragTrail.length = 0;
         this.snapTemplate = null;
     }
 
@@ -188,6 +196,8 @@ export class StrokeQueue {
             this.lastPoint ?? this.rawPoints[this.rawPoints.length - 1];
         this.snappedShape = shape;
         this.snapAnchor = { x: anchorPt.x, y: anchorPt.y };
+        this.isSnapDragging = false;
+        this.snapDragTrail.length = 0;
         this.snapTemplate = {
             pressure: sumPressure / n,
             tiltX: sumTiltX / n,
@@ -217,14 +227,58 @@ export class StrokeQueue {
         layerId: string,
         flushCurrentStamps: () => Promise<void>,
         onHistoryUpdated?: () => void,
+        zoom = 1.0,
     ): Promise<void> {
+        const safeZoom = Math.max(0.1, zoom);
+        const nowMs = performance.now();
         let pendingSnapDragPoint: Point2D | null = null;
+
+        const isLiftJitterPressure = (rawPressure: number): boolean => {
+            if (!this.snapTemplate || rawPressure <= 0) return false;
+            const threshold = Math.min(0.12, this.snapTemplate.pressure * 0.25);
+            return rawPressure < threshold;
+        };
+
+        const recordSnapDragPoint = (pt: Point2D): void => {
+            this.snapDragTrail.push({ x: pt.x, y: pt.y, timeMs: nowMs });
+            if (this.snapDragTrail.length > MAX_SNAP_DRAG_TRAIL) {
+                this.snapDragTrail.shift();
+            }
+        };
+
+        const resolveStabilizedReleasePoint = (): Point2D | null => {
+            if (!this.isSnapDragging || this.snapDragTrail.length < 2) {
+                return null;
+            }
+            const latest = this.snapDragTrail[this.snapDragTrail.length - 1];
+            if (nowMs - latest.timeMs > LIFT_STABILIZE_WINDOW_MS) {
+                return null;
+            }
+            const cutoff = nowMs - LIFT_STABILIZE_WINDOW_MS;
+            let stable: { x: number; y: number; timeMs: number } | null = null;
+            for (let k = this.snapDragTrail.length - 2; k >= 0; k--) {
+                if (this.snapDragTrail[k].timeMs <= cutoff) {
+                    stable = this.snapDragTrail[k];
+                    break;
+                }
+            }
+            if (!stable) {
+                return null;
+            }
+            const screenDrift =
+                Math.hypot(latest.x - stable.x, latest.y - stable.y) * safeZoom;
+            if (screenDrift > 0.5 && screenDrift <= LIFT_MAX_JITTER_SCREEN_PX) {
+                return { x: stable.x, y: stable.y };
+            }
+            return null;
+        };
 
         for (let i = 0; i < buffer.length; i += POINTER_STRIDE) {
             const phase = buffer[i];
             const x = buffer[i + 1];
             const y = buffer[i + 2];
-            const pressure = buffer[i + 3] || 0.5;
+            const rawPressure = buffer[i + 3];
+            const pressure = rawPressure || 0.5;
             const tiltX = Number.isFinite(buffer[i + 4]) ? buffer[i + 4] : 0;
             const tiltY = Number.isFinite(buffer[i + 5]) ? buffer[i + 5] : 0;
 
@@ -247,7 +301,27 @@ export class StrokeQueue {
             } else if (phase === 1 && this.isDrawing && this.lastPoint) {
                 const current = { x, y, pressure, tiltX, tiltY };
                 if (this.snappedShape && this.snapAnchor) {
-                    pendingSnapDragPoint = { x, y };
+                    if (!isLiftJitterPressure(rawPressure)) {
+                        if (!this.isSnapDragging) {
+                            const screenDist =
+                                Math.hypot(
+                                    x - this.snapAnchor.x,
+                                    y - this.snapAnchor.y,
+                                ) * safeZoom;
+                            if (screenDist > SNAP_DRAG_DEADZONE_SCREEN_PX) {
+                                this.isSnapDragging = true;
+                                if (this.snappedShape.kind !== "line") {
+                                    // Re-anchor closed shapes at deadzone exit to avoid a sudden scale/rotation jump
+                                    this.snapAnchor = { x, y };
+                                }
+                                recordSnapDragPoint({ x, y });
+                                pendingSnapDragPoint = { x, y };
+                            }
+                        } else {
+                            recordSnapDragPoint({ x, y });
+                            pendingSnapDragPoint = { x, y };
+                        }
+                    }
                 } else {
                     this.recordRawPoint(current);
                     await this.enqueueSegment(
@@ -259,11 +333,22 @@ export class StrokeQueue {
                 this.lastPoint = current;
             } else if (phase === 2) {
                 if (this.isDrawing) {
-                    if (pendingSnapDragPoint && this.snappedShape && this.snapAnchor) {
+                    const stabilizedPt =
+                        this.snappedShape && this.snapAnchor
+                            ? resolveStabilizedReleasePoint()
+                            : null;
+                    const finalSnapPoint = stabilizedPt ?? pendingSnapDragPoint;
+
+                    if (
+                        finalSnapPoint &&
+                        this.isSnapDragging &&
+                        this.snappedShape &&
+                        this.snapAnchor
+                    ) {
                         const transformed = transformSnappedShape(
                             this.snappedShape,
                             this.snapAnchor,
-                            pendingSnapDragPoint,
+                            finalSnapPoint,
                         );
                         this.queuedCount = 0;
                         const restored =
@@ -302,6 +387,7 @@ export class StrokeQueue {
         if (
             pendingSnapDragPoint &&
             this.isDrawing &&
+            this.isSnapDragging &&
             this.snappedShape &&
             this.snapAnchor
         ) {
