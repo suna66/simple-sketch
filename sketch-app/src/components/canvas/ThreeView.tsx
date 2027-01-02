@@ -34,6 +34,10 @@ import {
     type ToolSnapshot,
 } from "../brush-panel/toolSnapshot";
 import LayerPanel from "../layer-panel/LayerPanel";
+import CleanRoughModal, {
+    type CleanRoughAppliedState,
+    type CleanRoughPreviewState,
+} from "../layer-panel/CleanRoughModal";
 import { useSaveToast } from "../../hooks/useSaveToast";
 import { useSketchWorker } from "../../hooks/useSketchWorker";
 import { useKeyboardShortcuts } from "../../hooks/useKeyboardShortcuts";
@@ -111,6 +115,11 @@ export default function ThreeView() {
     const [hasSelectionMask, setHasSelectionMask] = useState(false);
     const [selectionCombineMode, setSelectionCombineMode] =
         useState<SelectionCombineMode>("add");
+    const [isCleanRoughOpen, setIsCleanRoughOpen] = useState(false);
+    const [cleanRoughPreview, setCleanRoughPreview] =
+        useState<CleanRoughPreviewState | null>(null);
+    const [cleanRoughApplied, setCleanRoughApplied] =
+        useState<CleanRoughAppliedState | null>(null);
     const [layers, setLayers] = useState<LayerMeta[]>([
         { id: "layer_1", name: "Layer 1", opacity: 1.0, visible: true },
     ]);
@@ -173,6 +182,22 @@ export default function ThreeView() {
                 setCanRedo(nextCanRedo);
             },
             onSelectionMaskChanged: setHasSelectionMask,
+            onCleanRoughPreview: (
+                requestId,
+                blob,
+                hasLines,
+                usedSelectionMask,
+            ) => {
+                setCleanRoughPreview({
+                    requestId,
+                    blob,
+                    hasLines,
+                    usedSelectionMask,
+                });
+            },
+            onCleanRoughApplied: (requestId, ok, reason) => {
+                setCleanRoughApplied({ requestId, ok, reason });
+            },
             onLayersChanged: (nextLayers, nextActiveLayerId) => {
                 setLayers(nextLayers);
                 setActiveLayerId(nextActiveLayerId);
@@ -665,6 +690,11 @@ export default function ThreeView() {
                 layers={layers}
                 activeLayerId={activeLayerId}
                 onAddLayer={() => postMessage({ type: "addLayer" })}
+                onOpenCleanRough={() => {
+                    setCleanRoughPreview(null);
+                    setCleanRoughApplied(null);
+                    setIsCleanRoughOpen(true);
+                }}
                 onDeleteLayer={(layerId) =>
                     postMessage({ type: "deleteLayer", layerId })
                 }
@@ -679,6 +709,32 @@ export default function ThreeView() {
                 }
                 onSetLayerVisible={(layerId, visible) =>
                     postMessage({ type: "setLayerVisible", layerId, visible })
+                }
+            />
+            <CleanRoughModal
+                isOpen={isCleanRoughOpen}
+                activeLayerName={
+                    layers.find((l) => l.id === activeLayerId)?.name ??
+                    "Layer 1"
+                }
+                layersCount={layers.length}
+                hasSelectionMask={hasSelectionMask}
+                previewResult={cleanRoughPreview}
+                appliedResult={cleanRoughApplied}
+                onClose={() => setIsCleanRoughOpen(false)}
+                onRequestPreview={(options, requestId) =>
+                    postMessage({
+                        type: "previewCleanRough",
+                        options,
+                        requestId,
+                    })
+                }
+                onApply={(options, requestId) =>
+                    postMessage({
+                        type: "applyCleanRough",
+                        options,
+                        requestId,
+                    })
                 }
             />
             <SelectionActionBar

@@ -42,6 +42,8 @@ sequenceDiagram
 | `setSelectionCombineMode` | `mode: "add" \| "replace" \| "subtract"` | — | 選択マスクの合成モード切替（初期値 `"add"`、`DES-PROTO-007`） |
 | `invertSelection` | — | — | 保持中の選択マスクを反転（`DES-PROTO-007`） |
 | `clearSelectionMask` | — | — | 保持中の選択マスクおよびマーチングアンツ表示を解除（`DES-PROTO-007`） |
+| `previewCleanRough` | `options: CleanRoughOptions, requestId: number` | — | アクティブレイヤー（選択マスク時は範囲内）に対するラフ線整理プレビュー PNG を生成（レイヤー非変更、`DES-PROTO-008`） |
+| `applyCleanRough` | `options: CleanRoughOptions, requestId: number` | — | ラフ線整理を実行し直上に新規 `Clean N` レイヤーを作成・焼き込み、元ラフレイヤー不透明度を `25%` へ自動低下（`DES-PROTO-008`） |
 | `setShiftPressed` | `pressed: boolean` | — | `Shift` キー押下状態を Worker へ同期（投げ縄四隅ハンドルドラッグ時の自由変形オーバーライド、`DES-PROTO-006`） |
 | `setColor` | `color: number, alpha?: number` | — | ブラシ色（16進数値）および不透明度（`0.0–1.0`）を変更 |
 | `pickColor` | `screenX: number, screenY: number` | — | 指定スクリーン座標の見た目 RGB 色（全可視レイヤー＋用紙合成）を取得しブラシ色へ反映（`DES-PROTO-004`） |
@@ -107,6 +109,8 @@ buffer[offset + 5] = e.pointerType !== "touch" ? pt.tiltY : 0;       // ペン�
 | `colorPicked` | `color: number` | スポイト取得した 24-bit RGB 色の通知（`DES-PROTO-004`） |
 | `historyChanged` | `canUndo: boolean, canRedo: boolean` | ストローク確定・Undo・Redo・Clear 後の履歴可否通知 |
 | `selectionMaskChanged` | `hasSelection: boolean` | 選択マスクの有無変化を通知（フローティングアクションバー表示制御用、`DES-PROTO-007`） |
+| `cleanRoughPreview` | `requestId: number, blob: Blob \| null, hasLines: boolean, usedSelectionMask: boolean` | ラフ線整理の比較プレビュー PNG Blob と対象線有無を通知（`DES-PROTO-008`） |
+| `cleanRoughApplied` | `requestId: number, ok: boolean, reason?: "empty" \| "maxLayers"` | ラフ線整理適用の成否（および空レイヤー／レイヤー上限エラー理由）を通知（`DES-PROTO-008`） |
 | `exportedPng` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.png` のダウンロード用 Blob |
 | `exportedPsd` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.psd` のダウンロード用 Blob |
 | `restored` | `projectId: string, state: RestoredAppState` | 起動・切替・新規作成時にツール色・サイズ・硬度・用紙設定を UI へ同期 |

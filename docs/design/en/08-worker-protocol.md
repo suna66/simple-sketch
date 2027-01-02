@@ -42,6 +42,8 @@ Defined in `sketch-app/src/worker/brush/types.ts:27-53` and dispatched in `sketc
 | `setSelectionCombineMode` | `mode: "add" \| "replace" \| "subtract"` | — | Set selection mask combine mode (default `"add"`, `DES-PROTO-007`) |
 | `invertSelection` | — | — | Invert the active selection mask (`DES-PROTO-007`) |
 | `clearSelectionMask` | — | — | Clear the active selection mask and hide the marching-ants overlay (`DES-PROTO-007`) |
+| `previewCleanRough` | `options: CleanRoughOptions, requestId: number` | — | Render a non-destructive rough line cleanup preview PNG for the active layer (scoped to selection mask when active, `DES-PROTO-008`) |
+| `applyCleanRough` | `options: CleanRoughOptions, requestId: number` | — | Run rough line cleanup, insert a new `Clean N` layer directly above the active layer, and lower the source rough layer opacity to `25%` (`DES-PROTO-008`) |
 | `setShiftPressed` | `pressed: boolean` | — | Sync `Shift` key state to the Worker for free-aspect override on lasso corner handles (`DES-PROTO-006`) |
 | `setColor` | `color: number, alpha?: number` | — | Set brush color (hex integer) and optional alpha (`0.0–1.0`) |
 | `pickColor` | `screenX: number, screenY: number` | — | Sample visible RGB color (all visible layers composited over paper) at screen coordinates and apply to brush (`DES-PROTO-004`) |
@@ -107,6 +109,8 @@ Defined in `sketch-app/src/worker/brush/types.ts:55-59` (and mirrored in `ThreeV
 | `colorPicked` | `color: number` | Notifies sampled 24-bit RGB color from eyedropper (`DES-PROTO-004`) |
 | `historyChanged` | `canUndo: boolean, canRedo: boolean` | Notifies updated undo/redo availability |
 | `selectionMaskChanged` | `hasSelection: boolean` | Notifies whether an active selection mask exists to toggle the bottom floating action bar (`DES-PROTO-007`) |
+| `cleanRoughPreview` | `requestId: number, blob: Blob \| null, hasLines: boolean, usedSelectionMask: boolean` | Delivers rough line cleanup preview PNG Blob, detected-line flag, and selection-mask scope flag (`DES-PROTO-008`) |
+| `cleanRoughApplied` | `requestId: number, ok: boolean, reason?: "empty" \| "maxLayers"` | Reports success or failure reason (`empty` / `maxLayers`) for rough line cleanup application (`DES-PROTO-008`) |
 | `exportedPng` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.png` download Blob |
 | `exportedPsd` | `blob: Blob, filename: string` | `sketch_YYYYMMDD_HHmmss.psd` download Blob |
 | `restored` | `projectId: string, state: RestoredAppState` | Synchronizes UI tool/color/size/grade/paper state on restore, switch, or new project |

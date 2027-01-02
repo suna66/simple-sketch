@@ -5,6 +5,7 @@ import {
     LuEyeOff,
     LuLayers,
     LuPlus,
+    LuSparkles,
     LuTrash2,
 } from "react-icons/lu";
 import { MAX_LAYERS, type LayerMeta } from "../../worker/brush/types";
@@ -14,6 +15,7 @@ export interface LayerPanelProps {
     layers: readonly LayerMeta[];
     activeLayerId: string;
     onAddLayer: () => void;
+    onOpenCleanRough: () => void;
     onDeleteLayer: (layerId: string) => void;
     onSelectLayer: (layerId: string) => void;
     onReorderLayer: (layerId: string, toIndex: number) => void;
@@ -30,13 +32,14 @@ export default function LayerPanel({
     layers,
     activeLayerId,
     onAddLayer,
+    onOpenCleanRough,
     onDeleteLayer,
     onSelectLayer,
     onReorderLayer,
     onSetLayerOpacity,
     onSetLayerVisible,
 }: LayerPanelProps) {
-    const { isOpen, toggle, containerRef } = useDropdown();
+    const { isOpen, toggle, close, containerRef } = useDropdown();
 
     const activeLayer =
         layers.find((l) => l.id === activeLayerId) ?? layers[0] ?? null;
@@ -76,16 +79,30 @@ export default function LayerPanel({
                             <LuLayers size={15} />
                             <span className="font-semibold">Layers</span>
                         </div>
-                        <button
-                            type="button"
-                            onClick={onAddLayer}
-                            disabled={layers.length >= MAX_LAYERS}
-                            className="h-7 w-7 rounded bg-white/10 hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer"
-                            title="Add Layer"
-                            aria-label="Add Layer"
-                        >
-                            <LuPlus size={15} />
-                        </button>
+                        <div className="flex items-center gap-1">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    close();
+                                    onOpenCleanRough();
+                                }}
+                                className="h-7 w-7 rounded bg-white/10 hover:bg-sky-600/70 text-sky-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                                title="Clean Rough Lines"
+                                aria-label="Clean Rough Lines"
+                            >
+                                <LuSparkles size={14} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={onAddLayer}
+                                disabled={layers.length >= MAX_LAYERS}
+                                className="h-7 w-7 rounded bg-white/10 hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer"
+                                title="Add Layer"
+                                aria-label="Add Layer"
+                            >
+                                <LuPlus size={15} />
+                            </button>
+                        </div>
                     </div>
 
                     <div className="px-2.5 py-2 border-b border-white/10 flex flex-col gap-1">

@@ -330,6 +330,7 @@ test.describe("Selection Mask Tool (Tap Auto-Select, 10px Edge Snap & Masked Pai
         await page.keyboard.press("g");
         await setColorAndAlpha(page, "2255dd", 100);
         await page.mouse.click(box.x + 510, box.y + 400);
+        await page.mouse.move(10, 10);
         await page.waitForTimeout(150);
         expect(
             await countColorPixels(

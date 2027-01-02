@@ -108,32 +108,66 @@ export class FloodFillManager {
             return false;
         }
 
-        // 1. Composite all visible layers over paper #f8f7f3 in upright document order
-        const composite = await buildVisibleComposite(
-            this.renderer,
-            layers,
-            this.docWidth,
-            this.docHeight,
-            this.isWebGLBackend,
-        );
-        if (this.disposed) return false;
+        // When a selection mask is active and the user clicks inside it, fill the active
+        // selection mask directly so textured/paperGrain or already-painted selections fill cleanly.
+        let filled: Uint8Array;
+        let bbox: { x: number; y: number; width: number; height: number };
+        const width = this.docWidth;
+        const height = this.docHeight;
 
-        // 2. Extract gap-closing (<= 3px) region mask and tight bounding box
-        const region = extractFloodFillRegion(
-            composite,
-            this.docWidth,
-            this.docHeight,
-            seedX,
-            seedY,
-        );
-        if (!region) {
-            return false;
+        if (selectionMask) {
+            let minX = width;
+            let minY = height;
+            let maxX = -1;
+            let maxY = -1;
+            for (let y = 0; y < height; y++) {
+                const rowOff = y * width;
+                for (let x = 0; x < width; x++) {
+                    if (selectionMask[rowOff + x] !== 0) {
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                }
+            }
+            if (maxX < minX || maxY < minY) {
+                return false;
+            }
+            filled = selectionMask;
+            bbox = {
+                x: minX,
+                y: minY,
+                width: maxX - minX + 1,
+                height: maxY - minY + 1,
+            };
+        } else {
+            // 1. Composite all visible layers over paper #f8f7f3 in upright document order
+            const composite = await buildVisibleComposite(
+                this.renderer,
+                layers,
+                width,
+                height,
+                this.isWebGLBackend,
+            );
+            if (this.disposed) return false;
+
+            // 2. Extract gap-closing (<= 3px) region mask and tight bounding box
+            const region = extractFloodFillRegion(
+                composite,
+                width,
+                height,
+                seedX,
+                seedY,
+            );
+            if (!region) {
+                return false;
+            }
+            filled = region.mask;
+            bbox = region.bbox;
         }
 
-        const { mask: filled, bbox } = region;
-        const width = this.docWidth;
-
-        // 3. Build tight-bbox RGBA buffer for GPU blit (clipped by active selection mask if any)
+        // 3. Build tight-bbox RGBA buffer for GPU blit
         const r = (brushColor >> 16) & 0xff;
         const g = (brushColor >> 8) & 0xff;
         const b = brushColor & 0xff;
@@ -146,10 +180,7 @@ export class FloodFillManager {
             const dstRowOff = row * bbox.width * 4;
             for (let col = 0; col < bbox.width; col++) {
                 const maskIdx = srcRowOff + col;
-                if (
-                    filled[maskIdx] !== 0 &&
-                    (!selectionMask || selectionMask[maskIdx] !== 0)
-                ) {
+                if (filled[maskIdx] !== 0) {
                     const o = dstRowOff + col * 4;
                     rgba[o] = r;
                     rgba[o + 1] = g;

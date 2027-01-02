@@ -76,13 +76,16 @@ export class LayerManager {
      * Inserts a new transparent layer directly above the active layer and selects it.
      * Returns null if MAX_LAYERS has been reached.
      */
-    addLayer(): LayerEntry | null {
+    addLayer(namePrefix = "Layer"): LayerEntry | null {
         if (this.layers.length >= MAX_LAYERS) {
             return null;
         }
         const entry = this.createLayerEntry({
             id: createLayerId(),
-            name: this.allocateLayerName(),
+            name:
+                namePrefix === "Layer"
+                    ? this.allocateLayerName()
+                    : this.allocatePrefixedLayerName(namePrefix),
             opacity: 1.0,
             visible: true,
         });
@@ -298,6 +301,15 @@ export class LayerManager {
         const name = `Layer ${this.nextLayerNumber}`;
         this.nextLayerNumber++;
         return name;
+    }
+
+    private allocatePrefixedLayerName(prefix: string): string {
+        const existingNames = new Set(this.layers.map((l) => l.meta.name));
+        let num = 1;
+        while (existingNames.has(`${prefix} ${num}`)) {
+            num++;
+        }
+        return `${prefix} ${num}`;
     }
 
     private createLayerEntry(metaInput: LayerMeta): LayerEntry {

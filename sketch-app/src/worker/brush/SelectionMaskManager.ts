@@ -226,6 +226,13 @@ export class SelectionMaskManager {
     }
 
     /**
+     * Returns the upright document-resolution mask buffer (0/255) when active, or null.
+     */
+    public getMaskBuffer(): Uint8Array | null {
+        return this.hasSelection ? this.mask : null;
+    }
+
+    /**
      * Returns the raw document-resolution selection mask (0 or 255) when active,
      * or null when no selection is active.
      */

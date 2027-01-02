@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- 2027-01-02: Fill entire active selection mask on inside Bucket Fill click so textured/painted selections recolor cleanly and fix E2E cursor overlap (sketch-app/src/worker/brush/FloodFillManager.ts, test/specs/14-selection-mask.spec.ts)
+
+- 2027-01-02: Add algorithm-based Clean Rough Lines feature with live preview modal, stroke-weight preservation, selection-mask scoping, non-destructive Clean layer output (25% rough dim), design docs, and E2E tests [CHG-0012] (sketch-app, test/specs/15-clean-rough.spec.ts, docs)
+
 - 2027-01-02: Prevent QuickShape line/circle/triangle drift on pen lift by adding a 12px post-snap deadzone, low-pressure lift guard, and release jitter stabilization (sketch-app/src/worker/brush, test/specs/10-quick-shape.spec.ts)
 
 - 2027-01-02: Clip Bucket Fill and Lasso Fill to the active selection mask, remove the Fill button and unused `fillSelection` message, and update design docs and E2E tests (sketch-app, test/specs/14-selection-mask.spec.ts, docs/design)
