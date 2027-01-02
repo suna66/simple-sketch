@@ -379,6 +379,7 @@ export class BrushEngine {
                     this.postHistoryChanged();
                     this.markProjectDirty();
                 },
+                this.viewTransform.getState().zoom,
             );
         });
     }

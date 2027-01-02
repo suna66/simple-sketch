@@ -281,4 +281,143 @@ test.describe("QuickShape (Hold-to-Snap Line, Circle, Triangle, Drag Adjust & Un
 
         expect(pageErrors).toEqual([]);
     });
+
+    test("ignores small pen-lift jitter after snapping so line, circle, and triangle stay unchanged on release", async ({
+        page,
+    }) => {
+        const pageErrors = await openSketchApp(page);
+
+        const sizeSlider = page.locator('input[type="range"]').first();
+        await sizeSlider.fill("10");
+        await sizeSlider.blur();
+
+        const canvas = page.locator("canvas#screen");
+        const box = (await canvas.boundingBox())!;
+
+        const captureRegion = async (clip: {
+            x: number;
+            y: number;
+            width: number;
+            height: number;
+        }): Promise<Buffer> => {
+            await page.mouse.move(10, 10);
+            await page.waitForTimeout(80);
+            return await page.screenshot({ clip });
+        };
+
+        // Compare regions away from the cursor ring so BrushCursor never affects pixel equality.
+        // 1. Snapped horizontal line with an 8px lift jitter on release should not move
+        await page.mouse.move(box.x + 480, box.y + 400);
+        await page.mouse.down({ button: "left" });
+        await page.mouse.move(box.x + 760, box.y + 400, { steps: 10 });
+        await page.waitForTimeout(650);
+
+        const lineMidClip = {
+            x: box.x + 500,
+            y: box.y + 370,
+            width: 220,
+            height: 60,
+        };
+        const lineBeforeRelease = await page.screenshot({ clip: lineMidClip });
+
+        // Simulate small 8px lift jitter right before pointerup (within 12px deadzone)
+        await page.mouse.move(box.x + 764, box.y + 407, { steps: 2 });
+        await page.mouse.up({ button: "left" });
+        await page.waitForTimeout(150);
+
+        const lineAfterRelease = await captureRegion(lineMidClip);
+        expect(lineAfterRelease.equals(lineBeforeRelease)).toBe(true);
+
+        // Clear before next shape
+        await page.locator('button[title="Undo (Ctrl+Z)"]').click();
+        await page.waitForTimeout(150);
+
+        // 2. Snapped circle with an 8px inward lift jitter should not shrink
+        const circlePts: Array<{ x: number; y: number }> = [];
+        for (let i = 0; i <= 36; i++) {
+            const theta = (i / 36) * Math.PI * 2;
+            circlePts.push({
+                x: 640 + Math.cos(theta) * 80,
+                y: 400 + Math.sin(theta) * 80,
+            });
+        }
+        await page.mouse.move(box.x + circlePts[0].x, box.y + circlePts[0].y);
+        await page.mouse.down({ button: "left" });
+        for (let i = 1; i < circlePts.length; i++) {
+            await page.mouse.move(
+                box.x + circlePts[i].x,
+                box.y + circlePts[i].y,
+            );
+        }
+        await page.waitForTimeout(650);
+
+        // Left half of circle (cursor sits on right edge at x=720)
+        const circleLeftClip = {
+            x: box.x + 530,
+            y: box.y + 290,
+            width: 140,
+            height: 220,
+        };
+        const circleBeforeRelease = await page.screenshot({
+            clip: circleLeftClip,
+        });
+
+        // Simulate 8px inward jitter right before lifting pen
+        await page.mouse.move(box.x + 712, box.y + 400, { steps: 2 });
+        await page.mouse.up({ button: "left" });
+        await page.waitForTimeout(150);
+
+        const circleAfterRelease = await captureRegion(circleLeftClip);
+        expect(circleAfterRelease.equals(circleBeforeRelease)).toBe(true);
+
+        await page.locator('button[title="Undo (Ctrl+Z)"]').click();
+        await page.waitForTimeout(150);
+
+        // 3. Snapped triangle with an 8px tangential lift jitter should not rotate
+        const triCorners = [
+            { x: 640, y: 310 },
+            { x: 730, y: 470 },
+            { x: 550, y: 470 },
+            { x: 640, y: 310 },
+        ];
+        const triPts: Array<{ x: number; y: number }> = [];
+        for (let seg = 0; seg < 3; seg++) {
+            const a = triCorners[seg];
+            const b = triCorners[seg + 1];
+            for (let k = 0; k < 10; k++) {
+                const t = k / 10;
+                triPts.push({
+                    x: a.x + (b.x - a.x) * t,
+                    y: a.y + (b.y - a.y) * t,
+                });
+            }
+        }
+        triPts.push(triCorners[0]);
+
+        await page.mouse.move(box.x + triPts[0].x, box.y + triPts[0].y);
+        await page.mouse.down({ button: "left" });
+        for (let i = 1; i < triPts.length; i++) {
+            await page.mouse.move(box.x + triPts[i].x, box.y + triPts[i].y);
+        }
+        await page.waitForTimeout(650);
+
+        // Lower half of triangle (cursor sits at top apex y=310)
+        const triBottomClip = {
+            x: box.x + 530,
+            y: box.y + 370,
+            width: 220,
+            height: 130,
+        };
+        const triBeforeRelease = await page.screenshot({ clip: triBottomClip });
+
+        // Simulate 8px tangential jitter right before lifting pen
+        await page.mouse.move(box.x + 648, box.y + 312, { steps: 2 });
+        await page.mouse.up({ button: "left" });
+        await page.waitForTimeout(150);
+
+        const triAfterRelease = await captureRegion(triBottomClip);
+        expect(triAfterRelease.equals(triBeforeRelease)).toBe(true);
+
+        expect(pageErrors).toEqual([]);
+    });
 });
