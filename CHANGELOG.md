@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- 2027-01-02: Clip Bucket Fill and Lasso Fill to the active selection mask, remove the Fill button and unused `fillSelection` message, and update design docs and E2E tests (sketch-app, test/specs/14-selection-mask.spec.ts, docs/design)
 - 2027-01-02: Add Selection Mask tool (M) with 10px color-edge snapping, gap-closing tap auto-select, shader-clipped brush/eraser painting, floating action bar with one-click fill, design docs, and E2E tests [CHG-0011] (sketch-app, test/specs/14-selection-mask.spec.ts, docs)
 
 ## [Released]

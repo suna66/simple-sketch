@@ -40,7 +40,6 @@ sequenceDiagram
 | `setTool` | `tool: "brush" \| "eraser" \| "lasso" \| "fill" \| "select"` | — | アクティブツール切替（`"lasso"` から離脱時は未確定移動を自動確定、`DES-PROTO-002`, `DES-PROTO-005`, `DES-PROTO-007`） |
 | `setLassoMode` | `mode: "cut" \| "copy" \| "fill"` | — | 投げ縄モード切替（`cut` / `copy` 未確定状態から別モードへ切替時は自動確定、`fill` ドラッグ中から切替時は輪郭破棄、`DES-PROTO-003`, `DES-PROTO-006`） |
 | `setSelectionCombineMode` | `mode: "add" \| "replace" \| "subtract"` | — | 選択マスクの合成モード切替（初期値 `"add"`、`DES-PROTO-007`） |
-| `fillSelection` | — | — | 保持中の選択マスク内を現在色・アルファ・選択中ブラシ紙目でアクティブレイヤーへ一括塗りつぶし（1手 Undo・選択維持、`DES-PROTO-007`） |
 | `invertSelection` | — | — | 保持中の選択マスクを反転（`DES-PROTO-007`） |
 | `clearSelectionMask` | — | — | 保持中の選択マスクおよびマーチングアンツ表示を解除（`DES-PROTO-007`） |
 | `setShiftPressed` | `pressed: boolean` | — | `Shift` キー押下状態を Worker へ同期（投げ縄四隅ハンドルドラッグ時の自由変形オーバーライド、`DES-PROTO-006`） |

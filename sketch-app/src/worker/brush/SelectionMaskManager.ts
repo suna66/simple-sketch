@@ -1,14 +1,10 @@
 import * as THREE from "three/webgpu";
 import {
-    dot,
     float,
-    floor,
     fract,
     max,
     min,
     mix,
-    positionWorld,
-    sin,
     step,
     texture,
     uniform,
@@ -21,15 +17,11 @@ import {
     type SelectionCombineMode,
 } from "./types";
 import type { LayerEntry } from "./LayerManager";
-import type { TileHistoryManager } from "./TileHistoryManager";
-import type { LassoFillGrainConfig } from "./LassoSelectionManager";
 import {
     buildVisibleComposite,
     EDGE_SNAP_RADIUS_PX,
     extractFloodFillRegion,
-    flipRowsInPlace,
     snapPolygonToColorEdges,
-    type IntRect,
     type Point2D,
 } from "./RegionExtraction";
 
@@ -49,12 +41,11 @@ const MIN_POLYGON_EXTENT = 4; // px
 /**
  * Manages the document-resolution selection mask (Uint8Array + GPU DataTexture),
  * full-canvas marching-ants boundary overlay, freehand selection with automatic 10px
- * color-edge snapping, tap magic-wand auto-selection, and one-button masked fill.
+ * color-edge snapping, and tap magic-wand auto-selection.
  */
 export class SelectionMaskManager {
     private readonly renderer: THREE.WebGPURenderer;
     private readonly canvasGroup: THREE.Group;
-    private readonly bakeCamera: THREE.OrthographicCamera;
     private readonly docWidth: number;
     private readonly docHeight: number;
     private readonly isWebGLBackend: boolean;
@@ -83,18 +74,8 @@ export class SelectionMaskManager {
     private readonly previewMat: THREE.LineBasicNodeMaterial;
     private readonly previewLine: THREE.Line;
 
-    // Reusable quad resources for one-button selection fill with brush paperGrain
-    private readonly blitGeo: THREE.PlaneGeometry;
-    private readonly blitMat: THREE.MeshBasicNodeMaterial;
-    private readonly blitMesh: THREE.Mesh;
-    private readonly blitScene: THREE.Scene;
-    private readonly grainEnabledUniform: THREE.UniformNode<"float", number>;
-    private readonly grainScaleUniform: THREE.UniformNode<"float", number>;
-    private readonly grainMinUniform: THREE.UniformNode<"float", number>;
-
     private combineMode: SelectionCombineMode = "add";
     private hasSelection = false;
-    private bounds: IntRect | null = null;
     private gestureState: SelectGestureState = "idle";
     private startPoint: Point2D | null = null;
     private polygon: Point2D[] = [];
@@ -103,13 +84,11 @@ export class SelectionMaskManager {
     constructor(
         renderer: THREE.WebGPURenderer,
         canvasGroup: THREE.Group,
-        bakeCamera: THREE.OrthographicCamera,
         docWidth: number,
         docHeight: number,
     ) {
         this.renderer = renderer;
         this.canvasGroup = canvasGroup;
-        this.bakeCamera = bakeCamera;
         this.docWidth = docWidth;
         this.docHeight = docHeight;
         this.isWebGLBackend =
@@ -226,22 +205,6 @@ export class SelectionMaskManager {
         this.previewLine.renderOrder = 1004;
         this.previewLine.position.set(0, 0, 0.24);
         this.canvasGroup.add(this.previewLine);
-
-        // Reusable blit quad for one-button selection fill
-        this.grainEnabledUniform = uniform(0.0);
-        this.grainScaleUniform = uniform(1.0);
-        this.grainMinUniform = uniform(1.0);
-        this.blitGeo = new THREE.PlaneGeometry(1, 1);
-        this.blitMat = new THREE.MeshBasicNodeMaterial({
-            transparent: true,
-            depthTest: false,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-            blending: THREE.NormalBlending,
-        });
-        this.blitMesh = new THREE.Mesh(this.blitGeo, this.blitMat);
-        this.blitScene = new THREE.Scene();
-        this.blitScene.add(this.blitMesh);
     }
 
     /**
@@ -260,6 +223,14 @@ export class SelectionMaskManager {
      */
     public isActive(): boolean {
         return this.hasSelection;
+    }
+
+    /**
+     * Returns the raw document-resolution selection mask (0 or 255) when active,
+     * or null when no selection is active.
+     */
+    public getActiveMask(): Uint8Array | null {
+        return this.hasSelection ? this.mask : null;
     }
 
     /**
@@ -382,135 +353,6 @@ export class SelectionMaskManager {
     }
 
     /**
-     * Fills the active selection mask on `activeLayer` with the current brush color,
-     * alpha, and optional brush paperGrain, recording 1 Undo step while keeping
-     * the selection mask active.
-     */
-    public async fillSelection(
-        activeLayer: LayerEntry,
-        tileHistoryManager: TileHistoryManager,
-        brushColor: number,
-        brushAlpha: number,
-        paperGrain: LassoFillGrainConfig | undefined,
-        onCommitted: () => void,
-    ): Promise<boolean> {
-        if (this.disposed || !this.hasSelection || !this.bounds) {
-            return false;
-        }
-
-        const clampedAlpha = Math.min(1, Math.max(0, brushAlpha));
-        if (clampedAlpha <= 0) {
-            return false;
-        }
-
-        const bbox = this.bounds;
-        const r = (brushColor >> 16) & 0xff;
-        const g = (brushColor >> 8) & 0xff;
-        const b = brushColor & 0xff;
-        const alphaByte = Math.round(clampedAlpha * 255);
-
-        const rgba = new Uint8Array(bbox.width * bbox.height * 4);
-        let selectedPixels = 0;
-        for (let row = 0; row < bbox.height; row++) {
-            const srcRowOff = (bbox.y + row) * this.docWidth + bbox.x;
-            const dstRowOff = row * bbox.width * 4;
-            for (let col = 0; col < bbox.width; col++) {
-                if (this.mask[srcRowOff + col] !== 0) {
-                    const o = dstRowOff + col * 4;
-                    rgba[o] = r;
-                    rgba[o + 1] = g;
-                    rgba[o + 2] = b;
-                    rgba[o + 3] = alphaByte;
-                    selectedPixels++;
-                }
-            }
-        }
-
-        if (selectedPixels === 0) {
-            return false;
-        }
-
-        if (this.isWebGLBackend) {
-            flipRowsInPlace(rgba, bbox.width, bbox.height);
-        }
-
-        tileHistoryManager.beginStroke(activeLayer.renderTarget);
-        await tileHistoryManager.waitUntilStrokeReady();
-        if (this.disposed) {
-            return false;
-        }
-
-        const fillTex = new THREE.DataTexture(
-            rgba,
-            bbox.width,
-            bbox.height,
-            THREE.RGBAFormat,
-            THREE.UnsignedByteType,
-        );
-        fillTex.minFilter = THREE.NearestFilter;
-        fillTex.magFilter = THREE.NearestFilter;
-        fillTex.generateMipmaps = false;
-        fillTex.needsUpdate = true;
-
-        const prevTarget = this.renderer.getRenderTarget();
-        const prevAutoClear = this.renderer.autoClear;
-        const scaleY = this.isWebGLBackend ? -bbox.height : bbox.height;
-
-        this.grainEnabledUniform.value = paperGrain?.enabled ? 1.0 : 0.0;
-        this.grainScaleUniform.value = paperGrain?.scale ?? 1.0;
-        this.grainMinUniform.value = paperGrain?.min ?? 1.0;
-
-        try {
-            const fillSample = texture(fillTex, uv());
-            const paperCell = floor(
-                positionWorld.xy.mul(this.grainScaleUniform),
-            );
-            const paperHash = fract(
-                sin(dot(paperCell, vec2(127.1, 311.7))).mul(43758.5453123),
-            );
-            const paper = mix(this.grainMinUniform, float(1.0), paperHash);
-            const grainFactor = mix(
-                float(1.0),
-                paper,
-                this.grainEnabledUniform,
-            );
-
-            this.blitMat.colorNode = fillSample.rgb;
-            this.blitMat.opacityNode = fillSample.a.mul(grainFactor);
-            this.blitMat.needsUpdate = true;
-
-            this.blitMesh.position.set(
-                bbox.x + bbox.width * 0.5,
-                bbox.y + bbox.height * 0.5,
-                0,
-            );
-            this.blitMesh.scale.set(bbox.width, scaleY, 1);
-
-            this.renderer.setRenderTarget(activeLayer.renderTarget);
-            this.renderer.autoClear = false;
-            this.renderer.render(this.blitScene, this.bakeCamera);
-        } finally {
-            this.renderer.setRenderTarget(prevTarget);
-            this.renderer.autoClear = prevAutoClear;
-            fillTex.dispose();
-        }
-
-        tileHistoryManager.expandBounds(bbox.x, bbox.y, 0);
-        tileHistoryManager.expandBounds(
-            bbox.x + bbox.width,
-            bbox.y + bbox.height,
-            0,
-        );
-        tileHistoryManager.commitStroke(
-            activeLayer.meta.id,
-            activeLayer.renderTarget,
-            onCommitted,
-        );
-
-        return true;
-    }
-
-    /**
      * Inverts all pixels in the current selection mask.
      */
     public invertSelection(
@@ -539,7 +381,6 @@ export class SelectionMaskManager {
         }
         this.mask.fill(0);
         this.maskRgba.fill(0);
-        this.bounds = null;
         this.hasSelection = false;
         this.maskEnabledUniform.value = 0.0;
         this.overlayMesh.visible = false;
@@ -561,8 +402,6 @@ export class SelectionMaskManager {
         this.overlayMat.dispose();
         this.previewGeo.dispose();
         this.previewMat.dispose();
-        this.blitGeo.dispose();
-        this.blitMat.dispose();
     }
 
     private async applyMagicWandAt(
@@ -743,45 +582,26 @@ export class SelectionMaskManager {
     private syncMaskToGpu(
         onSelectionChanged: (hasSelection: boolean) => void,
     ): void {
-        const width = this.docWidth;
-        const height = this.docHeight;
-        let minX = width;
-        let minY = height;
-        let maxX = -1;
-        let maxY = -1;
+        let anySelected = false;
 
-        for (let y = 0; y < height; y++) {
-            const rowOff = y * width;
-            for (let x = 0; x < width; x++) {
-                const idx = rowOff + x;
-                const val = this.mask[idx];
-                const o = idx * 4;
-                this.maskRgba[o] = val;
-                this.maskRgba[o + 1] = val;
-                this.maskRgba[o + 2] = val;
-                this.maskRgba[o + 3] = val;
-                if (val !== 0) {
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
-                }
+        for (let i = 0; i < this.mask.length; i++) {
+            const val = this.mask[i];
+            const o = i * 4;
+            this.maskRgba[o] = val;
+            this.maskRgba[o + 1] = val;
+            this.maskRgba[o + 2] = val;
+            this.maskRgba[o + 3] = val;
+            if (val !== 0) {
+                anySelected = true;
             }
         }
 
         const prevHasSelection = this.hasSelection;
-        if (maxX >= minX && maxY >= minY) {
-            this.bounds = {
-                x: minX,
-                y: minY,
-                width: maxX - minX + 1,
-                height: maxY - minY + 1,
-            };
+        if (anySelected) {
             this.hasSelection = true;
             this.maskEnabledUniform.value = 1.0;
             this.overlayMesh.visible = true;
         } else {
-            this.bounds = null;
             this.hasSelection = false;
             this.maskEnabledUniform.value = 0.0;
             this.overlayMesh.visible = false;

@@ -685,7 +685,6 @@ export default function ThreeView() {
                 visible={hasSelectionMask}
                 combineMode={selectionCombineMode}
                 onCombineModeChange={handleSelectionCombineModeChange}
-                onFillSelection={() => postMessage({ type: "fillSelection" })}
                 onInvertSelection={() =>
                     postMessage({ type: "invertSelection" })
                 }

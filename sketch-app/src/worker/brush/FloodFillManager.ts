@@ -87,6 +87,7 @@ export class FloodFillManager {
         brushAlpha: number,
         paperGrain: LassoFillGrainConfig | undefined,
         onCommitted: () => void,
+        selectionMask: Uint8Array | null = null,
     ): Promise<boolean> {
         if (this.disposed) return false;
         if (
@@ -95,6 +96,10 @@ export class FloodFillManager {
             seedY < 0 ||
             seedY >= this.docHeight
         ) {
+            return false;
+        }
+
+        if (selectionMask && selectionMask[seedY * this.docWidth + seedX] === 0) {
             return false;
         }
 
@@ -128,25 +133,35 @@ export class FloodFillManager {
         const { mask: filled, bbox } = region;
         const width = this.docWidth;
 
-        // 3. Build tight-bbox RGBA buffer for GPU blit
+        // 3. Build tight-bbox RGBA buffer for GPU blit (clipped by active selection mask if any)
         const r = (brushColor >> 16) & 0xff;
         const g = (brushColor >> 8) & 0xff;
         const b = brushColor & 0xff;
         const alphaByte = Math.round(clampedAlpha * 255);
 
         const rgba = new Uint8Array(bbox.width * bbox.height * 4);
+        let writtenPixels = 0;
         for (let row = 0; row < bbox.height; row++) {
             const srcRowOff = (bbox.y + row) * width + bbox.x;
             const dstRowOff = row * bbox.width * 4;
             for (let col = 0; col < bbox.width; col++) {
-                if (filled[srcRowOff + col] !== 0) {
+                const maskIdx = srcRowOff + col;
+                if (
+                    filled[maskIdx] !== 0 &&
+                    (!selectionMask || selectionMask[maskIdx] !== 0)
+                ) {
                     const o = dstRowOff + col * 4;
                     rgba[o] = r;
                     rgba[o + 1] = g;
                     rgba[o + 2] = b;
                     rgba[o + 3] = alphaByte;
+                    writtenPixels++;
                 }
             }
+        }
+
+        if (writtenPixels === 0) {
+            return false;
         }
 
         if (this.isWebGLBackend) {

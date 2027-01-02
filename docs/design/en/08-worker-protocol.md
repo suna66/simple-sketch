@@ -40,7 +40,6 @@ Defined in `sketch-app/src/worker/brush/types.ts:27-53` and dispatched in `sketc
 | `setTool` | `tool: "brush" \| "eraser" \| "lasso" \| "fill" \| "select"` | — | Switch active tool (commits pending lasso move when leaving `"lasso"`, `DES-PROTO-002`, `DES-PROTO-005`, `DES-PROTO-007`) |
 | `setLassoMode` | `mode: "cut" \| "copy" \| "fill"` | — | Switch lasso mode (commits pending `cut` / `copy` transform when switching modes; discards active `fill` outline when leaving `fill`, `DES-PROTO-003`, `DES-PROTO-006`) |
 | `setSelectionCombineMode` | `mode: "add" \| "replace" \| "subtract"` | — | Set selection mask combine mode (default `"add"`, `DES-PROTO-007`) |
-| `fillSelection` | — | — | Fill the active selection mask on the active layer using current color, alpha, and brush `paperGrain` (1-step Undo, preserves selection, `DES-PROTO-007`) |
 | `invertSelection` | — | — | Invert the active selection mask (`DES-PROTO-007`) |
 | `clearSelectionMask` | — | — | Clear the active selection mask and hide the marching-ants overlay (`DES-PROTO-007`) |
 | `setShiftPressed` | `pressed: boolean` | — | Sync `Shift` key state to the Worker for free-aspect override on lasso corner handles (`DES-PROTO-006`) |

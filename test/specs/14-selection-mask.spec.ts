@@ -326,14 +326,27 @@ test.describe("Selection Mask Tool (Tap Auto-Select, 10px Edge Snap & Masked Pai
             ),
         ).toBe(0);
 
-        // One-button Fill Selection with blue; selection remains active afterwards.
-        await page.keyboard.press("b");
+        // Bucket fill respects the selection mask: outside click is ignored, inside click fills blue.
+        await page.keyboard.press("g");
         await setColorAndAlpha(page, "2255dd", 100);
-        await selectionBar.getByRole("button", { name: "Fill Selection" }).click();
+        await page.mouse.click(box.x + 510, box.y + 400);
+        await page.waitForTimeout(150);
+        expect(
+            await countColorPixels(
+                page,
+                { x: box.x + 490, y: box.y + 360, width: 40, height: 80 },
+                "blue",
+            ),
+        ).toBe(0);
+
+        await page.mouse.click(box.x + 420, box.y + 400);
         await page.mouse.move(10, 10);
         await page.waitForTimeout(200);
 
         await expect(selectionBar).toBeVisible();
+        await expect(
+            selectionBar.getByRole("button", { name: "Fill Selection" }),
+        ).toHaveCount(0);
 
         const insideLeftBlue = await countColorPixels(
             page,
@@ -381,9 +394,10 @@ test.describe("Selection Mask Tool (Tap Auto-Select, 10px Edge Snap & Masked Pai
         await page.mouse.click(box.x + 600, box.y + 400);
         await page.waitForTimeout(150);
 
-        // Fill both boxes with green
+        // Lasso Fill respects the selection mask: sweeping over both boxes fills only inside the union.
+        await selectLassoMode(page, "Fill");
         await setColorAndAlpha(page, "22aa44", 100);
-        await selectionBar.getByRole("button", { name: "Fill Selection" }).click();
+        await dragClosedRect(page, box, 360, 340, 660, 460, 4);
         await page.mouse.move(10, 10);
         await page.waitForTimeout(200);
 
@@ -401,20 +415,31 @@ test.describe("Selection Mask Tool (Tap Auto-Select, 10px Edge Snap & Masked Pai
                 "green",
             ),
         ).toBeGreaterThan(2000);
+        expect(
+            await countColorPixels(
+                page,
+                { x: box.x + 490, y: box.y + 360, width: 40, height: 80 },
+                "green",
+            ),
+        ).toBe(0);
 
         // Undo green fill before testing Subtract tap on clean enclosed right box
         await undoButton.click();
         await page.waitForTimeout(150);
 
-        // Subtract mode: tap right box to remove it, then fill remaining (left box only) with red
+        // Subtract mode: tap right box to remove it, then verify bucket fill skips right box and fills left box with red
+        await page.keyboard.press("m");
         await selectionBar
             .locator('button[data-combine-mode="subtract"]')
             .click();
         await page.mouse.click(box.x + 600, box.y + 400);
         await page.waitForTimeout(150);
 
+        await page.keyboard.press("g");
         await setColorAndAlpha(page, "cc3322", 100);
-        await selectionBar.getByRole("button", { name: "Fill Selection" }).click();
+        await page.mouse.click(box.x + 600, box.y + 400);
+        await page.waitForTimeout(150);
+        await page.mouse.click(box.x + 420, box.y + 400);
         await page.mouse.move(10, 10);
         await page.waitForTimeout(200);
 
@@ -433,13 +458,13 @@ test.describe("Selection Mask Tool (Tap Auto-Select, 10px Edge Snap & Masked Pai
             ),
         ).toBe(0);
 
-        // Invert selection -> outside becomes selected, fill with blue -> area between boxes becomes blue!
+        // Invert selection -> outside becomes selected, bucket fill at between-boxes area turns it blue!
         await selectionBar
             .getByRole("button", { name: "Invert Selection" })
             .click();
         await page.waitForTimeout(150);
         await setColorAndAlpha(page, "2255dd", 100);
-        await selectionBar.getByRole("button", { name: "Fill Selection" }).click();
+        await page.mouse.click(box.x + 510, box.y + 400);
         await page.mouse.move(10, 10);
         await page.waitForTimeout(200);
 
@@ -456,6 +481,8 @@ test.describe("Selection Mask Tool (Tap Auto-Select, 10px Edge Snap & Masked Pai
         await expect(selectionBar).toBeHidden();
 
         // Previous tool swap (Q) toggles between brush and select
+        await page.keyboard.press("b");
+        await page.keyboard.press("m");
         await page.keyboard.press("q");
         await expect(activeToolButton).toHaveAttribute(
             "data-active-tool",
@@ -512,7 +539,8 @@ test.describe("Selection Mask Tool (Tap Auto-Select, 10px Edge Snap & Masked Pai
         await expect(selectionBar).toBeVisible();
 
         await setColorAndAlpha(page, "cc3322", 100);
-        await selectionBar.getByRole("button", { name: "Fill Selection" }).click();
+        await selectLassoMode(page, "Fill");
+        await dragClosedRect(page, box, 380, 290, 600, 510, 4);
         await page.mouse.move(10, 10);
         await page.waitForTimeout(200);
 
@@ -539,11 +567,13 @@ test.describe("Selection Mask Tool (Tap Auto-Select, 10px Edge Snap & Masked Pai
         // 2. Show Layer 2 again, switch to New Selection (replace), and drag 30px OUTSIDE ([390..590, 300..500]).
         await toggleLayerVisibility(page, "Layer 2", "Show Layer");
 
+        await page.keyboard.press("m");
         await selectionBar
             .locator('button[data-combine-mode="replace"]')
             .click();
         await dragClosedRect(page, box, 390, 300, 590, 500, 12);
-        await selectionBar.getByRole("button", { name: "Fill Selection" }).click();
+        await selectLassoMode(page, "Fill");
+        await dragClosedRect(page, box, 380, 290, 600, 510, 4);
         await page.mouse.move(10, 10);
         await page.waitForTimeout(200);
 
@@ -564,12 +594,14 @@ test.describe("Selection Mask Tool (Tap Auto-Select, 10px Edge Snap & Masked Pai
         await expect(selectionBar).toBeHidden();
 
         // 3. Verify selection & fill work cleanly under view transforms (flipX + rotate)
+        await page.keyboard.press("m");
         await page.keyboard.press("h");
         await page.keyboard.press("r");
         await page.waitForTimeout(120);
         await dragClosedRect(page, box, 460, 340, 560, 440, 6);
         await expect(selectionBar).toBeVisible();
-        await selectionBar.getByRole("button", { name: "Fill Selection" }).click();
+        await selectLassoMode(page, "Fill");
+        await dragClosedRect(page, box, 440, 320, 580, 460, 4);
         await page.waitForTimeout(150);
         await page.keyboard.press("Escape");
         await expect(selectionBar).toBeHidden();

@@ -50,9 +50,6 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
         case "setSelectionCombineMode":
             engine.setSelectionCombineMode(msg.mode);
             break;
-        case "fillSelection":
-            engine.fillSelection();
-            break;
         case "invertSelection":
             engine.invertSelection();
             break;

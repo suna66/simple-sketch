@@ -60,7 +60,6 @@ export type WorkerInMessage =
     | { type: "setTool"; tool: ToolType }
     | { type: "setLassoMode"; mode: LassoMode }
     | { type: "setSelectionCombineMode"; mode: SelectionCombineMode }
-    | { type: "fillSelection" }
     | { type: "invertSelection" }
     | { type: "clearSelectionMask" }
     | { type: "setShiftPressed"; pressed: boolean }

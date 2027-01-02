@@ -203,7 +203,6 @@ export class BrushEngine {
         this.selectionMaskManager = new SelectionMaskManager(
             this.renderer,
             this.canvasGroup,
-            this.bakeCamera,
             docWidth,
             docHeight,
         );
@@ -339,6 +338,7 @@ export class BrushEngine {
                     () => {
                         this.postHistoryChanged();
                     },
+                    this.selectionMaskManager?.getActiveMask() ?? null,
                 );
                 if (dirty) {
                     this.isDisplayDirty = true;
@@ -470,6 +470,7 @@ export class BrushEngine {
                     this.postHistoryChanged();
                     this.markProjectDirty();
                 },
+                this.selectionMaskManager?.getActiveMask() ?? null,
             );
             if (filled) {
                 this.isDisplayDirty = true;
@@ -546,41 +547,6 @@ export class BrushEngine {
         if (!this.isInitialized) return;
         this.enqueueGpuTask(() => {
             this.selectionMaskManager?.setCombineMode(mode);
-        });
-    }
-
-    /**
-     * Fills the active selection mask on the active layer using current brush color,
-     * alpha, and paperGrain, recording 1 Undo step while keeping the selection active.
-     */
-    fillSelection(): void {
-        if (!this.isInitialized) return;
-        this.enqueueGpuTask(async () => {
-            if (!this.layerManager || !this.selectionMaskManager) return;
-            const activeLayer = this.layerManager.getActiveLayer();
-            const history = this.strokeQueue.tileHistoryManager;
-            if (!activeLayer || !history) return;
-
-            await this.commitActiveLassoIfNeeded();
-            await this.flushStampsAsync();
-
-            const activeBrushRecord = this.pluginRegistry.getPlugin(
-                this.activeBrushPluginId,
-            );
-            const filled = await this.selectionMaskManager.fillSelection(
-                activeLayer,
-                history,
-                this.brushColor,
-                this.brushAlpha,
-                activeBrushRecord?.manifest.shader.paperGrain,
-                () => {
-                    this.postHistoryChanged();
-                    this.markProjectDirty();
-                },
-            );
-            if (filled) {
-                this.isDisplayDirty = true;
-            }
         });
     }
 

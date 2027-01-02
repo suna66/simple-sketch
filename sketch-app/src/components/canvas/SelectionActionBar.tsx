@@ -1,6 +1,5 @@
 import {
     LuContrast,
-    LuPaintBucket,
     LuSquare,
     LuSquareMinus,
     LuSquarePlus,
@@ -12,21 +11,19 @@ export interface SelectionActionBarProps {
     visible: boolean;
     combineMode: SelectionCombineMode;
     onCombineModeChange: (mode: SelectionCombineMode) => void;
-    onFillSelection: () => void;
     onInvertSelection: () => void;
     onClearSelection: () => void;
 }
 
 /**
  * Compact bottom-center floating action bar displayed only while a selection mask
- * is active, providing combine mode switching (Add/Replace/Subtract), one-click fill,
+ * is active, providing combine mode switching (Add/Replace/Subtract),
  * invert, and clear actions.
  */
 export default function SelectionActionBar({
     visible,
     combineMode,
     onCombineModeChange,
-    onFillSelection,
     onInvertSelection,
     onClearSelection,
 }: SelectionActionBarProps) {
@@ -90,17 +87,6 @@ export default function SelectionActionBar({
                     <LuSquareMinus size={15} />
                 </button>
             </div>
-
-            <button
-                type="button"
-                aria-label="Fill Selection"
-                title="Fill Selection"
-                onClick={onFillSelection}
-                className="h-8 px-2.5 rounded bg-sky-600 hover:bg-sky-500 text-white flex items-center gap-1.5 text-xs font-medium cursor-pointer transition"
-            >
-                <LuPaintBucket size={14} />
-                <span className="hidden sm:inline">Fill</span>
-            </button>
 
             <button
                 type="button"
