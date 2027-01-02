@@ -20,6 +20,17 @@ export interface SketchWorkerCallbacks {
     onEyedropperComplete: () => void;
     onHistoryChanged: (canUndo: boolean, canRedo: boolean) => void;
     onSelectionMaskChanged: (hasSelection: boolean) => void;
+    onCleanRoughPreview: (
+        requestId: number,
+        blob: Blob | null,
+        hasLines: boolean,
+        usedSelectionMask: boolean,
+    ) => void;
+    onCleanRoughApplied: (
+        requestId: number,
+        ok: boolean,
+        reason?: "empty" | "maxLayers",
+    ) => void;
     onLayersChanged: (layers: LayerMeta[], activeLayerId: string) => void;
     onRestored: (projectId: string, state: RestoredAppState) => void;
     onSaveStatus: (status: SaveStatus) => void;
@@ -179,6 +190,21 @@ export function useSketchWorker({
                 case "selectionMaskChanged":
                     callbacksRef.current.onSelectionMaskChanged(
                         msg.hasSelection,
+                    );
+                    break;
+                case "cleanRoughPreview":
+                    callbacksRef.current.onCleanRoughPreview(
+                        msg.requestId,
+                        msg.blob,
+                        msg.hasLines,
+                        msg.usedSelectionMask,
+                    );
+                    break;
+                case "cleanRoughApplied":
+                    callbacksRef.current.onCleanRoughApplied(
+                        msg.requestId,
+                        msg.ok,
+                        msg.reason,
                     );
                     break;
                 case "exportedPng":

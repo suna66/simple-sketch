@@ -10,6 +10,34 @@ export const TOOL_TYPES = [
 export type ToolType = (typeof TOOL_TYPES)[number];
 export type LassoMode = "cut" | "copy" | "fill";
 export type SelectionCombineMode = "add" | "replace" | "subtract";
+export type CleanRoughPreset = "light" | "medium" | "strong";
+export interface CleanRoughOptions {
+    threshold: number;
+    mergeRadius: number;
+    pruneLength: number;
+    weightScale: number;
+}
+export const CLEAN_ROUGH_PRESETS: Record<CleanRoughPreset, CleanRoughOptions> =
+    {
+        light: {
+            threshold: 0.22,
+            mergeRadius: 1,
+            pruneLength: 8,
+            weightScale: 1.0,
+        },
+        medium: {
+            threshold: 0.35,
+            mergeRadius: 2,
+            pruneLength: 16,
+            weightScale: 1.0,
+        },
+        strong: {
+            threshold: 0.48,
+            mergeRadius: 3,
+            pruneLength: 26,
+            weightScale: 1.0,
+        },
+    };
 export type PaperType = "plain" | "ruled" | "grid";
 export type { PluginImportResult, PluginSummary };
 
@@ -62,6 +90,16 @@ export type WorkerInMessage =
     | { type: "setSelectionCombineMode"; mode: SelectionCombineMode }
     | { type: "invertSelection" }
     | { type: "clearSelectionMask" }
+    | {
+          type: "previewCleanRough";
+          options: CleanRoughOptions;
+          requestId: number;
+      }
+    | {
+          type: "applyCleanRough";
+          options: CleanRoughOptions;
+          requestId: number;
+      }
     | { type: "setShiftPressed"; pressed: boolean }
     | { type: "setColor"; color: number; alpha?: number }
     | { type: "pickColor"; screenX: number; screenY: number }
@@ -123,6 +161,19 @@ export type WorkerOutMessage =
     | { type: "colorPicked"; color: number }
     | { type: "historyChanged"; canUndo: boolean; canRedo: boolean }
     | { type: "selectionMaskChanged"; hasSelection: boolean }
+    | {
+          type: "cleanRoughPreview";
+          requestId: number;
+          blob: Blob | null;
+          hasLines: boolean;
+          usedSelectionMask: boolean;
+      }
+    | {
+          type: "cleanRoughApplied";
+          requestId: number;
+          ok: boolean;
+          reason?: "empty" | "maxLayers";
+      }
     | { type: "exportedPng"; blob: Blob; filename: string }
     | { type: "exportedPsd"; blob: Blob; filename: string }
     | { type: "restored"; projectId: string; state: RestoredAppState }

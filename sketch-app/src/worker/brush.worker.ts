@@ -2,6 +2,8 @@ import { BrushEngine } from "./brush/BrushEngine";
 import type { WorkerInMessage } from "./brush/types";
 
 export type {
+    CleanRoughOptions,
+    CleanRoughPreset,
     LassoMode,
     LayerMeta,
     PaperType,
@@ -55,6 +57,12 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
             break;
         case "clearSelectionMask":
             engine.clearSelectionMask();
+            break;
+        case "previewCleanRough":
+            engine.previewCleanRough(msg.options, msg.requestId);
+            break;
+        case "applyCleanRough":
+            engine.applyCleanRough(msg.options, msg.requestId);
             break;
         case "setShiftPressed":
             engine.setShiftPressed(msg.pressed);

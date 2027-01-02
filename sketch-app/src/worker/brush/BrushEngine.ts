@@ -16,9 +16,11 @@ import { StrokeQueue } from "./StrokeQueue";
 import {
     DEFAULT_ERASER_SIZE,
     DEFAULT_PENCIL_SIZE,
+    MAX_LAYERS,
     MAX_STAMPS_PER_FRAME,
     PENCIL_GRADE_LIST,
     POINTER_STRIDE,
+    type CleanRoughOptions,
     type LassoMode,
     type PaperType,
     type PencilGrade,
@@ -33,6 +35,11 @@ import { LayerManager } from "./LayerManager";
 import { LassoSelectionManager } from "./LassoSelectionManager";
 import { FloodFillManager } from "./FloodFillManager";
 import { SelectionMaskManager } from "./SelectionMaskManager";
+import { flipRowsInPlace, type IntRect } from "./RegionExtraction";
+import {
+    cleanRoughSketchPixels,
+    renderCleanRoughPreviewBlob,
+} from "./RoughLineCleaner";
 import { PaperMaterial } from "../papers/PaperMaterial";
 import PluginMaterial from "../materials/PluginMaterial";
 import { PluginRegistry } from "../plugins/PluginRegistry";
@@ -585,6 +592,246 @@ export class BrushEngine {
                 this.isDisplayDirty = true;
             }
         });
+    }
+
+    /**
+     * Generates a PNG preview of the algorithm-based rough line cleanup on the active layer
+     * (clipped to the active selection mask when present) without mutating any layers.
+     */
+    previewCleanRough(options: CleanRoughOptions, requestId: number): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            if (!this.renderer || !this.layerManager) return;
+            const activeLayer = this.layerManager.getActiveLayer();
+            if (!activeLayer) {
+                this.postMessage({
+                    type: "cleanRoughPreview",
+                    requestId,
+                    blob: null,
+                    hasLines: false,
+                    usedSelectionMask: false,
+                });
+                return;
+            }
+
+            await this.flushStampsAsync();
+
+            const sourceRgba = await this.readLayerUprightRgba(
+                activeLayer.renderTarget,
+            );
+            const maskBuffer =
+                this.selectionMaskManager?.getMaskBuffer() ?? null;
+            const cleaned = cleanRoughSketchPixels(
+                sourceRgba,
+                this.docWidth,
+                this.docHeight,
+                options,
+                this.brushColor,
+                maskBuffer,
+            );
+            const blob = await renderCleanRoughPreviewBlob(
+                sourceRgba,
+                cleaned,
+                this.docWidth,
+                this.docHeight,
+            );
+            this.postMessage({
+                type: "cleanRoughPreview",
+                requestId,
+                blob,
+                hasLines: cleaned.hasLines,
+                usedSelectionMask: maskBuffer !== null,
+            });
+        });
+    }
+
+    /**
+     * Applies rough line cleanup non-destructively: creates a new "Clean N" layer directly
+     * above the active layer with the cleaned strokes and lowers the source rough layer opacity to 25%.
+     */
+    applyCleanRough(options: CleanRoughOptions, requestId: number): void {
+        if (!this.isInitialized) return;
+        this.enqueueGpuTask(async () => {
+            if (!this.renderer || !this.layerManager) return;
+            await this.commitActiveLassoIfNeeded();
+            await this.flushStampsAsync();
+
+            if (this.layerManager.getLayers().length >= MAX_LAYERS) {
+                this.postMessage({
+                    type: "cleanRoughApplied",
+                    requestId,
+                    ok: false,
+                    reason: "maxLayers",
+                });
+                return;
+            }
+
+            const sourceLayer = this.layerManager.getActiveLayer();
+            if (!sourceLayer) {
+                this.postMessage({
+                    type: "cleanRoughApplied",
+                    requestId,
+                    ok: false,
+                    reason: "empty",
+                });
+                return;
+            }
+
+            const sourceRgba = await this.readLayerUprightRgba(
+                sourceLayer.renderTarget,
+            );
+            const maskBuffer =
+                this.selectionMaskManager?.getMaskBuffer() ?? null;
+            const cleaned = cleanRoughSketchPixels(
+                sourceRgba,
+                this.docWidth,
+                this.docHeight,
+                options,
+                this.brushColor,
+                maskBuffer,
+            );
+            if (!cleaned.hasLines || !cleaned.bbox || !cleaned.rgba) {
+                this.postMessage({
+                    type: "cleanRoughApplied",
+                    requestId,
+                    ok: false,
+                    reason: "empty",
+                });
+                return;
+            }
+
+            const sourceLayerId = sourceLayer.meta.id;
+            const cleanLayer = this.layerManager.addLayer("Clean");
+            if (!cleanLayer) {
+                this.postMessage({
+                    type: "cleanRoughApplied",
+                    requestId,
+                    ok: false,
+                    reason: "maxLayers",
+                });
+                return;
+            }
+
+            this.blitRgbaRegionToTarget(
+                cleanLayer.renderTarget,
+                cleaned.rgba,
+                cleaned.bbox,
+            );
+            this.layerManager.setLayerOpacity(sourceLayerId, 0.25);
+
+            this.isDisplayDirty = true;
+            this.postLayersChanged();
+            this.markProjectDirty();
+            this.postMessage({
+                type: "cleanRoughApplied",
+                requestId,
+                ok: true,
+            });
+        });
+    }
+
+    /**
+     * Reads a full layer RenderTarget into an upright top-down RGBA Uint8Array.
+     */
+    private async readLayerUprightRgba(
+        target: THREE.RenderTarget,
+    ): Promise<Uint8Array> {
+        if (!this.renderer) {
+            return new Uint8Array(this.docWidth * this.docHeight * 4);
+        }
+        const isWebGLBackend =
+            "isWebGLBackend" in this.renderer.backend &&
+            Boolean(this.renderer.backend.isWebGLBackend);
+        const raw = await this.renderer.readRenderTargetPixelsAsync(
+            target,
+            0,
+            0,
+            this.docWidth,
+            this.docHeight,
+        );
+        const expectedBytes = this.docWidth * this.docHeight * 4;
+        const rgba = new Uint8Array(
+            raw.buffer,
+            raw.byteOffset,
+            expectedBytes,
+        ).slice();
+        if (isWebGLBackend) {
+            flipRowsInPlace(rgba, this.docWidth, this.docHeight);
+        }
+        return rgba;
+    }
+
+    /**
+     * Blits an upright RGBA pixel region onto the specified RenderTarget with proper
+     * WebGL2/WebGPU Y-orientation handling and immediate GPU resource disposal.
+     */
+    private blitRgbaRegionToTarget(
+        target: THREE.RenderTarget,
+        uprightRgba: Uint8Array,
+        bbox: IntRect,
+    ): void {
+        if (!this.renderer || !this.bakeCamera) return;
+
+        const isWebGLBackend =
+            "isWebGLBackend" in this.renderer.backend &&
+            Boolean(this.renderer.backend.isWebGLBackend);
+        const uploadRgba = new Uint8Array(uprightRgba);
+        if (isWebGLBackend) {
+            flipRowsInPlace(uploadRgba, bbox.width, bbox.height);
+        }
+
+        const dataTex = new THREE.DataTexture(
+            uploadRgba,
+            bbox.width,
+            bbox.height,
+            THREE.RGBAFormat,
+            THREE.UnsignedByteType,
+        );
+        dataTex.minFilter = THREE.NearestFilter;
+        dataTex.magFilter = THREE.NearestFilter;
+        dataTex.generateMipmaps = false;
+        dataTex.needsUpdate = true;
+
+        const geo = new THREE.PlaneGeometry(1, 1);
+        const mat = new THREE.MeshBasicNodeMaterial({
+            transparent: true,
+            depthTest: false,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            blending: THREE.NormalBlending,
+        });
+        const sample = texture(dataTex, uv());
+        mat.colorNode = sample.rgb;
+        mat.opacityNode = sample.a;
+
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(
+            bbox.x + bbox.width * 0.5,
+            bbox.y + bbox.height * 0.5,
+            0,
+        );
+        mesh.scale.set(
+            bbox.width,
+            isWebGLBackend ? -bbox.height : bbox.height,
+            1,
+        );
+
+        const scene = new THREE.Scene();
+        scene.add(mesh);
+
+        const prevTarget = this.renderer.getRenderTarget();
+        const prevAutoClear = this.renderer.autoClear;
+        try {
+            this.renderer.setRenderTarget(target);
+            this.renderer.autoClear = false;
+            this.renderer.render(scene, this.bakeCamera);
+        } finally {
+            this.renderer.setRenderTarget(prevTarget);
+            this.renderer.autoClear = prevAutoClear;
+            dataTex.dispose();
+            geo.dispose();
+            mat.dispose();
+        }
     }
 
     /**
