@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 2027-01-02: Add Selection Mask tool (M) with 10px color-edge snapping, gap-closing tap auto-select, shader-clipped brush/eraser painting, floating action bar with one-click fill, design docs, and E2E tests [CHG-0011] (sketch-app, test/specs/14-selection-mask.spec.ts, docs)
+
 ## [Released]
 
 - 2026-12-29: Scale BrushCursor diameter by canvas zoom and tighten eraser radial falloff (inner 0.35 -> 0.8) so erased area matches cursor circle (sketch-app/src/components/canvas, sketch-app/src/worker/materials/PluginMaterial.ts, test/specs/02-brush-controls.spec.ts)

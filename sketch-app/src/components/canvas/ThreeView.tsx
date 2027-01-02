@@ -7,6 +7,7 @@ import type {
     PluginSummary,
     ProjectSummary,
     RestoredAppState,
+    SelectionCombineMode,
     ToolType,
     ViewTransformState,
 } from "../../worker/brush.worker";
@@ -16,6 +17,7 @@ import {
 } from "../../worker/plugins/types";
 import { PENCIL_GRADE_LIST } from "../../worker/brush/types";
 import { BrushCursor } from "./BrushCursor";
+import SelectionActionBar from "./SelectionActionBar";
 import Zoom from "../toolbar/Zoom";
 import Flip from "../toolbar/Flip";
 import Rotate from "../toolbar/Rotate";
@@ -106,6 +108,9 @@ export default function ThreeView() {
         useState<PluginImportResult | null>(null);
     const [canUndo, setCanUndo] = useState(false);
     const [canRedo, setCanRedo] = useState(false);
+    const [hasSelectionMask, setHasSelectionMask] = useState(false);
+    const [selectionCombineMode, setSelectionCombineMode] =
+        useState<SelectionCombineMode>("add");
     const [layers, setLayers] = useState<LayerMeta[]>([
         { id: "layer_1", name: "Layer 1", opacity: 1.0, visible: true },
     ]);
@@ -167,6 +172,7 @@ export default function ThreeView() {
                 setCanUndo(nextCanUndo);
                 setCanRedo(nextCanRedo);
             },
+            onSelectionMaskChanged: setHasSelectionMask,
             onLayersChanged: (nextLayers, nextActiveLayerId) => {
                 setLayers(nextLayers);
                 setActiveLayerId(nextActiveLayerId);
@@ -203,7 +209,9 @@ export default function ThreeView() {
                 );
                 if (activeMeta) {
                     setActiveTool((prev) =>
-                        prev === "lasso" || prev === "fill"
+                        prev === "lasso" ||
+                        prev === "fill" ||
+                        prev === "select"
                             ? prev
                             : activeMeta.category,
                     );
@@ -215,12 +223,17 @@ export default function ThreeView() {
                             ? { tool: "lasso", lassoMode }
                             : activeTool === "fill"
                               ? { tool: "fill" }
-                              : activeMeta
-                                ? {
-                                      tool: activeMeta.category,
-                                      pluginId: nextActiveId,
-                                  }
-                                : { tool: "brush", pluginId: nextBrushId };
+                              : activeTool === "select"
+                                ? { tool: "select" }
+                                : activeMeta
+                                  ? {
+                                        tool: activeMeta.category,
+                                        pluginId: nextActiveId,
+                                    }
+                                  : {
+                                        tool: "brush",
+                                        pluginId: nextBrushId,
+                                    };
 
                     const prevPluginMissing =
                         (prev.tool === "brush" || prev.tool === "eraser") &&
@@ -273,7 +286,12 @@ export default function ThreeView() {
         nextSize: number,
         targetTool: ToolType = activeTool,
     ): void => {
-        if (targetTool === "lasso" || targetTool === "fill") return;
+        if (
+            targetTool === "lasso" ||
+            targetTool === "fill" ||
+            targetTool === "select"
+        )
+            return;
         const clamped = Math.min(200, Math.max(1, Math.round(nextSize)));
         const targetPluginId =
             targetTool === "eraser"
@@ -300,6 +318,9 @@ export default function ThreeView() {
         }
         if (activeTool === "lasso") {
             return { tool: "lasso", lassoMode };
+        }
+        if (activeTool === "select") {
+            return { tool: "select" };
         }
         return { tool: "fill" };
     };
@@ -340,6 +361,8 @@ export default function ThreeView() {
             setLassoMode(nextMode);
             postMessage({ type: "setLassoMode", mode: nextMode });
             postMessage({ type: "setTool", tool: "lasso" });
+        } else if (next.tool === "select") {
+            postMessage({ type: "setTool", tool: "select" });
         } else {
             postMessage({ type: "setTool", tool: "fill" });
         }
@@ -358,9 +381,21 @@ export default function ThreeView() {
             });
         } else if (nextTool === "lasso") {
             applyToolSnapshot({ tool: "lasso", lassoMode });
+        } else if (nextTool === "select") {
+            applyToolSnapshot({ tool: "select" });
         } else {
             applyToolSnapshot({ tool: "fill" });
         }
+    };
+
+    /**
+     * Updates how subsequent selection mask operations combine with the active mask.
+     */
+    const handleSelectionCombineModeChange = (
+        mode: SelectionCombineMode,
+    ): void => {
+        setSelectionCombineMode(mode);
+        postMessage({ type: "setSelectionCombineMode", mode });
     };
 
     /**
@@ -438,6 +473,7 @@ export default function ThreeView() {
         if (
             !(
                 activeTool === "fill" ||
+                activeTool === "select" ||
                 (activeTool === "lasso" && lassoMode === "fill")
             )
         ) {
@@ -645,6 +681,18 @@ export default function ThreeView() {
                     postMessage({ type: "setLayerVisible", layerId, visible })
                 }
             />
+            <SelectionActionBar
+                visible={hasSelectionMask}
+                combineMode={selectionCombineMode}
+                onCombineModeChange={handleSelectionCombineModeChange}
+                onFillSelection={() => postMessage({ type: "fillSelection" })}
+                onInvertSelection={() =>
+                    postMessage({ type: "invertSelection" })
+                }
+                onClearSelection={() =>
+                    postMessage({ type: "clearSelectionMask" })
+                }
+            />
             <Toast status={toastStatus} visible={toastVisible} />
             <BrushCursor
                 ref={brushCursorRef}
@@ -658,6 +706,7 @@ export default function ThreeView() {
                 }
                 isPickingColor={isPickingColor}
                 isFillTool={activeTool === "fill"}
+                isSelectTool={activeTool === "select"}
                 previewColor={brushColor}
             />
         </div>

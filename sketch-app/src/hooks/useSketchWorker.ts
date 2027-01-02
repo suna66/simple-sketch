@@ -19,6 +19,7 @@ export interface SketchWorkerCallbacks {
     onEyedropperPickingChange: (picking: boolean) => void;
     onEyedropperComplete: () => void;
     onHistoryChanged: (canUndo: boolean, canRedo: boolean) => void;
+    onSelectionMaskChanged: (hasSelection: boolean) => void;
     onLayersChanged: (layers: LayerMeta[], activeLayerId: string) => void;
     onRestored: (projectId: string, state: RestoredAppState) => void;
     onSaveStatus: (status: SaveStatus) => void;
@@ -173,6 +174,11 @@ export function useSketchWorker({
                     callbacksRef.current.onHistoryChanged(
                         msg.canUndo,
                         msg.canRedo,
+                    );
+                    break;
+                case "selectionMaskChanged":
+                    callbacksRef.current.onSelectionMaskChanged(
+                        msg.hasSelection,
                     );
                     break;
                 case "exportedPng":

@@ -11,6 +11,7 @@ export type {
     ProjectSummary,
     RestoredAppState,
     SaveStatus,
+    SelectionCombineMode,
     ToolType,
     ViewTransformState,
     WorkerInMessage,
@@ -45,6 +46,18 @@ self.onmessage = (e: MessageEvent<WorkerInMessage>) => {
             break;
         case "setLassoMode":
             engine.setLassoMode(msg.mode);
+            break;
+        case "setSelectionCombineMode":
+            engine.setSelectionCombineMode(msg.mode);
+            break;
+        case "fillSelection":
+            engine.fillSelection();
+            break;
+        case "invertSelection":
+            engine.invertSelection();
+            break;
+        case "clearSelectionMask":
+            engine.clearSelectionMask();
             break;
         case "setShiftPressed":
             engine.setShiftPressed(msg.pressed);

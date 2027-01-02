@@ -1,8 +1,15 @@
 import type { PluginImportResult, PluginSummary } from "../plugins/types";
 
-export const TOOL_TYPES = ["brush", "eraser", "lasso", "fill"] as const;
+export const TOOL_TYPES = [
+    "brush",
+    "eraser",
+    "lasso",
+    "fill",
+    "select",
+] as const;
 export type ToolType = (typeof TOOL_TYPES)[number];
 export type LassoMode = "cut" | "copy" | "fill";
+export type SelectionCombineMode = "add" | "replace" | "subtract";
 export type PaperType = "plain" | "ruled" | "grid";
 export type { PluginImportResult, PluginSummary };
 
@@ -52,6 +59,10 @@ export type WorkerInMessage =
     | { type: "pointer"; data: Float32Array }
     | { type: "setTool"; tool: ToolType }
     | { type: "setLassoMode"; mode: LassoMode }
+    | { type: "setSelectionCombineMode"; mode: SelectionCombineMode }
+    | { type: "fillSelection" }
+    | { type: "invertSelection" }
+    | { type: "clearSelectionMask" }
     | { type: "setShiftPressed"; pressed: boolean }
     | { type: "setColor"; color: number; alpha?: number }
     | { type: "pickColor"; screenX: number; screenY: number }
@@ -112,6 +123,7 @@ export type WorkerOutMessage =
     | { type: "viewChanged"; state: ViewTransformState }
     | { type: "colorPicked"; color: number }
     | { type: "historyChanged"; canUndo: boolean; canRedo: boolean }
+    | { type: "selectionMaskChanged"; hasSelection: boolean }
     | { type: "exportedPng"; blob: Blob; filename: string }
     | { type: "exportedPsd"; blob: Blob; filename: string }
     | { type: "restored"; projectId: string; state: RestoredAppState }

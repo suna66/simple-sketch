@@ -7,6 +7,7 @@ import {
     LuLassoSelect,
     LuPaintBucket,
     LuPipette,
+    LuWandSparkles,
 } from "react-icons/lu";
 import type {
     LassoMode,
@@ -57,11 +58,14 @@ export function getToolSnapshotLabel(
         if (snapshot.lassoMode === "copy") return "Lasso Copy (L)";
         return "Lasso Cut / Move (L)";
     }
+    if (snapshot.tool === "select") {
+        return "Selection Mask (M)";
+    }
     return "Bucket Fill (G)";
 }
 
 /**
- * Renders the distinct icon for any of the 6 tool visual states.
+ * Renders the distinct icon for any of the tool visual states.
  */
 export function renderToolIcon(
     tool: ToolType | "eyedropper",
@@ -86,6 +90,9 @@ export function renderToolIcon(
             return <LuCopy size={size} className={className} />;
         }
         return <LuLasso size={size} className={className} />;
+    }
+    if (tool === "select") {
+        return <LuWandSparkles size={size} className={className} />;
     }
     return <LuPaintBucket size={size} className={className} />;
 }
